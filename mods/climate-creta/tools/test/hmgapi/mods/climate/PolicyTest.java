@@ -10,6 +10,8 @@ public final class PolicyTest {
         int ignition = 1, belt = 0, on = 1, sync = 1, driverOnly = 0;
         float driver = 22f, passenger = 22f;
         boolean deaf;   // presses lost (a step the car never shows)
+        boolean settles;   // leaving Driver Only shows Sync, then drops it at the next report
+        private boolean dropNext;
         String refuse;   // HMG-API refuses presses with this
         final List<String> presses = new ArrayList<String>();
 
@@ -22,6 +24,10 @@ public final class PolicyTest {
             c.driverOnly = driverOnly;
             c.driver = driver;
             c.passenger = passenger;
+            if (dropNext) {
+                dropNext = false;
+                sync = 0;
+            }
             return c;
         }
 
@@ -35,6 +41,7 @@ public final class PolicyTest {
                 driverOnly = 0;
                 sync = 1;   // the car returns to Sync
                 passenger = driver;
+                dropNext = settles;
             } else if ("sync on".equals(p)) {
                 sync = 1;
                 passenger = driver;
@@ -278,6 +285,27 @@ public final class PolicyTest {
         s.passenger = 25f;
         run(p, s, 10);
         check("Driver Only on: the passenger side isn't followed", "", presses(s));
+
+        // the car settling out of Driver Only: Sync shown, then dropped 150 ms later. Not the owner:
+        // Sync again, once, and kept being followed afterwards
+        s = new Sim();
+        s.settles = true;
+        p = policy();
+        run(p, s, 3);
+        check("settling: Driver Only set", "driver_only on", presses(s));
+        s.belt = 1;
+        run(p, s, 20);
+        check("... buckles up: Driver Only off, the drop, then Sync again", "driver_only off | sync on", presses(s));
+        check("... said", "true", String.valueOf(logged("the car settling")));
+        check("... not taken as Sync off by hand", "false", String.valueOf(logged("turned off by hand")));
+        check("... Sync on", "1", String.valueOf(s.sync));
+        s.knob(23f);
+        run(p, s, 20);
+        check("... the knob afterwards: followed", "driver_temp up | driver_temp up | sync on", presses(s));
+        // a second drop just after our own Sync press goes the normal way (once per drive)
+        s.sync = 0;
+        run(p, s, 10);
+        check("... a later drop by hand, long after our press: left off", "true", String.valueOf(logged("turned off by hand")));
 
         // climate off: nothing followed
         s = new Sim();

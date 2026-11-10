@@ -21,6 +21,11 @@ package hmgapi.mods.climate;
  * passenger follows the driver. Sync turned off by hand (nothing on the passenger side
  * changes within OWNER_MS) is left off: nothing is followed until Sync is on again. Nothing
  * while the climate is off or Driver Only is on.
+ *
+ * Sync dropping within SETTLE_MS of our own Driver Only off or Sync press is the car settling,
+ * not the owner: Sync is pressed again, once per drive (a second drop goes the normal way).
+ * Seen on a US EV6 by Tilepad's author (leaving Driver Only showed Sync and dropped it 50 ms
+ * later); not seen on the Creta yet, so an educated guess that it does the same.
  */
 final class Policy {
     interface Log {
@@ -34,7 +39,7 @@ final class Policy {
     }
 
     static final int NEW = 0, DRIVER_ONLY = 1, DONE = 2;
-    static final long STEP_MS = 1000, STILL_MS = 700, OWNER_MS = 500;
+    static final long STEP_MS = 1000, STILL_MS = 700, OWNER_MS = 500, SETTLE_MS = 1000;
     static final int MAX_STEPS = 40;
 
     static final String DRIVER_ONLY_ON = "driver_only on", DRIVER_ONLY_OFF = "driver_only off", SYNC_ON = "sync on",
@@ -46,7 +51,7 @@ final class Policy {
     boolean stageChanged;
 
     private Car last;
-    private boolean beltWas, syncWanted;
+    private boolean beltWas, syncWanted, settled;
     // keeping Sync
     private boolean paused, catching;
     private float target;
@@ -91,6 +96,7 @@ final class Policy {
             if (c.ignition == 0 && stage != NEW) stage(NEW, "Climate: the car is off; Driver Only again at the next start");
             beltWas = false;
             syncWanted = false;
+            settled = false;
             stopCatching();
             return null;
         }
@@ -142,6 +148,13 @@ final class Policy {
             return null;
         }
         boolean passengerMoved = !same(c.passenger, p.passenger), driverMoved = !same(c.driver, p.driver);
+        if (p.sync == 1 && !paused && now - offAt < SETTLE_MS && !settled) {
+            settled = true;
+            syncWanted = true;
+            stopCatching();
+            log.line("Climate: Sync dropped " + (now - offAt) + " ms after our press: the car settling, not the owner; Sync again");
+            return null;
+        }
         if (p.sync == 1 && !paused) {   // Sync just dropped
             if (passengerMoved || !same(c.driver, c.passenger)) startCatching(c, now);
             else dropAt = now;
