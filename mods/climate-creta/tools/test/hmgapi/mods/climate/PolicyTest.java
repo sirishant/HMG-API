@@ -7,8 +7,8 @@ import java.util.List;
 public final class PolicyTest {
     /** the car: presses take effect at its next report, as the climate unit's status does */
     static final class Sim {
-        int ignition = 1, belt = 0, on = 1, sync = 1, driverOnly = 0;
-        float driver = 22f, passenger = 22f;
+        int ignition = 1, belt = 0, rearLeft = 0, rearCentre = 0, rearRight = 0, on = 1, sync = 1, driverOnly = 0;
+        float driver = 22f, passenger = 22f, speed = 0f;
         boolean deaf;   // presses lost (a step the car never shows)
         boolean settles;   // leaving Driver Only shows Sync, then drops it at the next report
         private boolean dropNext;
@@ -19,6 +19,10 @@ public final class PolicyTest {
             Policy.Car c = new Policy.Car();
             c.ignition = ignition;
             c.belt = belt;
+            c.rearLeft = rearLeft;
+            c.rearCentre = rearCentre;
+            c.rearRight = rearRight;
+            c.speed = speed;
             c.on = on;
             c.sync = sync;
             c.driverOnly = driverOnly;
@@ -306,6 +310,110 @@ public final class PolicyTest {
         s.sync = 0;
         run(p, s, 10);
         check("... a later drop by hand, long after our press: left off", "true", String.valueOf(logged("turned off by hand")));
+
+        // a rear passenger counts as a passenger: Sync when they buckle up, no Driver Only if buckled at the start
+        s = new Sim();
+        p = policy();
+        run(p, s, 3);
+        check("rear: Driver Only at the start", "driver_only on", presses(s));
+        s.rearRight = 1;
+        run(p, s, 10);
+        check("rear right buckles up: Sync", "driver_only off", presses(s));
+        s = new Sim();
+        s.rearCentre = 1;
+        p = policy();
+        run(p, s, 10);
+        check("rear centre buckled at the start: nothing pressed", "", presses(s));
+        check("... said", "true", String.valueOf(logged("a passenger is buckled at the start")));
+        // rear belts HMG-API can't read (-1): the front passenger's decides, as before
+        s = new Sim();
+        s.rearLeft = s.rearCentre = s.rearRight = -1;
+        p = policy();
+        run(p, s, 3);
+        check("rear belts unknown: Driver Only on the front passenger's alone", "driver_only on", presses(s));
+
+        // dropping off: everyone unbuckles with the car stopped; 15 s later Driver Only, and Sync again
+        // when someone buckles up
+        s = new Sim();
+        s.belt = 1;
+        s.rearLeft = 1;
+        s.speed = 40f;
+        p = policy();
+        run(p, s, 5);
+        presses(s);
+        s.belt = 0;   // the front one gets out first; the rear one still aboard
+        s.speed = 0f;
+        run(p, s, 120);   // 18 s
+        check("drop-off: one still buckled in the back: nothing", "", presses(s));
+        s.rearLeft = 0;
+        run(p, s, 99);   // 14.85 s
+        check("... everyone out, under 15 s: not yet", "", presses(s));
+        check("... said when everyone unbuckled", "true", String.valueOf(logged("everyone has unbuckled (speed 0.0 km/h)")));
+        run(p, s, 2);
+        check("... 15 s: Driver Only", "driver_only on", presses(s));
+        check("... said", "true", String.valueOf(logged("Driver Only until a passenger buckles up")));
+        run(p, s, 200);
+        check("... once", "", presses(s));
+        s.rearRight = 1;
+        run(p, s, 10);
+        check("... someone else buckles up in the back: Sync", "driver_only off", presses(s));
+        s.rearRight = 0;
+        run(p, s, 101);
+        check("... and gets out again: Driver Only again", "driver_only on", presses(s));
+
+        // a belt undone on the move: not a drop-off until the car stops
+        s = new Sim();
+        s.belt = 1;
+        s.speed = 50f;
+        p = policy();
+        run(p, s, 5);
+        s.belt = 0;
+        run(p, s, 200);   // 30 s at 50 km/h
+        check("unbuckled while moving: no Driver Only", "", presses(s));
+        s.speed = 0f;
+        run(p, s, 99);
+        check("... the car stops: not yet (15 s from the stop)", "", presses(s));
+        run(p, s, 2);
+        check("... 15 s after the stop: Driver Only", "driver_only on", presses(s));
+        // a belt undone for a moment
+        s = new Sim();
+        s.belt = 1;
+        p = policy();
+        run(p, s, 5);
+        s.belt = 0;
+        run(p, s, 40);   // 6 s
+        s.belt = 1;
+        run(p, s, 200);
+        check("unbuckled for 6 s, then buckled again: nothing", "", presses(s));
+        // speed HMG-API can't read: never a drop-off
+        s = new Sim();
+        s.belt = 1;
+        s.speed = Float.NaN;
+        p = policy();
+        run(p, s, 5);
+        s.belt = 0;
+        run(p, s, 200);
+        check("speed unknown: no drop-off", "", presses(s));
+        // nobody rode along this drive: unbuckled readings change nothing
+        s = new Sim();
+        p = policy();
+        run(p, s, 3);
+        presses(s);
+        s.driverOnly = 0;   // the owner turns Driver Only off by hand, alone
+        s.sync = 1;
+        run(p, s, 200);
+        check("alone, Driver Only off by hand: left off", "", presses(s));
+        // Driver Only already on (the owner) when the drop-off comes: nothing pressed
+        s = new Sim();
+        s.belt = 1;
+        p = policy();
+        run(p, s, 5);
+        s.belt = 0;
+        s.driverOnly = 1;
+        s.sync = 0;
+        run(p, s, 120);
+        check("drop-off with Driver Only already on: nothing pressed", "", presses(s));
+        check("... stage Driver Only", "1", String.valueOf(p.stage));
 
         // climate off: nothing followed
         s = new Sim();

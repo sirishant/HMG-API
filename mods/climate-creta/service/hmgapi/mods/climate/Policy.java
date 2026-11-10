@@ -5,13 +5,18 @@ package hmgapi.mods.climate;
  * the car's readings a few times a second and sends what it asks for (HMG-API's climate
  * command); the host test feeds it a made-up car.
  *
- * Driver Only for each drive, until the front passenger buckles up: once the car (the
- * ignition) and the climate are on, Driver Only is set, unless the passenger is buckled
- * by then. Remote climate before the drive (the car off) is left as it is, both sides, until
- * the car is turned on. When the passenger buckles up while Driver Only is on, the climate
- * goes back to Sync, once: Driver Only off, as the climate screen's button does (the car
- * returns to Sync), and Sync pressed only if it doesn't come back. The stage is kept with the head unit's boot id (Main), so a restart of the service
- * doesn't do it again; the car turned off starts the next drive over.
+ * Driver Only while nobody rides along: a passenger is anyone buckled up, front or rear (the
+ * car's belt switches). Once the car (the ignition) and the climate are on, Driver Only is
+ * set, unless a passenger is buckled by then. Remote climate before the drive (the car off)
+ * is left as it is, both sides, until the car is turned on. When a passenger buckles up
+ * while Driver Only is on, the climate goes back to Sync: Driver Only off, as the climate
+ * screen's button does (the car returns to Sync), and Sync pressed only if it doesn't come
+ * back. Dropping everyone off: once every passenger has unbuckled and the car has stopped
+ * (under STOPPED_KMH), DROP_MS from the later of the two, Driver Only again; a belt undone
+ * for a moment doesn't count, nor one undone on the move until the car stops. Each change is made once per change of who's
+ * aboard: the owner's own presses in between are left alone. The stage is kept with the
+ * head unit's boot id (Main), so a restart of the service doesn't do it again; the car
+ * turned off starts the next drive over.
  *
  * Sync kept: the passenger's knob drops Sync on this car. When Sync drops with the
  * passenger's temperature changing, the driver's temperature follows it one step at a time
@@ -34,24 +39,34 @@ final class Policy {
 
     /** one look at the car; -1 and NaN where it didn't say */
     static final class Car {
-        int ignition = -1, belt = -1, on = -1, sync = -1, driverOnly = -1;
-        float driver = Float.NaN, passenger = Float.NaN;
+        int ignition = -1, belt = -1, rearLeft = -1, rearCentre = -1, rearRight = -1, on = -1, sync = -1, driverOnly = -1;
+        float driver = Float.NaN, passenger = Float.NaN, speed = Float.NaN;
+
+        /** 1 someone buckled (front or rear), 0 nobody, -1 can't tell (the front passenger's belt unknown) */
+        int aboard() {
+            if (belt == 1 || rearLeft == 1 || rearCentre == 1 || rearRight == 1) return 1;
+            return belt == 0 ? 0 : -1;
+        }
     }
 
     static final int NEW = 0, DRIVER_ONLY = 1, DONE = 2;
-    static final long STEP_MS = 1000, STILL_MS = 700, OWNER_MS = 500, SETTLE_MS = 1000;
+    static final long STEP_MS = 1000, STILL_MS = 700, OWNER_MS = 500, SETTLE_MS = 1000, DROP_MS = 15000;
+    static final float STOPPED_KMH = 3f;
     static final int MAX_STEPS = 40;
 
     static final String DRIVER_ONLY_ON = "driver_only on", DRIVER_ONLY_OFF = "driver_only off", SYNC_ON = "sync on",
             UP = "driver_temp up", DOWN = "driver_temp down";
 
     final Log log;
-    /** this drive: Driver Only still to set (NEW), set and waiting for the passenger (DRIVER_ONLY), nothing more (DONE) */
+    /** this drive: Driver Only still to set (NEW), set and waiting for a passenger (DRIVER_ONLY), a passenger aboard or the owner's choice (DONE) */
     int stage = NEW;
     boolean stageChanged;
 
     private Car last;
-    private boolean beltWas, syncWanted, settled;
+    private boolean aboardWas, syncWanted, settled;
+    // dropping off: someone rode along this drive; when everyone unbuckled; the car stopped since
+    private boolean riders;
+    private long emptyAt = -1, stoppedAt = -1;
     // keeping Sync
     private boolean paused, catching;
     private float target;
@@ -94,9 +109,11 @@ final class Policy {
     private String decide(Car c, long now) {
         if (c.ignition != 1) {
             if (c.ignition == 0 && stage != NEW) stage(NEW, "Climate: the car is off; Driver Only again at the next start");
-            beltWas = false;
+            aboardWas = false;
             syncWanted = false;
             settled = false;
+            riders = false;
+            emptyAt = -1;
             stopCatching();
             return null;
         }
@@ -104,25 +121,27 @@ final class Policy {
             stopCatching();
             return null;
         }
-        // Driver Only, once this drive, unless the passenger is already buckled
+        int aboard = c.aboard();
+        if (aboard == 1) riders = true;
+        // Driver Only at the start, unless a passenger is already buckled
         if (stage == NEW) {
-            if (c.belt < 0 || c.driverOnly < 0) return null;   // can't tell yet
-            if (c.belt == 1) {
-                stage(DONE, "Climate: the passenger is buckled at the start; Driver Only not set");
+            if (aboard < 0 || c.driverOnly < 0) return null;   // can't tell yet
+            if (aboard == 1) {
+                stage(DONE, "Climate: a passenger is buckled at the start; Driver Only not set");
             } else if (c.driverOnly == 1) {
                 stage(DRIVER_ONLY, "Climate: Driver Only is already on");
             } else {
                 return DRIVER_ONLY_ON;
             }
         }
-        // the passenger buckles up with Driver Only on (or Driver Only was this drive's): Sync, once.
+        // a passenger buckles up with Driver Only on (or Driver Only was ours): Sync, once.
         // As the climate screen does it: Driver Only off brings Sync back; Sync pressed only if it doesn't
-        if (c.belt == 1 && (!beltWas && c.driverOnly == 1 || stage == DRIVER_ONLY)) syncWanted = true;
-        if (c.belt >= 0) beltWas = c.belt == 1;
+        if (aboard == 1 && (!aboardWas && c.driverOnly == 1 || stage == DRIVER_ONLY)) syncWanted = true;
+        if (aboard >= 0) aboardWas = aboard == 1;
         if (syncWanted) {
             if (c.driverOnly == 0 && c.sync == 1) {
                 syncWanted = false;
-                if (stage == DRIVER_ONLY) stage(DONE, "Climate: the passenger buckled up; Sync for the rest of this drive");
+                if (stage == DRIVER_ONLY) stage(DONE, "Climate: a passenger buckled up; Sync while someone rides along");
             } else if (c.driverOnly == 1) {
                 return now - offAt >= STEP_MS ? DRIVER_ONLY_OFF : null;
             } else if (c.driverOnly == 0 && c.sync == 0) {
@@ -131,7 +150,33 @@ final class Policy {
                 return null;
             }
         }
+        String drop = dropOff(c, aboard, now);
+        if (drop != null) return drop;
         return keepSync(c, now);
+    }
+
+    /** everyone who rode along has unbuckled with the car stopped, for DROP_MS: Driver Only again */
+    private String dropOff(Car c, int aboard, long now) {
+        if (stage != DONE || !riders || aboard != 0) {
+            emptyAt = -1;
+            return null;
+        }
+        if (emptyAt < 0) {
+            emptyAt = now;
+            stoppedAt = -1;
+            log.line("Climate: everyone has unbuckled (speed " + (Float.isNaN(c.speed) ? "-" : String.valueOf(c.speed))
+                    + " km/h); Driver Only after " + DROP_MS / 1000 + " s if nobody buckles up and the car has stopped");
+        }
+        if (stoppedAt < 0 && !Float.isNaN(c.speed) && c.speed < STOPPED_KMH) stoppedAt = now;
+        if (stoppedAt < 0 || now - stoppedAt < DROP_MS) return null;
+        if (c.driverOnly == 1) {   // already on (the owner's press)
+            riders = false;
+            emptyAt = -1;
+            stage(DRIVER_ONLY, "Climate: everyone has unbuckled and Driver Only is already on");
+            return null;
+        }
+        if (c.driverOnly != 0) return null;
+        return now - offAt >= STEP_MS ? DRIVER_ONLY_ON : null;
     }
 
     private String keepSync(Car c, long now) {
@@ -233,7 +278,12 @@ final class Policy {
         }
         log.line("Climate: " + press);
         if (DRIVER_ONLY_ON.equals(press)) {
-            stage(DRIVER_ONLY, "Climate: Driver Only for this drive; Sync when the passenger buckles up");
+            offAt = now;
+            boolean dropped = riders;
+            riders = false;
+            emptyAt = -1;
+            stage(DRIVER_ONLY, dropped ? "Climate: everyone has unbuckled with the car stopped; Driver Only until a passenger buckles up"
+                    : "Climate: Driver Only for this drive; Sync when a passenger buckles up");
         } else if (DRIVER_ONLY_OFF.equals(press) || SYNC_ON.equals(press)) {
             offAt = now;   // the car's status follows; the next press waits for it
             if (SYNC_ON.equals(press)) stopCatching();

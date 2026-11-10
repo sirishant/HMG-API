@@ -10,7 +10,7 @@ import java.io.FileOutputStream;
 import java.util.Map;
 
 /**
- * The climate service: reads the car through HMG-API (ignition, the passenger's belt, the
+ * The climate service: reads the car through HMG-API (ignition, the passengers' belts, speed, the
  * climate's status and set temperatures) about seven times a second while the car is on,
  * once a second while it's off, and sends what Policy asks for with HMG-API's climate
  * command (the climate screen's own presses, guarded and logged by HMG-API). Each action is
@@ -21,8 +21,10 @@ import java.util.Map;
  */
 public final class Main {
     static final String TAG = "HMG-API";
-    static final String[] READ = { "ignition", "belt.passenger", "climate.on", "climate.sync", "climate.driver_only",
-        "climate.driver_temp", "climate.passenger_temp" };
+    static final String[] READ = { "ignition", "belt.passenger", "belt.rear_left", "belt.rear_centre", "belt.rear_right",
+        "climate.on", "climate.sync", "climate.driver_only", "climate.driver_temp", "climate.passenger_temp", "speed" };
+    /** read but not in the "reads" log line, which goes out on every change */
+    static final String QUIET = "speed";
     static final long ON_MS = 150, OFF_MS = 1000, AWAY_MS = 2000;
 
     private Main() {}
@@ -47,7 +49,7 @@ public final class Main {
                 Map<String, String> v = api.vehicle(READ);
                 // what it reads, in the drive log whenever any of it changes ("-": HMG-API can't tell)
                 StringBuilder s = new StringBuilder("Climate: reads");
-                for (String r : READ) s.append(' ').append(r).append('=').append(v.get(r) == null ? "-" : v.get(r));
+                for (String r : READ) if (!QUIET.equals(r)) s.append(' ').append(r).append('=').append(v.get(r) == null ? "-" : v.get(r));
                 if (!s.toString().equals(seen)) {
                     seen = s.toString();
                     say(seen);
@@ -56,6 +58,10 @@ public final class Main {
                 Policy.Car c = new Policy.Car();
                 c.ignition = num(v.get("ignition"));
                 c.belt = num(v.get("belt.passenger"));
+                c.rearLeft = num(v.get("belt.rear_left"));
+                c.rearCentre = num(v.get("belt.rear_centre"));
+                c.rearRight = num(v.get("belt.rear_right"));
+                c.speed = dec(v.get("speed"));
                 c.on = num(v.get("climate.on"));
                 c.sync = num(v.get("climate.sync"));
                 c.driverOnly = num(v.get("climate.driver_only"));
