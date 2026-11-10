@@ -6,7 +6,9 @@ package hmgapi.mods.climate;
  * command); the host test feeds it a made-up car.
  *
  * Driver Only while nobody rides along: a passenger is anyone buckled up, front or rear (the
- * car's belt switches). Once the car (the ignition) and the climate are on, Driver Only is
+ * car's belt switches). On the Creta only the front passenger's reaches the head unit: the
+ * rear ones read 0 with a passenger buckled in the back (10 Nov 2026, belt test), so in
+ * practice the front passenger decides; the rear stay counted in case another build fills them. Once the car (the ignition) and the climate are on, Driver Only is
  * set, unless a passenger is buckled by then. Remote climate before the drive (the car off)
  * is left as it is, both sides, until the car is turned on. When a passenger buckles up
  * while Driver Only is on, the climate goes back to Sync: Driver Only off, as the climate
