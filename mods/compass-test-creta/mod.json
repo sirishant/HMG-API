@@ -1,7 +1,7 @@
 {
   "id": "compass-test-creta",
   "name": "Compass test (Creta, one-off)",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "hmgapi": ">=1.0.11",
   "authors": [
     "sirishant"

@@ -1,0 +1,26 @@
+{
+  "id": "belt-test-creta",
+  "name": "Belt test (Creta, one-off)",
+  "version": "1.0.0",
+  "hmgapi": ">=1.0.12",
+  "authors": [
+    "sirishant"
+  ],
+  "repo": "https://github.com/sirishant/HMG-API",
+  "license": "AGPL-3.0",
+  "description": "Creta Electric India only. Reads, never changes: for 30 minutes after each start, logs every seat belt and occupant value the car's telematics service holds whenever one changes (in the drive log), to find which ones follow the belts. Remove it after the test.",
+  "system": {
+    "model": [
+      "SU2IEV"
+    ],
+    "region": "IND",
+    "firmware": "260430"
+  },
+  "hooks": {
+    "jar": "hooks.jar",
+    "entry": "hmgapi.mods.belttest.BeltTest",
+    "points": {
+      "framework.hkmc_loader.automotive_service": "observe"
+    }
+  }
+}

@@ -89,6 +89,7 @@ public final class CompassTest extends ModEntry {
         app.context.registerReceiver(new BroadcastReceiver() {
             @Override
             public void onReceive(Context c, Intent i) {
+                mod.log("compass test: start asked" + (running ? " (already running)" : ""));
                 if (running) return;
                 running = true;
                 new Thread(new Runnable() {
