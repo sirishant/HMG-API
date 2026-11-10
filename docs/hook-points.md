@@ -17,16 +17,16 @@ Every point and map lives here, in HMG-API, including the ones only a mod in its
 uses (the wireless mod's, for one): a mod gets new points through an HMG-API release and its
 mod SDK ([mod-repos.md](mod-repos.md), section 4).
 
-476 hook points. **Cars** (`maps/`):
+479 hook points. **Cars** (`maps/`):
 
 | Car | Map | Points |
 |---|---|---|
-| Hyundai Creta Electric IND 260430 | mapped from stock files | 476 of 476 |
-| Hyundai Ioniq 5 CAN 260206 | mapped from stock files | 351 of 476 |
-| Hyundai Ioniq 5 USA 260507 | mapped from stock files | 351 of 476 |
-| Hyundai Ioniq 5 USA 260903 | mapped on cars by HMG-API's own mapper | 325 of 476 |
-| Kia EV6 CAN 260206 | mapped from stock files | 351 of 476 |
-| Kia EV6 USA 260507 | checked on a car | 351 of 476 |
+| Hyundai Creta Electric IND 260430 | mapped from stock files | 479 of 479 |
+| Hyundai Ioniq 5 CAN 260206 | mapped from stock files | 351 of 479 |
+| Hyundai Ioniq 5 USA 260507 | mapped from stock files | 351 of 479 |
+| Hyundai Ioniq 5 USA 260903 | mapped on cars by HMG-API's own mapper | 325 of 479 |
+| Kia EV6 CAN 260206 | mapped from stock files | 351 of 479 |
+| Kia EV6 USA 260507 | checked on a car | 351 of 479 |
 
 In the tables, **Cars** is "all" when every car above has the point, otherwise the cars without it.
 
@@ -136,6 +136,9 @@ Android framework and the car's service interfaces (any process).
 | `framework.hscan_service.battery_12v_soc` | method | `getBatSoc()` → int | 12V battery state of charge, % | all |
 | `framework.hscan_service.driver_belt` | method | `getDrvStBltSwSta()` → int | driver's seat belt switch: 1 buckled | not on Hyundai Ioniq 5 CAN 260206, Hyundai Ioniq 5 USA 260507, Hyundai Ioniq 5 USA 260903, Kia EV6 CAN 260206, Kia EV6 USA 260507 |
 | `framework.hscan_service.passenger_belt` | method | `getAsstStBltSwSta()` → int | front passenger's seat belt switch: 1 buckled (0 with the ignition off, Ioniq 5) | not on Hyundai Ioniq 5 CAN 260206, Hyundai Ioniq 5 USA 260507, Hyundai Ioniq 5 USA 260903, Kia EV6 CAN 260206, Kia EV6 USA 260507 |
+| `framework.hscan_service.rear_left_belt` | method | `getRrLfgStBltSwSta()` → int | rear left seat belt switch: 1 buckled (read straight from the CAN store, no ignition check; Creta Electric) | not on Hyundai Ioniq 5 CAN 260206, Hyundai Ioniq 5 USA 260507, Hyundai Ioniq 5 USA 260903, Kia EV6 CAN 260206, Kia EV6 USA 260507 |
+| `framework.hscan_service.rear_centre_belt` | method | `getRrCtrStBltSwSta()` → int | rear centre seat belt switch: 1 buckled (read straight from the CAN store, no ignition check; Creta Electric) | not on Hyundai Ioniq 5 CAN 260206, Hyundai Ioniq 5 USA 260507, Hyundai Ioniq 5 USA 260903, Kia EV6 CAN 260206, Kia EV6 USA 260507 |
+| `framework.hscan_service.rear_right_belt` | method | `getRrRtStBltSwSta()` → int | rear right seat belt switch: 1 buckled (read straight from the CAN store, no ignition check; Creta Electric) | not on Hyundai Ioniq 5 CAN 260206, Hyundai Ioniq 5 USA 260507, Hyundai Ioniq 5 USA 260903, Kia EV6 CAN 260206, Kia EV6 USA 260507 |
 | `framework.hscan_service.hv_health` | method | `getXEV_Bms_GDS_SOH()` → int |  | all |
 | `framework.hscan_service.charging_status` | method | `getChargingStatus()` → int |  | all |
 | `framework.hscan_service.battery_12v_sensor_state` | method | `getBATSNSRState()` → byte | 12V battery sensor's state (raw) | not on Hyundai Ioniq 5 USA 260903 |

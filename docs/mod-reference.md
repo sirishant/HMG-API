@@ -102,6 +102,7 @@ the HMG-API app, and hooks see new values at once.
 | `parking_brake` | 0/1 | the electronic parking brake engaged |
 | `ignition` | 0/1 | body control, ignition on (accessory reads off) |
 | `belt.driver`, `belt.passenger` | 0/1 | telematics CAN service, seat belt buckled (the passenger's reads 0 with the ignition off) |
+| `belt.rear_left`, `belt.rear_centre`, `belt.rear_right` | 0/1 | telematics CAN service, rear seat belt buckled (read without an ignition check: the last value with the car off; Creta Electric) |
 | `climate.on`, `climate.sync`, `climate.driver_only` | 0/1 | climate control's status (pushed): the front climate on, Sync, Driver Only |
 | `climate.driver_temp`, `climate.passenger_temp` | °C (as the climate shows it) | climate control's set temperatures (pushed) |
 

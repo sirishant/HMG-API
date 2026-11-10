@@ -704,6 +704,24 @@
     "ret": "int",
     "static": false
   },
+  "framework.hscan_service.rear_left_belt": {
+    "method": "getRrLfgStBltSwSta",
+    "params": [],
+    "ret": "int",
+    "static": false
+  },
+  "framework.hscan_service.rear_centre_belt": {
+    "method": "getRrCtrStBltSwSta",
+    "params": [],
+    "ret": "int",
+    "static": false
+  },
+  "framework.hscan_service.rear_right_belt": {
+    "method": "getRrRtStBltSwSta",
+    "params": [],
+    "ret": "int",
+    "static": false
+  },
   "framework.hscan_service.steering_angle": {
     "method": "navi_getSasAngleVal",
     "params": [],

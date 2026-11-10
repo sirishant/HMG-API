@@ -204,7 +204,9 @@ P (`ISystemService.getGearPStatus`, 36), HEV status flags (`IHEVService.getHEVSt
   accessory reads off, and a value that can't be read refuses) and the climate on
   (`DatcStatus.getOperationStatus` 1, pushed); 3 a second at most; logged with the mod.
 - **Readings alongside:** `ignition`, `belt.driver` and `belt.passenger` (telematics CAN
-  `getDrvStBltSwSta` / `getAsstStBltSwSta`: 1 buckled), and `climate.on`, `climate.sync`,
+  `getDrvStBltSwSta` / `getAsstStBltSwSta`: 1 buckled), `belt.rear_left`, `belt.rear_centre`,
+  `belt.rear_right` (`getRrLfgStBltSwSta` / `getRrCtrStBltSwSta` / `getRrRtStBltSwSta`, read from
+  the CAN store without an ignition check), and `climate.on`, `climate.sync`,
   `climate.driver_only`, `climate.driver_temp`, `climate.passenger_temp` from climate
   control's status and `onTemperatureInformation` (pushed; a status alone keeps the old
   temperatures). Mapped on the Creta only so far.

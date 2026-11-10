@@ -238,6 +238,9 @@ public final class Hub {
         if ("ignition".equals(name)) return bool(Boolean.TRUE.equals(call(bcm(), "framework.bcm_service.ignition")));
         if ("belt.driver".equals(name)) return valid(num(call(hscan(), "framework.hscan_service.driver_belt")), 0, 1);
         if ("belt.passenger".equals(name)) return valid(num(call(hscan(), "framework.hscan_service.passenger_belt")), 0, 1);
+        if ("belt.rear_left".equals(name)) return valid(num(call(hscan(), "framework.hscan_service.rear_left_belt")), 0, 1);
+        if ("belt.rear_centre".equals(name)) return valid(num(call(hscan(), "framework.hscan_service.rear_centre_belt")), 0, 1);
+        if ("belt.rear_right".equals(name)) return valid(num(call(hscan(), "framework.hscan_service.rear_right_belt")), 0, 1);
         if (name.startsWith("climate.")) {
             // climate control's status and set temperatures (pushed; CarCallbacks)
             if (callbacks.climateOp == Integer.MIN_VALUE) return null;

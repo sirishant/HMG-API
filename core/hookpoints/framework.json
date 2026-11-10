@@ -1099,6 +1099,39 @@
       "about": "front passenger's seat belt switch: 1 buckled (0 with the ignition off, Ioniq 5)"
     },
     {
+      "id": "framework.hscan_service.rear_left_belt",
+      "kind": "method",
+      "of": "framework.hscan_service",
+      "find": {
+        "name": "getRrLfgStBltSwSta",
+        "params": [],
+        "ret": "int"
+      },
+      "about": "rear left seat belt switch: 1 buckled (read straight from the CAN store, no ignition check; Creta Electric)"
+    },
+    {
+      "id": "framework.hscan_service.rear_centre_belt",
+      "kind": "method",
+      "of": "framework.hscan_service",
+      "find": {
+        "name": "getRrCtrStBltSwSta",
+        "params": [],
+        "ret": "int"
+      },
+      "about": "rear centre seat belt switch: 1 buckled (read straight from the CAN store, no ignition check; Creta Electric)"
+    },
+    {
+      "id": "framework.hscan_service.rear_right_belt",
+      "kind": "method",
+      "of": "framework.hscan_service",
+      "find": {
+        "name": "getRrRtStBltSwSta",
+        "params": [],
+        "ret": "int"
+      },
+      "about": "rear right seat belt switch: 1 buckled (read straight from the CAN store, no ignition check; Creta Electric)"
+    },
+    {
       "id": "framework.hscan_service.hv_health",
       "kind": "method",
       "of": "framework.hscan_service",

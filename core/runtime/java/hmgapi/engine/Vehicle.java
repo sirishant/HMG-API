@@ -72,6 +72,9 @@ public final class Vehicle {
         add(m, "ignition", "0/1", 500, "ignition on (body control; accessory reads off)");
         add(m, "belt.driver", "0/1", 500, "driver's seat belt buckled (telematics CAN service)");
         add(m, "belt.passenger", "0/1", 500, "front passenger's seat belt buckled (telematics CAN service; 0 with the ignition off)");
+        add(m, "belt.rear_left", "0/1", 500, "rear left seat belt buckled (telematics CAN service; its last value with the ignition off)");
+        add(m, "belt.rear_centre", "0/1", 500, "rear centre seat belt buckled (telematics CAN service; its last value with the ignition off)");
+        add(m, "belt.rear_right", "0/1", 500, "rear right seat belt buckled (telematics CAN service; its last value with the ignition off)");
         add(m, "climate.on", "0/1", 100, "the front climate is on (climate control's status, pushed)");
         add(m, "climate.sync", "0/1", 100, "Sync is on (climate control's status, pushed)");
         add(m, "climate.driver_only", "0/1", 100, "Driver Only is on (climate control's status, pushed)");
