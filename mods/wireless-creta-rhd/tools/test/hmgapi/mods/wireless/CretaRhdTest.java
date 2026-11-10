@@ -215,6 +215,43 @@ public final class CretaRhdTest {
         check(straight && !loader, "turn list has straight (0x41), not 0x40: " + c.calls);
         frame("roundabout exit, no side: straight", 0x41, 65535, 0, 0, -1);
 
+        // in the roundabout (Maps' exit step, no side, no angle): the exit its roundabout step gave
+        // stays on, mapped as that was (upstream wireless 2.2.0-beta.1)
+        newRoute();
+        second(RAB, UNSPEC, 90, "Main", 900, "900", METERS, 5000);
+        frame("roundabout, left exit, far", 0xc9, 0, 270, 0, -1);
+        second(12, UNSPEC, -1, "Main", 900, "900", METERS, 5000);
+        boolean loader2 = false;
+        for (String l : c.calls) loader2 |= l.startsWith("hud f201" + "40") || l.startsWith("hud f201" + "41");
+        check(!loader2 && t.hudType == 0xc9, "in the roundabout: turn list keeps 0xc9: " + t.hudType + " " + c.calls);
+        frame("in the roundabout, far: its exit kept", 0xc9, 0, 270, 0, -1);
+        second(12, UNSPEC, -1, "Main", 100, "100", METERS, 5000);
+        frame("in the roundabout, near: its exit's scene", 0x21, 0, 270, 20, 0);
+        second(TURN, LEFT, 0, "Main", 900, "900", METERS, 5000);
+        second(12, UNSPEC, -1, "Main", 900, "900", METERS, 5000);
+        frame("exit step after another maneuver: straight", 0x41, 65535, 0, 0, -1);
+        second(12, UNSPEC, 0, "Main", 900, "900", METERS, 5000);
+        frame("exit step with angle 0 and nothing kept: straight, not a turn-around exit", 0x41, 65535, 0, 0, -1);
+
+        // an exit at 60 (mirrored 300): the car navigation's set of icons has 0xc8 there, not 0xc7
+        // (upstream: the car uses 104, not 103; 0xc8 not yet seen from the Creta, a guess)
+        second(RAB, UNSPEC, 60, "Main", 900, "900", METERS, 5000);
+        frame("exit at 60: 0xc8 at 225", 0xc8, 0, 225, 0, -1);
+
+        // the turns ahead: a roundabout gets the Creta's icon and mirrored direction, not 64 and the raw angle
+        newRoute();
+        second(TURN, LEFT, 0, "Main", 900, "900", METERS, 5000);
+        c.calls.clear();
+        t.nextTurn("Ring", UNSPEC, 64, 90, RAB | 2 << 8);
+        t.nextTurn("Exit", UNSPEC, 65, 0, 12 | 255 << 8);
+        t.nextTurnDistance(800, 0, 800, METERS | 0x200);
+        t.nextTurnDistance(1200, 0, 1200, METERS | 0x200 | 1 << 10);
+        t.nextTurn(null, 0, 67, 0, 2);
+        String lst = "";
+        for (String l : c.calls) if (l.startsWith("list")) lst = l;
+        check(lst.startsWith("list {1 201 270 [Ring] [2] ") && lst.contains("{2 65 0 [Exit] [] "),
+                "turns ahead: roundabout 0xc9 at 270, an exit step with no angle straight: " + lst);
+
         // the trap frame: on a change, repeated on the approach, never far
         newRoute();
         second(TURN, LEFT, 0, "Main", 900, "900", METERS, 5000);

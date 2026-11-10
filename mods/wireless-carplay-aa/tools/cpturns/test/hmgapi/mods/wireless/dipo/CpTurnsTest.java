@@ -169,6 +169,12 @@ public final class CpTurnsTest {
         expect("partial update (distance only): same HUD list not resent",
                 "road [Main St]", "tbt 67 0 0.0 0.1 0 0 2 0 0", "2c 2 1 0 0 0 0 0 0 0", "sub 3.1 0 2 22 13 1 1 0.0 -1 0",
                 "list {1 70 0 [Oak Ave] [] " + (800 / 1609f) + " 2} {2 72 0 [Pine St] [] " + (2000 / 1609f) + " 2}");
+        t.hudAt -= CpTurns.HUD_REFRESH_MS;
+        t.routeGuidance(msg(0, U16, i(1), 11, STR, s("0.1")));
+        expect("unchanged for 2 s: the same HUD list sent again (a cluster that lost it gets it back)",
+                "road [Main St]", "tbt 67 0 0.0 0.1 0 0 2 0 0", "hud f202434600" + utf16("Main St"), "2c 2 1 0 0 0 0 0 0 0",
+                "sub 3.1 0 2 22 13 1 1 0.0 -1 0",
+                "list {1 70 0 [Oak Ave] [] " + (800 / 1609f) + " 2} {2 72 0 [Pine St] [] " + (2000 / 1609f) + " 2}");
 
         Iap2NotiMsg lanes = new Iap2NotiMsg();
         Iap2NotiMsg.Iap2ObjGroup l1 = lanes.new Iap2ObjGroup(), l2 = lanes.new Iap2ObjGroup();

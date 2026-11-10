@@ -36,7 +36,7 @@ first part takes about 20 minutes parked.
 | Bar table | Level by distance, read from the car's own frames: ≤60 m 10%, ≤100 m 20%, ≤130 m 30%, ≤170 m 40%, ≤200 m 50%, ≤240 m 60%, ≤270 m 70%, ≤300 m 80%, ≤350 m 90%, ≤400 m 100%. |
 | Near-view distances | The car's navigation switches from the card to the near view at 300 m for a turn and up to 400 m for a roundabout. |
 | Angles | Near arrows (0x0d) and near roundabouts (0x21) draw only on exact 22.5° steps; anything between shows no arrow. 0x0d doesn't draw at 180°. Slight turns: 45°/315°; the near U-turn: 90°. |
-| No-direction step | Maps' "no direction" type 64 (0x40), e.g. straight out of a roundabout, draws the cluster's loading spinner, in the turn frame and as the far card from the list. Send straight (0x41) in both. |
+| No-direction step | Maps' "no direction" type 64 (0x40), e.g. straight out of a roundabout, draws the cluster's loading spinner, in the turn frame and as the far card from the list. Send straight (0x41) in both. Inside a roundabout (Maps' exit step with no side), keep the roundabout's own exit icon until the next maneuver, as upstream's wireless mod now does. |
 | Other useful codes | 0x02 head-for-route arrow (the car's own start of a route and reroute), 0x08 compass (with the car's heading when not navigating), 0x09 "Calculating…", 0x0a "Recalculating…". |
 | Road line | The cluster cuts long names: Maps' "At the roundabout, take the 2nd exit" fits once "At the roundabout, " is dropped. |
 | Don't claim the cluster | Sending navigation-alive / operation status from the phone side can leave a spinner after projection ends on these cars. |
@@ -45,7 +45,7 @@ first part takes about 20 minutes parked.
 
 | Finding | Detail |
 |---|---|
-| Roundabout family | Traffic goes clockwise: Maps' right-hand-traffic codes 0x6N become the car's 0xcN. The car's own codes by exit angle: 0xc0 0°, 0xc1 45°, 0xc3 90°, 0xc4 135°, 0xc6 180°, 0xc9 270°, 0xcb 315°. 0xca (the table's slight left) draws the spinner: use 0xcb. 225° (0xc7) unseen. |
+| Roundabout family | Traffic goes clockwise: Maps' right-hand-traffic codes 0x6N become the car's 0xcN. The car's own codes by exit angle: 0xc0 0°, 0xc1 45°, 0xc3 90°, 0xc4 135°, 0xc6 180°, 0xc9 270°, 0xcb 315°. 0xca (the table's slight left) draws the spinner: use 0xcb. 225°: 0xc8, a guess (the car's own navigation on other cars uses one icon per 45° with 0x68/0x6b, not 0x67/0x6a; 0xc7 and 0xc8 both unseen here). |
 | Angles | Mirrored: 360° − the right-hand-traffic angle. |
 | Near roundabout | 0x21 (left half lit) instead of 0x20. |
 
@@ -56,4 +56,6 @@ the cluster, not the traffic side.
 ## Not yet confirmed
 
 - Whether 0x12 (not 0x14) is the car's near view for a left highway exit; one sighting.
-- The 225° roundabout exit (0xc7).
+- The 225° roundabout exit (0xc8 sent, a guess).
+- Whether the cluster loses the turn list after a popup or call (Enhanced Phone Projection 2.1
+  resends it at every update; ours resends an unchanged list every 2 s).

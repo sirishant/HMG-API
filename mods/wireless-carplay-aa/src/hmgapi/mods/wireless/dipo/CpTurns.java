@@ -47,9 +47,15 @@ final class CpTurns {
     /** component id -> maneuver index -> maneuver (DiPO e/u.Am) */
     final LinkedHashMap<Integer, LinkedHashMap<Integer, Maneuver>> maneuvers = new LinkedHashMap<Integer, LinkedHashMap<Integer, Maneuver>>();
     String source;
-    /** last HUD list sent (type, next, road), so an unchanged one isn't resent */
+    /**
+     * last HUD list sent (type, next, road): an unchanged one goes again only after
+     * HUD_REFRESH_MS (as AaTurns; Enhanced Phone Projection 2.1 resends it at every update; our
+     * guess: the cluster can lose the list, a popup or a call, and stays blank until a change)
+     */
     int hudType, hudNext;
     String hudRoad;
+    long hudAt;
+    static final long HUD_REFRESH_MS = 2000;
     private static final int STATE_REROUTING = 5;
     private static final int DISPLAY_GUIDING = 2, DISPLAY_REROUTING = 3;
     private static final int DISPLAY_BAR = 32;
@@ -606,7 +612,9 @@ final class CpTurns {
                 if (y != null) next = displayIcon(y, 1);
             }
         }
-        if (hudType == type && hudNext == next && hudRoad != null && hudRoad.equals(road)) return;
+        long now = System.nanoTime() / 1000000L;
+        boolean same = hudType == type && hudNext == next && hudRoad != null && hudRoad.equals(road);
+        if (same && now - hudAt < HUD_REFRESH_MS) return;
         byte[] r;
         try {
             r = road.getBytes("UTF-16LE");
@@ -620,11 +628,12 @@ final class CpTurns {
         f[2] = (byte) type;
         f[3] = (byte) next;
         System.arraycopy(r, 0, f, 5, n);
-        Dipo.log("CarPlay: hud list type " + type + " next " + next);
+        if (!same) Dipo.log("CarPlay: hud list type " + type + " next " + next);
         cluster.turnListNew(f);
         hudType = type;
         hudNext = next;
         hudRoad = road;
+        hudAt = now;
     }
 
     /** the HUD's distance (updateTBTSubInfo2C: unit, tenths for km/mi, whole up to 4095) */
@@ -650,6 +659,7 @@ final class CpTurns {
         hudType = -1;
         hudNext = 0;
         hudRoad = null;
+        hudAt = 0;
         byte[] empty = { (byte) 0xF2 };
         cluster.turnListNew(empty);
         cluster.turnListNew(empty);
