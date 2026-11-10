@@ -11,6 +11,8 @@ public final class PolicyTest {
         float driver = 22f, passenger = 22f, speed = 0f;
         boolean deaf;   // presses lost (a step the car never shows)
         boolean settles;   // leaving Driver Only shows Sync, then drops it at the next report
+        boolean viaBothOff;   // going into Driver Only shows Sync and Driver Only both off first (the Creta, 10 Nov)
+        private boolean onNext;
         private boolean dropNext;
         String refuse;   // HMG-API refuses presses with this
         final List<String> presses = new ArrayList<String>();
@@ -32,6 +34,10 @@ public final class PolicyTest {
                 dropNext = false;
                 sync = 0;
             }
+            if (onNext) {
+                onNext = false;
+                driverOnly = 1;
+            }
             return c;
         }
 
@@ -39,7 +45,8 @@ public final class PolicyTest {
             presses.add(p);
             if (deaf) return;
             if ("driver_only on".equals(p)) {
-                driverOnly = 1;
+                driverOnly = viaBothOff ? 0 : 1;
+                onNext = viaBothOff;
                 sync = 0;
             } else if ("driver_only off".equals(p)) {
                 driverOnly = 0;
@@ -414,6 +421,32 @@ public final class PolicyTest {
         run(p, s, 120);
         check("drop-off with Driver Only already on: nothing pressed", "", presses(s));
         check("... stage Driver Only", "1", String.valueOf(p.stage));
+
+        // the drop-off's Driver Only, the car passing through Sync off + Driver Only off (10 Nov,
+        // 10:33:02): not the car settling after a Sync press, so no Sync again, no "by hand"
+        s = new Sim();
+        s.viaBothOff = true;
+        s.belt = 1;
+        p = policy();
+        run(p, s, 5);
+        presses(s);
+        s.belt = 0;
+        run(p, s, 101);
+        check("drop-off via both off: Driver Only", "driver_only on", presses(s));
+        run(p, s, 40);
+        check("... and it stays (no Driver Only off after it)", "", presses(s));
+        check("... Driver Only on", "1 0", s.driverOnly + " " + s.sync);
+        check("... not taken for the car settling", "false", String.valueOf(logged("the car settling")));
+        check("... nor Sync off by hand", "false", String.valueOf(logged("turned off by hand")));
+        s.belt = 1;
+        run(p, s, 10);
+        check("... a passenger buckles up again: Sync", "driver_only off", presses(s));
+        // the start's Driver Only the same way
+        s = new Sim();
+        s.viaBothOff = true;
+        p = policy();
+        run(p, s, 40);
+        check("start's Driver Only via both off: pressed once", "driver_only on", presses(s));
 
         // climate off: nothing followed
         s = new Sim();

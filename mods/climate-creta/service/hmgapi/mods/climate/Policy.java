@@ -71,6 +71,8 @@ final class Policy {
     private boolean paused, catching;
     private float target;
     private long passengerAt, dropAt = -1, offAt = -STEP_MS;
+    // our last Driver Only off or Sync press (the car settling after it), our last Driver Only on
+    private long syncPressAt = -SETTLE_MS, onAt = -SETTLE_MS;
     private int steps;
     private String inFlight;
     private long inFlightAt;
@@ -193,11 +195,16 @@ final class Policy {
             return null;
         }
         boolean passengerMoved = !same(c.passenger, p.passenger), driverMoved = !same(c.driver, p.driver);
-        if (p.sync == 1 && !paused && now - offAt < SETTLE_MS && !settled) {
+        if (p.sync == 1 && !paused && now - onAt < SETTLE_MS) {
+            // our own Driver Only on: the car drops Sync on its way there (both off for a moment)
+            stopCatching();
+            return null;
+        }
+        if (p.sync == 1 && !paused && now - syncPressAt < SETTLE_MS && !settled) {
             settled = true;
             syncWanted = true;
             stopCatching();
-            log.line("Climate: Sync dropped " + (now - offAt) + " ms after our press: the car settling, not the owner; Sync again");
+            log.line("Climate: Sync dropped " + (now - syncPressAt) + " ms after our press: the car settling, not the owner; Sync again");
             return null;
         }
         if (p.sync == 1 && !paused) {   // Sync just dropped
@@ -279,6 +286,7 @@ final class Policy {
         log.line("Climate: " + press);
         if (DRIVER_ONLY_ON.equals(press)) {
             offAt = now;
+            onAt = now;
             boolean dropped = riders;
             riders = false;
             emptyAt = -1;
@@ -286,6 +294,7 @@ final class Policy {
                     : "Climate: Driver Only for this drive; Sync when a passenger buckles up");
         } else if (DRIVER_ONLY_OFF.equals(press) || SYNC_ON.equals(press)) {
             offAt = now;   // the car's status follows; the next press waits for it
+            syncPressAt = now;
             if (SYNC_ON.equals(press)) stopCatching();
         }
     }
