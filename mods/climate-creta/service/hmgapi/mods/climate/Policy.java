@@ -52,7 +52,7 @@ final class Policy {
     }
 
     static final int NEW = 0, DRIVER_ONLY = 1, DONE = 2;
-    static final long STEP_MS = 1000, STILL_MS = 700, OWNER_MS = 500, SETTLE_MS = 1000, DROP_MS = 15000;
+    static final long STEP_MS = 1000, STILL_MS = 1500, OWNER_MS = 500, SETTLE_MS = 1000, DROP_MS = 3000, RETRY_MS = 1500;
     static final float STOPPED_KMH = 3f;
     static final int MAX_STEPS = 40;
 
@@ -75,6 +75,9 @@ final class Policy {
     private long passengerAt, dropAt = -1, offAt = -STEP_MS;
     // our last Driver Only off or Sync press (the car settling after it), our last Driver Only on
     private long syncPressAt = -SETTLE_MS, onAt = -SETTLE_MS;
+    // our Sync press after catching up, until the car shows Sync: a knob turned meanwhile is
+    // followed again, and a press that didn't take is sent once more (10 Nov 18:18:44)
+    private boolean awaitingSync, retried;
     private int steps;
     private String inFlight;
     private long inFlightAt;
@@ -193,6 +196,7 @@ final class Policy {
         if (c.sync == 1) {
             if (paused) log.line("Climate: Sync is on again; following the passenger's knob again");
             paused = false;
+            awaitingSync = false;
             stopCatching();
             return null;
         }
@@ -202,7 +206,10 @@ final class Policy {
             stopCatching();
             return null;
         }
-        if (p.sync == 1 && !paused && now - syncPressAt < SETTLE_MS && !settled) {
+        // the car settling: Sync shown and dropped with nobody touching a temperature (a knob
+        // turned within the second is the passenger, 10 Nov 18:18:56)
+        if (p.sync == 1 && !paused && now - syncPressAt < SETTLE_MS && !settled && !passengerMoved
+                && same(c.driver, c.passenger)) {
             settled = true;
             syncWanted = true;
             stopCatching();
@@ -210,10 +217,28 @@ final class Policy {
             return null;
         }
         if (p.sync == 1 && !paused) {   // Sync just dropped
+            awaitingSync = false;
             if (passengerMoved || !same(c.driver, c.passenger)) startCatching(c, now);
             else dropAt = now;
         }
         if (paused) return null;
+        if (awaitingSync && !catching) {
+            if (passengerMoved || !same(c.driver, c.passenger)) {
+                // our Sync press didn't take and the passenger turned on: follow again
+                awaitingSync = false;
+                startCatching(c, now);
+            } else if (now - syncPressAt >= RETRY_MS) {
+                awaitingSync = false;
+                if (!retried) {
+                    retried = true;
+                    log.line("Climate: Sync didn't come on after our press; pressing it again");
+                    return SYNC_ON;
+                }
+                log.line("Climate: Sync still off after pressing it twice; left as it is");
+            } else {
+                return null;
+            }
+        }
         if (!catching) {
             if (dropAt < 0) return null;
             if (passengerMoved || !same(c.driver, c.passenger)) {
@@ -297,7 +322,11 @@ final class Policy {
         } else if (DRIVER_ONLY_OFF.equals(press) || SYNC_ON.equals(press)) {
             offAt = now;   // the car's status follows; the next press waits for it
             syncPressAt = now;
-            if (SYNC_ON.equals(press)) stopCatching();
+            if (SYNC_ON.equals(press)) {
+                if (!awaitingSync && catching) retried = false;
+                awaitingSync = catching || awaitingSync;
+                stopCatching();
+            }
         }
     }
 }

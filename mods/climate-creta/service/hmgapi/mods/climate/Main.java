@@ -25,7 +25,8 @@ public final class Main {
         "climate.on", "climate.sync", "climate.driver_only", "climate.driver_temp", "climate.passenger_temp", "speed" };
     /** read but not in the "reads" log line, which goes out on every change */
     static final String QUIET = "speed";
-    static final long ON_MS = 150, OFF_MS = 1000, AWAY_MS = 2000;
+    static final long ON_MS = 150, OFF_MS = 1000, AWAY_MS = 2000, PRESS_GAP_MS = 350;
+    static long lastPress = -PRESS_GAP_MS;
 
     private Main() {}
 
@@ -70,6 +71,10 @@ public final class Main {
                 long now = android.os.SystemClock.elapsedRealtime();
                 String press = p.next(c, now);
                 if (press != null) {
+                    // HMG-API takes 3 climate presses a second: space ours so none is refused
+                    long wait = lastPress + PRESS_GAP_MS - android.os.SystemClock.elapsedRealtime();
+                    if (wait > 0) Thread.sleep(wait);
+                    lastPress = android.os.SystemClock.elapsedRealtime();
                     String[] w = press.split(" ");
                     try {
                         p.sent(press, true, api.command("climate", w[0], w[1]), now);

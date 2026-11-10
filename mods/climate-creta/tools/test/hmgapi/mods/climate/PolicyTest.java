@@ -11,7 +11,8 @@ public final class PolicyTest {
         float driver = 22f, passenger = 22f, speed = 0f;
         boolean deaf;   // presses lost (a step the car never shows)
         boolean settles;   // leaving Driver Only shows Sync, then drops it at the next report
-        boolean viaBothOff;   // going into Driver Only shows Sync and Driver Only both off first (the Creta, 10 Nov)
+        boolean viaBothOff;
+        int syncIgnored;   // the next Sync presses the car doesn't take (the knob turned at the same moment)   // going into Driver Only shows Sync and Driver Only both off first (the Creta, 10 Nov)
         private boolean onNext;
         private boolean dropNext;
         String refuse;   // HMG-API refuses presses with this
@@ -54,6 +55,10 @@ public final class PolicyTest {
                 passenger = driver;
                 dropNext = settles;
             } else if ("sync on".equals(p)) {
+                if (syncIgnored > 0) {
+                    syncIgnored--;
+                    return;
+                }
                 sync = 1;
                 passenger = driver;
             } else if ("driver_temp up".equals(p)) {
@@ -61,6 +66,12 @@ public final class PolicyTest {
             } else if ("driver_temp down".equals(p)) {
                 driver -= 0.5f;
             }
+        }
+
+        /** the passenger's knob as the Creta shows it: the new temperature first, Sync dropped a report later */
+        void knobLate(float t) {
+            passenger = t;
+            dropNext = true;
         }
 
         /** the passenger's knob: Sync drops */
@@ -235,8 +246,8 @@ public final class PolicyTest {
         now += 150;
         check("... caught up but the passenger moved 150 ms ago: no Sync yet", "null", String.valueOf(p.next(s.look(), now)));
         presses(s);
-        run(p, s, 6);
-        check("... Sync once still for 700 ms", "sync on", presses(s));
+        run(p, s, 11);
+        check("... Sync once still for 1.5 s", "sync on", presses(s));
 
         // Sync turned off by hand: left off
         s = new Sim();
@@ -353,11 +364,11 @@ public final class PolicyTest {
         run(p, s, 120);   // 18 s
         check("drop-off: one still buckled in the back: nothing", "", presses(s));
         s.rearLeft = 0;
-        run(p, s, 99);   // 14.85 s
-        check("... everyone out, under 15 s: not yet", "", presses(s));
+        run(p, s, 19);   // 2.85 s
+        check("... everyone out, under 3 s: not yet", "", presses(s));
         check("... said when everyone unbuckled", "true", String.valueOf(logged("everyone has unbuckled (speed 0.0 km/h)")));
         run(p, s, 2);
-        check("... 15 s: Driver Only", "driver_only on", presses(s));
+        check("... 3 s: Driver Only", "driver_only on", presses(s));
         check("... said", "true", String.valueOf(logged("Driver Only until a passenger buckles up")));
         run(p, s, 200);
         check("... once", "", presses(s));
@@ -378,20 +389,20 @@ public final class PolicyTest {
         run(p, s, 200);   // 30 s at 50 km/h
         check("unbuckled while moving: no Driver Only", "", presses(s));
         s.speed = 0f;
-        run(p, s, 99);
-        check("... the car stops: not yet (15 s from the stop)", "", presses(s));
+        run(p, s, 19);
+        check("... the car stops: not yet (3 s from the stop)", "", presses(s));
         run(p, s, 2);
-        check("... 15 s after the stop: Driver Only", "driver_only on", presses(s));
+        check("... 3 s after the stop: Driver Only", "driver_only on", presses(s));
         // a belt undone for a moment
         s = new Sim();
         s.belt = 1;
         p = policy();
         run(p, s, 5);
         s.belt = 0;
-        run(p, s, 40);   // 6 s
+        run(p, s, 10);   // 1.5 s
         s.belt = 1;
         run(p, s, 200);
-        check("unbuckled for 6 s, then buckled again: nothing", "", presses(s));
+        check("unbuckled for 1.5 s, then buckled again: nothing", "", presses(s));
         // speed HMG-API can't read: never a drop-off
         s = new Sim();
         s.belt = 1;
@@ -447,6 +458,58 @@ public final class PolicyTest {
         p = policy();
         run(p, s, 40);
         check("start's Driver Only via both off: pressed once", "driver_only on", presses(s));
+
+        // 10 Nov 18:18:44: our Sync press after catching up doesn't take, and the passenger turns on
+        // with Sync off: followed again, then Sync
+        s = new Sim();
+        s.belt = 1;
+        p = policy();
+        run(p, s, 3);
+        s.knob(23f);
+        run(p, s, 6);
+        presses(s);
+        s.syncIgnored = 1;
+        run(p, s, 11);   // caught up, still: Sync pressed, the car doesn't take it
+        check("Sync press that doesn't take", "sync on", presses(s));
+        s.passenger = 21.5f;   // the passenger turns on, Sync still off
+        run(p, s, 25);
+        check("... the knob turned meanwhile: followed again, then Sync",
+                "driver_temp down | driver_temp down | driver_temp down | sync on", presses(s));
+        check("... both 21.5 and Sync on", "21.5 21.5 1", s.driver + " " + s.passenger + " " + s.sync);
+        // a Sync press that doesn't take with nothing else moving: pressed once more after 1.5 s
+        s.knob(22f);
+        run(p, s, 4);
+        presses(s);
+        s.syncIgnored = 1;
+        run(p, s, 25);
+        check("Sync press not taken, nothing moving: once more", "sync on | sync on", presses(s));
+        check("... Sync on", "1", String.valueOf(s.sync));
+
+        // 10 Nov 18:18:56: the passenger turns 0.8 s after our Sync press: their knob, not the car
+        // settling; followed, their choice kept
+        s = new Sim();
+        s.belt = 1;
+        p = policy();
+        run(p, s, 3);
+        s.knob(22.5f);
+        for (int i = 0; i < 40 && !s.presses.contains("sync on"); i++) run(p, s, 1);
+        check("knob, followed, Sync", "driver_temp up | sync on", presses(s));
+        run(p, s, 4);   // 0.6 s after our Sync press
+        s.knobLate(23f);
+        run(p, s, 20);
+        check("... the knob again within the second: followed, not \"Sync again\"", "driver_temp up | sync on", presses(s));
+        check("... the passenger's 23 kept", "23.0 23.0", s.driver + " " + s.passenger);
+        check("... not called the car settling", "false", String.valueOf(logged("the car settling")));
+
+        // the owner's own Sync off from the start: a knob then isn't followed (only after our press)
+        s = new Sim();
+        s.belt = 1;
+        s.sync = 0;
+        p = policy();
+        run(p, s, 3);
+        s.passenger = 24f;
+        run(p, s, 30);
+        check("Sync off from the start, the knob: left alone", "", presses(s));
 
         // climate off: nothing followed
         s = new Sim();
