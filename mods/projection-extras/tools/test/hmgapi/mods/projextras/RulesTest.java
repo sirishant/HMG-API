@@ -105,6 +105,14 @@ public final class RulesTest {
         check(Rules.wirelessStatus(new Msg((Item) null)) == -1, "unreadable item: doesn't say");
         check(Rules.wirelessStatus(null) == -1 && Rules.wirelessStatus("x") == -1, "no message or another kind: doesn't say");
 
+        // the voice button's cancelled release (GPM's onKeyForService args as logged on the Creta)
+        check(Rules.ghostVoiceRelease(1, 0x800000a0, 264), "cancelled voice release (4 Nov 09:52:30): dropped");
+        check(Rules.ghostVoiceRelease(1, 0x20, 264), "cancelled voice release, plain flags: dropped");
+        check(!Rules.ghostVoiceRelease(1, 0, 264), "a real voice release: passed");
+        check(!Rules.ghostVoiceRelease(1, 0x80000000, 264), "a voice release from the car's own key replay: passed");
+        check(!Rules.ghostVoiceRelease(0, 0x80, 264), "the car's long press down: passed");
+        check(!Rules.ghostVoiceRelease(1, 0x20, 5), "another button's cancelled release: passed");
+
         System.out.println(fail == 0 ? "ok    projection switch rules: " + checks + " checks" : "FAILED");
         if (fail > 0) System.exit(1);
     }

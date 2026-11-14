@@ -60,7 +60,7 @@
       "phoneprojection.wireless_service.disconnect_handler": "replace",
       "phoneprojection.binder.disconnect_pp": "observe",
       "phoneprojection.wireless_service.connect_device": "change",
-      "gpm.key_listener.key_for_service": "observe",
+      "gpm.key_listener.key_for_service": "replace",
       "gpm.util.spec_step": "change",
       "gpm.receiver_service.on_create": "observe",
       "gpm.main_activity.on_key_up": "replace",

@@ -110,4 +110,19 @@ final class Rules {
         }
         return -1;
     }
+
+    static final int KEYCODE_PTT = 264, ACTION_UP = 1, FLAG_CANCELED = 0x20;
+
+    /**
+     * A voice button release Android cancelled (GPM's onKeyForService): the button was never
+     * let go, Android just took it back from the window on screen (a screen change, or a key
+     * the car consumed while Android thought the button was down). Stock GPM takes any voice
+     * button release for the end of a press and starts the car's own voice assistant
+     * (isNativeVR): on the Creta it came up by itself (4 Nov 09:52:30 with the reversing
+     * camera, 10 Nov 11:04:53). A real press always comes as a down first, and its own up
+     * isn't cancelled.
+     */
+    static boolean ghostVoiceRelease(int action, int flags, int code) {
+        return code == KEYCODE_PTT && action == ACTION_UP && (flags & FLAG_CANCELED) != 0;
+    }
 }

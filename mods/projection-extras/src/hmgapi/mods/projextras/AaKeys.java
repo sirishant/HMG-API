@@ -45,7 +45,7 @@ import hmgapi.hook.Points;
  */
 final class AaKeys {
     static final String GPM = "com.google.android.projection.sink";
-    static final int KEYCODE_CALL = 5, KEYCODE_MEDIA_CAR = 251, KEYCODE_NAVI = 255, KEYCODE_MAP = 260;
+    static final int KEYCODE_CALL = 5, KEYCODE_MEDIA_CAR = 251, KEYCODE_NAVI = 255, KEYCODE_MAP = 260, KEYCODE_PTT = 264;
     static final int SPEC_WITH_TEL = 0;   // any level below 31
     static final int OSD_VR_GUIDE = 17;
     static final long PENDING_MS = 2000;
@@ -161,6 +161,11 @@ final class AaKeys {
         mod.hook(cl, "gpm.key_listener.key_for_service", new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param m) {
+                if (Rules.ghostVoiceRelease((Integer) m.args[0], (Integer) m.args[1], (Integer) m.args[3])) {
+                    m.setResult(null);
+                    mod.log("Android Auto: a cancelled voice button release (no press) left for Android, the car's voice assistant stays off");
+                    return;
+                }
                 if (((Integer) m.args[3]) != KEYCODE_CALL) return;
                 sInCall.set(Boolean.TRUE);
                 if (((Integer) m.args[0]) == 0) mod.log("Android Auto: Call key, phone screen");
