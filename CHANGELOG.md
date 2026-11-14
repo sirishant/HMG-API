@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Cars
+
+- **Hook maps from Car Reports** (made on owners' cars by HMG-API's own mapper, not yet
+  checked on a car): Kia Sportage, Telluride, Niro EV and Carnival (US 260507), Hyundai
+  Palisade (US 260903). The Niro EV, Carnival and Palisade reports came from an HMG-API
+  older than 1.1.0, so the 8 newest hook points (four for wireless CarPlay, four for the
+  12 V battery) are listed missing until a newer Car Report.
+- **`tools/report-map.py`:** `--make` and `--name` for a report from a car HMG-API had no
+  name for, and catalogue points newer than the report are listed missing (with why).
+
+### Fixes
+
+- **Vehicle readings answer at once, with code 0** (#145). Every `hmgapid vehicle` read
+  took 3 s and came back with code 1, the values right: on these units an accepted
+  `LocalSocket`'s `close()` doesn't close its fd, so the vehicle service never ended its
+  answer, and it leaked an fd per read, command and light status. It now closes the fd
+  itself, and hmgapid takes a whole answer as success even if the connection stays open.
+
+## 1.1.0-beta.1 (2026-11-08)
+
 ### For mod authors
 
 - **The mod SDK** (`hmgapi-mod-sdk-<version>.zip` on each release from 1.0.3, or
@@ -12,18 +32,40 @@
   refuses to be installed with. HMG-API's NEMESIS sync uses it too, when it lists a mod
   installed through HMG-API in NEMESIS.
 - **The mods HMG-API ships have their own repos:**
-  [Wireless CarPlay + Android Auto](https://github.com/Open-HMG/hmgapi-wireless-carplay-aa),
+  [Wireless CarPlay + Android Auto](https://github.com/Open-HMG/hmgapi-wireless-cp-aa),
   [ADB](https://github.com/Open-HMG/hmgapi-adb), [adbd](https://github.com/Open-HMG/hmgapi-adbd)
   and [NEMESIS in the app menu](https://github.com/Open-HMG/hmgapi-nemesis-shortcut). A
   HMG-API release still carries the wireless, ADB and NEMESIS-menu mods, taken from their
-  catalogue entries (same files, signature checked).
-- **`mknemesismod.sh` and HMG-API's downloads give the same zip bytes on any machine.**
-  Outside UTC and the C locale, the times inside the zip and the order of its files changed.
+  catalogue entries (same files, signature checked). A HMG-API pre-release may instead pin
+  a mod's pre-release in `tools/release-mods.txt`, with the same checks.
+- **`mknemesismod.sh`, `mkmodpkg.sh`, the mod SDK and HMG-API's downloads give the same zip
+  bytes on any machine.** Outside UTC and the C locale, the times inside the zip and the
+  order of its files changed.
+- **Versions: alpha, beta, rc and final** ([docs/releasing.md](docs/releasing.md)).
+  Pre-releases sort by semver (`rc.9` < `rc.10`, alpha < beta < rc < final), in the engine,
+  the catalogue and the mod checks. A mod's `"hmgapi"` may name a core pre-release
+  (`">=1.1.0-rc.1"`, for a mod's own pre-release), checked against the full core version.
+  NEMESIS package-versions: `.97.N` alpha, `.98.N` beta, `.99.N` rc. The catalogue lists
+  final releases only.
 - **The mod workflow can install an Android NDK** (`with: ndk: "21.4.7075529"`), for a mod
   whose `build.sh` compiles native code.
 - **`tools/test-all.sh --fast`:** the off-car tests that need no build and no ARM
   toolchain, in under a minute on Linux or macOS. The full run is several tests at once
   (`-j`), and a test that skipped everything shows as `skip`.
+
+### Changes
+
+- **Wireless CarPlay + Android Auto 2.2.0-beta.1** comes with this beta (ADB 1.0.0 and NEMESIS
+  in the app menu 1.1.0 as before): CarPlay turns for more maneuvers (#15), lanes only from
+  the phone and Android Auto turns in the car's own format, a setting (wireless #4), no
+  loading spinner at roundabouts (wireless #11).
+- **The US Ioniq 5 (2023 on) 260903 map has every hook point** (351 of 351): the 26 it
+  lacked, made on the car by HMG-API's own mapper. Thanks to joelsmith for the Car Report.
+  Mods that need them (the 12V battery readings, the iAP2 service points, the cluster and
+  CarPlay points) now run there too. Still waiting for a check on a car.
+- **"Support the project" in the app's Settings** now shows the wiki's
+  [Supporting HMG-API](https://github.com/Open-HMG/HMG-API/wiki/Support) page, which lists
+  each maintainer's own donation links, instead of one Ko-fi link.
 
 ### Fixes
 
@@ -182,7 +224,7 @@ map lacks, only those parts stay off and the app says why.
   resent the station event (the start) with the route data, so the car was asked to
   start again every 5 s; on a US EV6 its conditioning indicator stayed off. It now
   resends the route data only, as Launchpad does.
-- **Battery conditioning checks the car** ([#68](https://github.com/VysseCodes/HMG-API/issues/68),
+- **Battery conditioning checks the car** ([#68](https://github.com/Open-HMG/HMG-API/issues/68),
   Launchpad's checks): a start is refused when the car isn't READY, Battery Conditioning
   is off in the EV settings, or the car is already conditioning; a warm pack (EV6 and
   Ioniq 6 20 °C / 68 °F, Ioniq 5 21 °C / 70 °F) is refused unless the request ends with

@@ -1,9 +1,10 @@
 # Mods in their own repositories
 
 The mods HMG-API ships (`tools/release-mods.txt`: `wireless-carplay-aa`, `adb`,
-`examples/nemesis-shortcut`), and `mods/adbd`, move to their own repositories in the
-Open-HMG org, one repo per mod. The other `mods/examples` stay in core as API examples
-and test fixtures. Hook points and maps stay in core.
+`nemesis-shortcut`) and `adbd` live in their own repositories in the Open-HMG org, one
+repo per mod (section 1). The other `mods/examples` stay in core as API examples and
+test fixtures. Hook points and maps stay in core. Sections 2 to 11 are the plan the split
+followed; what's still open is "Before 1.0.3" and releasing the SDK (section 11).
 
 ## Decided (2026-11-07)
 
@@ -36,7 +37,7 @@ mod repo moves its pin from the SHA to the release in one small PR.
 
 | Mod | Repo | Notes |
 |---|---|---|
-| `wireless-carplay-aa` | `Open-HMG/hmgapi-wireless-carplay-aa` | most of the mod PRs |
+| `wireless-carplay-aa` | `Open-HMG/hmgapi-wireless-cp-aa` | most of the mod PRs. Renamed from `hmgapi-wireless-carplay-aa` on 2026-11-08 (the old URL redirects); the mod's id stays `wireless-carplay-aa` |
 | `adb` | `Open-HMG/hmgapi-adb` | |
 | `adbd` | `Open-HMG/hmgapi-adbd` | its build needs `third_party/` (AOSP 4.4.4 adbd, Apache-2.0, used only here), which moves with it. Still not released or listed. |
 | `nemesis-shortcut` | `Open-HMG/hmgapi-nemesis-shortcut` | `mod.json` only, no code |
@@ -58,7 +59,7 @@ that PR's rebase; the path is listed so a later import still catches it.
 
 | Repo | filter-repo arguments (scratch clone only) |
 |---|---|
-| `hmgapi-wireless-carplay-aa` | `--path mods/wireless-carplay-aa/ --path docs/cluster-turns.md --path-rename mods/wireless-carplay-aa/:wireless-carplay-aa/` |
+| `hmgapi-wireless-cp-aa` | `--path mods/wireless-carplay-aa/ --path docs/cluster-turns.md --path-rename mods/wireless-carplay-aa/:wireless-carplay-aa/` |
 | `hmgapi-adb` | `--path mods/adb/ --path-rename mods/adb/:adb/` |
 | `hmgapi-adbd` | `--path mods/adbd/ --path third_party/ --path-rename mods/adbd/:adbd/` (`adbd/build.sh` then finds `third_party/` one level up, not two) |
 | `hmgapi-nemesis-shortcut` | `--path mods/examples/nemesis-shortcut/ --path-rename mods/examples/nemesis-shortcut/:nemesis-shortcut/` |
@@ -109,6 +110,9 @@ The mod's PR can be open (draft) during 1 and 2; its CI fails until the SDK has 
 `"hmgapi"` rule, checked by the mod workflow: the floor is at or below the pinned SDK,
 and every point in `hooks.points` is in the floor release's `points.txt` (the workflow
 fetches that SDK too). A mod that raises its floor says so in its release notes.
+Pre-releases ([releasing.md](releasing.md)): a mod's final names a final floor; a final
+floor is met by that release's rc SDK (its points the SDK's own); a mod pre-release may
+name a core pre-release (`">=1.1.0-rc.1"`).
 
 ## 5. Signing
 
@@ -142,6 +146,15 @@ same download, SHA-256, signature and id/version checks as `check --download`), 
 `release.yml` with the ids in `tools/release-mods.txt`. Until 1.0.3 the entries' downloads
 are the v1.0.2 assets, so a release carries the same mod bytes as v1.0.2.
 
+Pre-releases: the catalogue lists finals only, so a HMG-API pre-release that bundles a mod's
+pre-release pins it in `tools/release-mods.txt` itself, as `<id> <version> <url> <sha256>`
+(`release.yml` runs `catalog.py fetch out/packages --list tools/release-mods.txt`). The id
+must have a catalogue entry; the url must be a release asset of that entry's `repo`; the
+version a pre-release newer than the entry's; and the zip gets the entry's checks (SHA-256,
+signature with the entry's author key, id and version). A final HMG-API release refuses
+such a line, so a final ships catalogue entries only: the mod's final goes in the catalogue
+first, and the line goes back to its id.
+
 NEMESIS conflicts: the mod rows of `install/nemesis/conflicts.txt` (`hmgapi.wireless-carplay-aa`,
 `hmgapi.adb`) move into each mod's `mod.json` as `"nemesis_conflicts": [...]`. That's inside
 the signed package, so `mknemesismod.sh` in core and in the mod repo make the same
@@ -159,7 +172,7 @@ field is in use.
 
 | Field | After |
 |---|---|
-| `repo` | `https://github.com/Open-HMG/hmgapi-<id>` (`wireless-carplay-aa`, `adb`, `nemesis-shortcut`; `adbd` gets an entry only when it's released) |
+| `repo` | `https://github.com/Open-HMG/hmgapi-<id>` (`adb`, `nemesis-shortcut`; `adbd` gets an entry only when it's released), and `hmgapi-wireless-cp-aa` for `wireless-carplay-aa` |
 | `download` | the mod repo's release asset; the current v1.0.2 links stay until each mod's next release |
 | `sha256`, `version` | from `tools/catalog.py add`, as now |
 
@@ -217,6 +230,6 @@ core PR.
 |---|---|---|
 | SDK + reusable CI | `feat/mod-sdk`, HMG-API | `./build.sh sdk` makes the zip listed in 3; `mod.yml` runs green on `mods/examples/hello` in core CI; the tests in 8 off the wireless fixture with the same checks; `"nemesis_conflicts"` read by `mknemesismod.sh`, ignored by the engine; `tools/test-all.sh` passes |
 | Release the SDK | 1.0.3, after the cleanup (F) | `hmgapi-mod-sdk-1.0.3.zip` on the release, in `SHA256SUMS`; mod repos' pins move from the SHA to it |
-| Extract wireless | `import`, `hmgapi-wireless-carplay-aa` | filter-repo history as in 2; CI green on the pinned SDK (a commit SHA before 1.0.3); a tag drafts a release whose signed zip installs over v1.0.2's `wireless-carplay-aa-2.1.0` on the mock tester (same key, no warning); stock-tree tests pass locally |
+| Extract wireless | `import`, `hmgapi-wireless-cp-aa` | filter-repo history as in 2; CI green on the pinned SDK (a commit SHA before 1.0.3); a tag drafts a release whose signed zip installs over v1.0.2's `wireless-carplay-aa-2.1.0` on the mock tester (same key, no warning); stock-tree tests pass locally |
 | Extract adb, adbd, nemesis-shortcut (one job, three repos) | `import` in `hmgapi-adb`, `hmgapi-adbd`, `hmgapi-nemesis-shortcut` | same, per repo; `adbd` builds from `third_party/` with the NDK |
 | Remove from core | `chore/remove-bundled-mods`, HMG-API | moved folders and `third_party/` gone; `release-mods.txt` is ids; local dry run of the release steps gives the same zip listings as v1.0.2 (differences explained); catalogue `repo` points at the mod repos and `download` stays on the v1.0.2 assets until 1.0.3 (F), `tools/catalog.py check --download` passes; no hit for the moved ids/paths outside `catalog/`, `wiki/`, `CHANGELOG.md`, release notes; core's `HMGAPI_MOD_KEY` deleted |

@@ -6,7 +6,7 @@ Thanks for helping. Bug reports, Car Reports and ideas go in
 ## Before a pull request
 
 - Test off the car. No car files or keys needed for any of it.
-  - `tools/test-all.sh --fast`: 27 of the 34 suites (the engine, the NEMESIS package
+  - `tools/test-all.sh --fast`: 28 of the 35 suites (the engine, the NEMESIS package
     scripts, the tools) in under a minute, on Linux or macOS. Needs a JDK, a C compiler
     and the Python packages at the versions in `tools/requirements.txt`:
     `pip install --require-hashes -r tools/requirements.txt` (in a venv if pip refuses).
@@ -16,15 +16,19 @@ Thanks for helping. Bug reports, Car Reports and ideas go in
     `git diff --name-only main | tools/test-select.py` names the tests your change
     needs, the same ones CI runs.
 - Say which cars (model, region, software version) a change was tested on, or "off-car only".
+  With stock car files ([docs/car-trees.md](docs/car-trees.md)), paste
+  `tools/cars.py test --report` in the PR: results only, never the files.
 - New or changed hook points: map them for every car (`tools/map-car.py`); if you have
-  stock trees, `tools/test-hooks.py` must show no regressions.
+  stock trees, `tools/cars.py test` must show no FAIL.
 - Mod scripts: only commands the head unit has (`tools/check-scripts.sh <mod>`).
 - The mods HMG-API ships each have their own repo (Wireless CarPlay + Android Auto:
-  [hmgapi-wireless-carplay-aa](https://github.com/Open-HMG/hmgapi-wireless-carplay-aa);
+  [hmgapi-wireless-cp-aa](https://github.com/Open-HMG/hmgapi-wireless-cp-aa);
   [hmgapi-adb](https://github.com/Open-HMG/hmgapi-adb),
   [hmgapi-adbd](https://github.com/Open-HMG/hmgapi-adbd),
   [hmgapi-nemesis-shortcut](https://github.com/Open-HMG/hmgapi-nemesis-shortcut)): changes
   to a mod go there. A new hook point a mod needs starts here ([docs/mod-repos.md](docs/mod-repos.md), section 4).
+- Versions, release candidates and hotfixes (core and mods): [docs/releasing.md](docs/releasing.md).
+  Don't change `HMGAPI_VERSION` or a mod's `"version"` in a feature PR: the release PR sets it.
 - The wiki lives in `wiki/`; changes there are published when merged.
 - Who reviews what (`.github/CODEOWNERS`): VysseCodes reviews root, signing, `/system`
   writes and CI (`.github/`, `core/hmgapid/`, `core/zygote/`, `core/loader/`,

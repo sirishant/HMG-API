@@ -2,10 +2,9 @@
 
 # HMG-API
 
-[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor_on_GitHub-%E2%9D%A4-bf3989?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/VysseCodes)
-[![Buy me a coffee on Ko-fi](https://img.shields.io/badge/Buy_me_a_coffee-Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/vyssecodes)
+[![Support HMG-API](https://img.shields.io/badge/Support_HMG--API-%E2%9D%A4-bf3989?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/Open-HMG/HMG-API/wiki/Support)
 
-> **HMG-API is free.** If it saved you a dealer visit or made your drives nicer, please consider chipping in through [GitHub Sponsors](https://github.com/sponsors/VysseCodes) or [Ko-fi](https://ko-fi.com/vyssecodes). It keeps the testing and new-car ports going.
+> **HMG-API is free**, made by volunteers. If it saved you a dealer visit or made your drives nicer, please consider [supporting the people who build it](https://github.com/Open-HMG/HMG-API/wiki/Support): each maintainer has their own links there. It keeps the testing and new-car ports going.
 
 A mod manager for Hyundai, Kia and Genesis **Gen5W** navigation head units.
 
@@ -31,11 +30,18 @@ HMG-API runs on any Gen5W navigation head unit. Cars with a hook map get everyth
 on others, mods still install and run, and the app's **Car Report** sends what's
 needed to add your car ([Supported cars](https://github.com/Open-HMG/HMG-API/wiki/Supported-cars)).
 
+After a firmware update, install HMG-API again: the update removes its system files,
+and the install starts again from the new firmware's
+([Troubleshooting](https://github.com/Open-HMG/HMG-API/wiki/Troubleshooting#after-a-firmware-update-hmg-apis-system-files-are-gone-or-uninstall-fails)).
+
 | Car | Region | Software | Hook map |
 |---|---|---|---|
 | Kia EV6 | USA | 260507 | checked on a car |
 | Kia EV6, Hyundai Ioniq 5 | Canada | 260206 | waiting for a Car Report |
 | Hyundai Ioniq 5 | USA | 260507 | waiting for a Car Report |
+| Hyundai Ioniq 5 (2023 on) | USA | 260903 | waiting for a check on a car |
+| Kia Sportage, Telluride, Niro EV, Carnival | USA | 260507 | from Car Reports, waiting for a check on a car |
+| Hyundai Palisade | USA | 260903 | from a Car Report, waiting for a check on a car |
 
 ## Help and requests
 
@@ -43,7 +49,7 @@ needed to add your car ([Supported cars](https://github.com/Open-HMG/HMG-API/wik
 doesn't work, car or firmware support (the Car Report's QR code fills it in), a new
 hook point, or an idea. Guides are in the [wiki](https://github.com/Open-HMG/HMG-API/wiki).
 
-> **Status: 1.0.2.** Tested on a US Kia EV6 (260507): the hook runtime,
+> **Status: 1.0.2; [1.1.0-beta.1](https://github.com/Open-HMG/HMG-API/releases/tag/v1.1.0-beta.1) is out for testing.** Tested on a US Kia EV6 (260507): the hook runtime,
 > mods, the app, buttons, the side panel, Android Auto turn-by-turn and projection
 > events, the Car Report. CarPlay on HMG-API, the installers on a car without adb, and
 > other cars aren't tested yet. Leafia 1.x (HMG Leafia Plus) is the previous project.
@@ -62,9 +68,9 @@ hook point, or an idea. Guides are in the [wiki](https://github.com/Open-HMG/HMG
 | `core/runtime` | `hmgapi-hook.jar`: hook API, mod loader, launcher and ★-key extension points |
 | `core/app` | the HMG-API app (`hmgapi.app`) |
 | `core/client` | `hmgapi-client.jar`: for mods' own apps and services (settings, services, USB folders, notices) |
-| `install/` | installers: `adb/`, `nemesis/`, `usb/` (DSP OTA), shared `common/`; `dev/` has the scripts used while building the core |
+| `install/` | installers: `adb/`, `nemesis/`, `usb/` (DSP OTA), shared `common/` |
 | `core/hookpoints`, `maps/` | the hook point catalogue (stable names; every point and the cars that have it: [docs/hook-points.md](docs/hook-points.md)) and each car's map (`maps/coverage.json`: which points every car has) |
-| `mods/examples` | API examples and test fixtures: `hello`, `hello-service`, `side-panel`, `car-check` and more. The mods HMG-API ships live in their own repos: [Wireless CarPlay + Android Auto](https://github.com/Open-HMG/hmgapi-wireless-carplay-aa), [ADB](https://github.com/Open-HMG/hmgapi-adb), [adbd](https://github.com/Open-HMG/hmgapi-adbd), [NEMESIS in the app menu](https://github.com/Open-HMG/hmgapi-nemesis-shortcut) ([docs/mod-repos.md](docs/mod-repos.md)) |
+| `mods/examples` | API examples and test fixtures: `hello`, `hello-service`, `side-panel`, `car-check` and more. The mods HMG-API ships live in their own repos: [Wireless CarPlay + Android Auto](https://github.com/Open-HMG/hmgapi-wireless-cp-aa), [ADB](https://github.com/Open-HMG/hmgapi-adb), [adbd](https://github.com/Open-HMG/hmgapi-adbd), [NEMESIS in the app menu](https://github.com/Open-HMG/hmgapi-nemesis-shortcut) ([docs/mod-repos.md](docs/mod-repos.md)) |
 | `docs/` | `mod-reference.md` (the `mod.json` reference; `tools/mod-draft.py` drafts one from an existing package), `api-plan.md` (what each community project uses), `vehicle-commands.md`, `micom-map.md`, `car-test.md` (the on-car test session) |
 | `wiki/` | the owners' wiki (GitHub wiki pages: installing, mods, the app, troubleshooting) |
 | `tools/` | `lpatch`, patch makers, build settings |
@@ -98,9 +104,9 @@ tools/test-all.sh
 
 Runs the off-car tests, several at once (`-j N`; ARM code under qemu-arm).
 `tools/test-all.sh --fast` runs the ones that need no build and no ARM toolchain,
-on Linux or macOS. With stock trees listed in `tools/hook-trees.local`
-(private), it also tests every hook point on every car (`tools/test-hooks.py`) and the
-on-car mapper against `tools/map-car.py` (`tools/probe-test.py`).
+on Linux or macOS. With stock car files in `~/hmg-cars` (private,
+[docs/car-trees.md](docs/car-trees.md)), `tools/cars.py test` runs every test that needs
+them on every car you have, and `--report` gives the results to paste in a PR.
 
 ## Licence
 

@@ -177,7 +177,7 @@ final class SettingsTab {
                 LinearLayout keep = page;
                 page = facts;
                 if (e != null) {
-                    Ui.text(facts, "Can't reach hmgapid: " + e.getMessage(), 17, false, Ui.ERROR);
+                    Ui.text(facts, Hmgapid.unreachable(e), 17, false, Ui.ERROR);
                 } else {
                     String s = r[0];
                     fact("This car", MainActivity.subtitle());
@@ -253,7 +253,7 @@ final class SettingsTab {
         fact("License", "AGPL-3.0 (mods have their own)");
         fact("Source and help", "github.com/Open-HMG/HMG-API");
         fact("Guides", "github.com/Open-HMG/HMG-API/wiki");
-        fact("Support the project", "ko-fi.com/vyssecodes");
+        fact("Support the project", "github.com/Open-HMG/HMG-API/wiki/Support");
         Ui.text(page, "HMG-API installs through NEMESIS, adb or a USB stick, and every change it makes to the head unit can be "
                 + "put back to stock.", 16, false, Ui.GREY);
     }
