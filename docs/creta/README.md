@@ -51,7 +51,9 @@ time, HMG-API asks on screen whether the mod may press the climate's buttons: ta
 **Projection extras** brings back a phone that drops off Bluetooth during a drive, with the car's own
 auto-connect (15 s apart at first, then less often). A phone you disconnect on the car's Bluetooth
 screen stays off. An iPhone you connect there for phone only or audio only doesn't start CarPlay by
-itself for 25 s (with Wireless CarPlay + Android Auto 2.5.3).
+itself for 25 s (with Wireless CarPlay + Android Auto 2.5.3). After a short stop, when the car comes
+back on with Android Auto still connected, Android Auto's screen comes back if it was on screen
+when the car went off (not over the camera, and not if you've already opened another screen).
 
 **EV routing (Creta)** also gives Android Auto apps that read the car's battery, such as ABRP, the
 live battery %, range and odometer.

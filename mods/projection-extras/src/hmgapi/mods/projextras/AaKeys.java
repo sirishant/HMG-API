@@ -102,6 +102,7 @@ final class AaKeys {
             @Override
             protected void afterHookedMethod(Param m) {
                 sService = m.thisObject;
+                if (m.thisObject instanceof android.content.Context) AaReopen.start(mod, (android.content.Context) m.thisObject);
             }
         });
         mod.hook(cl, "gpm.main_activity.on_key_up", new MethodHook() {
