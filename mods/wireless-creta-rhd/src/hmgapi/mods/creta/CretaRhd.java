@@ -90,6 +90,13 @@ final class CretaRhd implements TurnDisplay {
     // sent at 90 degrees for list code 0x49.
     private static final int TYPE_NEAR_BRANCH_RIGHT = 0x13;
     private static final int TYPE_NEAR_BRANCH_LEFT = 0x14;
+    // Scenes: straight on, a side road leaving to the right or left. The car's own
+    // navigation drew 0x12 on its own highway exit (NH-748, 4 Nov 14:53), and the car
+    // navigation's cluster code on the EV6/Ioniq 5 sends 17/18 for an exit
+    // (SetCaseExpExit, Open-HMG wireless mod): Maps' off-ramps get these, forks and
+    // on-ramps (one code from the wireless mod) keep the branch.
+    private static final int TYPE_NEAR_EXIT_RIGHT = 0x11;
+    private static final int TYPE_NEAR_EXIT_LEFT = 0x12;
     private static final int TYPE_NEAR_UTURN = 0x1f;
     private static final float NEAR_UTURN_DEG = 90f;
     private static final int TYPE_NEAR_ROUNDABOUT = 0x21;
@@ -298,7 +305,8 @@ final class CretaRhd implements TurnDisplay {
 
     private static boolean scene(int type) {
         return type == TYPE_NEAR_TURN || type == TYPE_NEAR_ROUNDABOUT || type == TYPE_NEAR_UTURN
-                || type == TYPE_NEAR_BRANCH_RIGHT || type == TYPE_NEAR_BRANCH_LEFT;
+                || type == TYPE_NEAR_BRANCH_RIGHT || type == TYPE_NEAR_BRANCH_LEFT
+                || type == TYPE_NEAR_EXIT_RIGHT || type == TYPE_NEAR_EXIT_LEFT;
     }
 
     private static boolean turn(int type) {
@@ -310,6 +318,8 @@ final class CretaRhd implements TurnDisplay {
     int nearType(int type) {
         if (!near(type)) return type;
         if (arrow(type)) return TYPE_NEAR_TURN;
+        if (type == TYPE_RAMP_RIGHT) return TYPE_NEAR_EXIT_RIGHT;
+        if (type == TYPE_RAMP_LEFT) return TYPE_NEAR_EXIT_LEFT;
         if (branchRight(type)) return TYPE_NEAR_BRANCH_RIGHT;
         if (branchLeft(type)) return TYPE_NEAR_BRANCH_LEFT;
         if (uTurn(type)) return TYPE_NEAR_UTURN;

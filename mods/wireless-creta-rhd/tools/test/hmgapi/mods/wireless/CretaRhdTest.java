@@ -173,9 +173,9 @@ public final class CretaRhdTest {
         second(U_TURN, RIGHT, 0, "Main", 200, "200", METERS, 5000);
         frame("U-turn scene", 0x1f, 0, 90, 50, 0);
         second(OFF_RAMP, RIGHT, 0, "Main", 200, "200", METERS, 5000);
-        frame("ramp right", 0x13, 0, 0, 50, 0);
+        frame("off-ramp right: straight, side road right", 0x11, 0, 0, 50, 0);
         second(OFF_RAMP, LEFT, 0, "Main", 200, "200", METERS, 5000);
-        frame("ramp left", 0x14, 0, 0, 50, 0);
+        frame("off-ramp left: straight, side road left", 0x12, 0, 0, 50, 0);
         second(FORK, RIGHT, 0, "Main", 200, "200", METERS, 5000);
         frame("fork right", 0x13, 0, 0, 50, 0);
         second(FORK, LEFT, 0, "Main", 200, "200", METERS, 5000);
