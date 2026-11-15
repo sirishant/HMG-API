@@ -99,6 +99,15 @@ payload() {
     rm -rf "$P" && mkdir -p "$P"
     for f in hmgapid lpatch app_process libhmgapi_hook.so hmgapi-hook.jar HmgApi.apk; do
         [ -f "$OUT/$f" ] || { echo "payload: no out/$f (build it first)"; exit 1; }
+    done
+    # the builds in out/ must be this version's: payload only copies them, and a release made
+    # from older ones carries the new version's name over the old code (1.1.1 on the Creta,
+    # 2026-11-14: hmgapid, the hooks and the app were 1.0.12 builds)
+    PV=$(sed -n 's/.*HMGAPI_VERSION = "\(.*\)";/\1/p' core/runtime/java/hmgapi/engine/Engine.java)
+    grep -a -q "hmgapid $PV" "$OUT/hmgapid" || { echo "payload: out/hmgapid isn't $PV (./build.sh first)"; exit 1; }
+    unzip -p "$OUT/hmgapi-hook.jar" classes.dex | grep -a -q -F "$PV" || { echo "payload: out/hmgapi-hook.jar isn't $PV (./build.sh first)"; exit 1; }
+    unzip -p "$OUT/HmgApi.apk" AndroidManifest.xml | tr -d '\000' | grep -a -q -F "$PV" || { echo "payload: out/HmgApi.apk isn't $PV (./build.sh first)"; exit 1; }
+    for f in hmgapid lpatch app_process libhmgapi_hook.so hmgapi-hook.jar HmgApi.apk; do
         cp "$OUT/$f" "$P/"
     done
     cp install/common/install.sh install/common/uninstall.sh install/common/lib.sh install/common/stock.txt install/common/app-pending.sh install/common/app-open.sh install/common/hook-check.sh install/common/boot.sh "$P/"
