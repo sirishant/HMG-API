@@ -125,4 +125,34 @@ final class Rules {
     static boolean ghostVoiceRelease(int action, int flags, int code) {
         return code == KEYCODE_PTT && action == ACTION_UP && (flags & FLAG_CANCELED) != 0;
     }
+
+    static final int KEYCODE_TUNE_UP = 223, KEYCODE_TUNE_DOWN = 224, ACTION_DOWN = 0;
+    /** the car's knob flags (KnobKeyFromMicom): count in bits 20 and up once FLAG_KNOB_COUNT_N is set */
+    static final int FLAG_KNOB_1 = 0x10000, FLAG_KNOB_2 = 0x20000, FLAG_KNOB_3 = 0x40000, FLAG_KNOB_COUNT_N = 0x80000;
+    static final int MAX_STEPS = 10;
+
+    /**
+     * The TUNE knob turned on Android Auto's turn (GPM's onKeyForService: action, flags,
+     * keyCode, repeatCount): the volume step it stands for, +n or -n, or 0 when it isn't one.
+     * Only the turn's down counts (the car sends a down and an up per turn, the knob's own
+     * volume acts on the down too). n is the detents in this turn: the car's dispatcher puts
+     * them in repeatCount for the knob (deviceId 8); the flags carry them as well.
+     */
+    static int tuneSteps(int action, int flags, int code, int repeat) {
+        if (action != ACTION_DOWN) return 0;
+        int dir;
+        if (code == KEYCODE_TUNE_UP) dir = 1;
+        else if (code == KEYCODE_TUNE_DOWN) dir = -1;
+        else return 0;
+        int n = repeat;
+        if (n <= 0) {
+            if ((flags & FLAG_KNOB_1) != 0) n = 1;
+            else if ((flags & FLAG_KNOB_2) != 0) n = 2;
+            else if ((flags & FLAG_KNOB_3) != 0) n = 3;
+            else if ((flags & FLAG_KNOB_COUNT_N) != 0) n = (flags >>> 20) & 0xff;
+        }
+        if (n <= 0) n = 1;
+        if (n > MAX_STEPS) n = MAX_STEPS;
+        return dir * n;
+    }
 }

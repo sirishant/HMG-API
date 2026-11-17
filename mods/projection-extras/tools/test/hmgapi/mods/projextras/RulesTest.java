@@ -113,6 +113,18 @@ public final class RulesTest {
         check(!Rules.ghostVoiceRelease(0, 0x80, 264), "the car's long press down: passed");
         check(!Rules.ghostVoiceRelease(1, 0x20, 5), "another button's cancelled release: passed");
 
+        // TUNE as volume (GPM's onKeyForService args as logged on the Creta, 16 Nov 18:06:45)
+        check(Rules.tuneSteps(0, 0x180000, 223, 1) == 1, "TUNE up, one detent: volume +1");
+        check(Rules.tuneSteps(0, 0x180000, 224, 1) == -1, "TUNE down, one detent: volume -1");
+        check(Rules.tuneSteps(0, 0x280000, 223, 2) == 2, "two detents in one turn: +2");
+        check(Rules.tuneSteps(0, 0x280000, 224, 0) == -2, "count only in the flags: -2");
+        check(Rules.tuneSteps(0, 0x20000, 223, 0) == 2, "old count flag 0x20000: +2");
+        check(Rules.tuneSteps(0, 0, 223, 0) == 1, "no count at all: one step");
+        check(Rules.tuneSteps(0, 0, 223, 40) == Rules.MAX_STEPS, "a wild count is capped");
+        check(Rules.tuneSteps(1, 0x182000, 223, 1) == 0, "the turn's up: nothing (no double step)");
+        check(Rules.tuneSteps(0, 0x180000, 239, 1) == 0, "the VOLUME knob itself: left alone");
+        check(Rules.tuneSteps(0, 0, 251, 0) == 0, "another button: nothing");
+
         System.out.println(fail == 0 ? "ok    projection switch rules: " + checks + " checks" : "FAILED");
         if (fail > 0) System.exit(1);
     }

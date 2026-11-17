@@ -166,6 +166,7 @@ final class AaKeys {
                     mod.log("Android Auto: a cancelled voice button release (no press) left for Android, the car's voice assistant stays off");
                     return;
                 }
+                TuneVolume.keyBefore((Integer) m.args[0], (Integer) m.args[1], (Integer) m.args[3], (Integer) m.args[6]);
                 if (((Integer) m.args[3]) != KEYCODE_CALL) return;
                 sInCall.set(Boolean.TRUE);
                 if (((Integer) m.args[0]) == 0) mod.log("Android Auto: Call key, phone screen");
@@ -174,6 +175,7 @@ final class AaKeys {
             @Override
             protected void afterHookedMethod(Param m) {
                 sInCall.remove();
+                TuneVolume.keyAfter();
             }
         });
         mod.hook(cl, "gpm.util.spec_step", new MethodHook() {
@@ -185,7 +187,13 @@ final class AaKeys {
         mod.hook(cl, "gpm.receiver_service.send_osd_message", new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param m) {
-                if (((Integer) m.args[1]) == OSD_VR_GUIDE) m.setResult(null);
+                int id = (Integer) m.args[1];
+                if (id == OSD_VR_GUIDE) {
+                    m.setResult(null);
+                } else if (m.thisObject instanceof android.content.Context
+                        && TuneVolume.osd(mod, (android.content.Context) m.thisObject, id)) {
+                    m.setResult(null);   // TUNE's "Feature Currently Unavailable.": a volume step instead
+                }
             }
         });
     }
