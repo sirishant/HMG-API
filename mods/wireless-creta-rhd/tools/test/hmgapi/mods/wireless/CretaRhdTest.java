@@ -363,6 +363,48 @@ public final class CretaRhdTest {
         check(c.calls.toString().contains("tbt 8 0 247.5"), "second compass frame");
         check(!c.calls.toString().contains("sub "), "no second sub frame");
 
+        // Maps ends guidance itself ~50 m out: the car's arrival screen for 8 s, then the compass
+        newRoute();
+        step(41);
+        second(DEST, UNSPEC, 0, "", 50, "50", METERS, 50);
+        heading.invoke(t.display, 120, System.nanoTime() / 1000000L);
+        c.calls.clear();
+        t.status(2);
+        String arrivedFrame = "tbt 3 65535 0.0 0.0 -3 0 15 0 -1";
+        check(c.calls.contains(arrivedFrame), "route end 50 m from the destination: arrival screen, the car's frame " + c.calls);
+        check(!c.calls.toString().contains("tbt 8 "), "no compass while arrived shows");
+        int arrivedN = 0;
+        boolean compassAfter = false;
+        for (int k = 0; k < 20 && h.delayed != null && !compassAfter; k++) {
+            arrivedN = 0;
+            for (String l : c.calls) arrivedN += l.equals(arrivedFrame) ? 1 : 0;
+            Runnable r = h.delayed;
+            h.delayed = null;
+            r.run();
+            compassAfter = c.calls.toString().contains("tbt 8 0 247.5");
+        }
+        eq(arrivedN, 8, "arrival screen held 8 s, resent each second");
+        check(compassAfter, "then the compass");
+        // farther out (a route cancelled 300 m away): straight to the compass
+        newRoute();
+        step(41);
+        second(DEST, UNSPEC, 0, "", 300, "300", METERS, 300);
+        heading.invoke(t.display, 120, System.nanoTime() / 1000000L);
+        c.calls.clear();
+        t.status(2);
+        check(!c.calls.contains(arrivedFrame) && c.calls.toString().contains("tbt 8 "), "ended 300 m out: compass, no arrival " + c.calls);
+        // not on the way to the destination (a turn 80 m ahead, destination far): compass
+        newRoute();
+        second(TURN, LEFT, 0, "Main", 80, "80", METERS, 5000);
+        c.calls.clear();
+        t.status(2);
+        check(!c.calls.contains(arrivedFrame), "ended before a turn: no arrival");
+        java.lang.reflect.Method ae = Class.forName("hmgapi.mods.creta.CretaRhd").getDeclaredMethod("arrivedAtEnd", boolean.class, int.class, long.class);
+        ae.setAccessible(true);
+        check((Boolean) ae.invoke(null, true, 100, 0L) && !(Boolean) ae.invoke(null, true, 101, 0L), "100 m is the limit");
+        check(!(Boolean) ae.invoke(null, true, 50, 10001L), "a stale distance doesn't count");
+        check(!(Boolean) ae.invoke(null, false, 50, 0L) && !(Boolean) ae.invoke(null, true, -1, 0L), "not to the destination, or no distance: no");
+
         System.out.println(fail == 0 ? "ok    Creta display: " + checks + " checks" : "FAILED");
         if (fail != 0) throw new AssertionError("failed");
     }

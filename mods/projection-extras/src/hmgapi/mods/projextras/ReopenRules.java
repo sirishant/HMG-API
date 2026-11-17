@@ -26,6 +26,19 @@ final class ReopenRules {
 
     static final int NOTHING = 0, WAIT = 1, OPEN = 2, DONE = 3;
 
+    /** the car's power status (MicomPowerConstants.AccStatus): 0 on, 2 ADM, 6 delay mode, 7 about to go off, 255 off */
+    static final int ACC_ON = 0;
+
+    /**
+     * Off for Android Auto's return: anything but on. A short stop can end in ADM (2, the
+     * ignition off with the screen still up): 16 Nov 15:45:48 a 9 s stop went 0, 2, 0, and the
+     * car switched to its home screen as it came on (15:45:58). Longer stops go on to 6 and 7.
+     * (The Bluetooth watchdog keeps its own, later, car off: Rules.carOffStatus.)
+     */
+    static boolean carOff(int acc) {
+        return acc != ACC_ON;
+    }
+
     /** the car's home screen (Launcher_WP3; DiPO's own check also accepts launcher2) */
     static boolean home(String top) {
         return top != null && (top.startsWith("com.android.launcher3.") || top.startsWith("com.android.launcher2."));

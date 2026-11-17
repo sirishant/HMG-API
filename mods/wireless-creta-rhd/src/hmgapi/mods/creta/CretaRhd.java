@@ -70,6 +70,14 @@ final class CretaRhd implements TurnDisplay {
     private static final int UNIT_METERS = 1;
     // The car keeps the distance on the destination screen down to 20 m.
     private static final int ARRIVED_M = 20;
+    // Maps ends guidance itself 20 to 60 m before the destination (10 of 10 arrivals, 15-17
+    // Nov), so "reached" never came. Guidance ending this close, on the way to the
+    // destination, shows the car's own arrival screen (its frame, 03 ff ff 00 ff ff f0 ff)
+    // for ARRIVED_HOLD_MS, resent each second, then the compass. A route cancelled by hand
+    // this close shows it too.
+    private static final int ROUTE_END_ARRIVED_M = 100;
+    private static final long ROUTE_END_FRESH_MS = 10000;
+    private static final long ARRIVED_HOLD_MS = 8000, ARRIVED_PERIOD_MS = 1000;
 
     private static final int TYPE_RIGHT = 0x43;
     private static final int TYPE_LEFT = 0x46;
@@ -474,9 +482,10 @@ final class CretaRhd implements TurnDisplay {
     @Override
     public void guidanceEnded() {
         watchHeading();
+        boolean arrived = arrivedAtEnd(toDest, destMeters, now() - destAt);
         routeEnded();
         final int id = ++compassId;
-        handler.post(new Runnable() {
+        final Runnable compass = new Runnable() {
             int sent, tick;
 
             @Override
@@ -490,7 +499,31 @@ final class CretaRhd implements TurnDisplay {
                 }
                 handler.postDelayed(this, COMPASS_PERIOD_MS);
             }
+        };
+        if (!arrived) {
+            handler.post(compass);
+            return;
+        }
+        handler.post(new Runnable() {
+            long shown;
+
+            @Override
+            public void run() {
+                if (id != compassId) return;
+                if (shown >= ARRIVED_HOLD_MS) {
+                    compass.run();
+                    return;
+                }
+                cluster.tbtInfo(TYPE_ARRIVED, 0xffff, 0f, 0f, -3, 0, 15, 0, -1);
+                shown += ARRIVED_PERIOD_MS;
+                handler.postDelayed(this, ARRIVED_PERIOD_MS);
+            }
         });
+    }
+
+    /** guidance ended on the way to the destination, this close to it, with Maps' distance still fresh */
+    static boolean arrivedAtEnd(boolean toDest, int destMeters, long sinceDistanceMs) {
+        return toDest && destMeters >= 0 && destMeters <= ROUTE_END_ARRIVED_M && sinceDistanceMs <= ROUTE_END_FRESH_MS;
     }
 
     private void cancelCompass() {

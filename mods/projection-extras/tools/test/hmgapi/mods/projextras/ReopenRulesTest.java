@@ -143,6 +143,18 @@ public final class ReopenRulesTest {
         r.power(true, false, t + 2000);
         check(look(r, HOME, t + 2500) == ReopenRules.NOTHING, "car off again: the wait is dropped");
 
+        // which power statuses count as off (16 Nov 15:45:48: a 9 s stop went 0, 2, 0)
+        check(!ReopenRules.carOff(0), "on (0): on");
+        check(ReopenRules.carOff(2) && ReopenRules.carOff(6) && ReopenRules.carOff(7) && ReopenRules.carOff(255), "ADM, delay, pre-off, off: off");
+        r = new ReopenRules();
+        r.power(ReopenRules.carOff(0), true, t += 1000);
+        r.screen(true, t);
+        r.power(ReopenRules.carOff(2), false, t += 1000);
+        check(r.wasOnAtOff(), "short stop to ADM with Android Auto on screen: remembered");
+        check(r.power(ReopenRules.carOff(0), false, t += 9000), "back on after 9 s: Android Auto comes back");
+        r.screen(false, t + 1000);   // the car's own switch to home, just after car on (15:45:58)
+        check(look(r, HOME, t + 1500) == ReopenRules.OPEN, "the car's home screen at car on: open Android Auto");
+
         // home screen check
         check(ReopenRules.home(HOME), "launcher3 is home");
         check(ReopenRules.home("com.android.launcher2.view.Launcher"), "launcher2 is home");

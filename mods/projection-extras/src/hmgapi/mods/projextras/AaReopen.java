@@ -79,7 +79,7 @@ final class AaReopen {
     private static void power(int acc, boolean first) {
         if (acc < 0) return;
         long now = SystemClock.elapsedRealtime();
-        boolean carOff = Rules.carOffStatus(acc);
+        boolean carOff = ReopenRules.carOff(acc);
         boolean was;
         boolean back;
         synchronized (sRules) {
