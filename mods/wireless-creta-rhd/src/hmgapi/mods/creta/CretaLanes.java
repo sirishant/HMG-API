@@ -15,8 +15,8 @@ package hmgapi.mods.creta;
  *    0x09 (the straight stem) with 0x0c (the left branch), drawn as one arrow.
  *  - a lane with nothing to show keeps its place as an empty cell (status 0).
  *
- * Colours: Maps' recommended directions blue, the others grey; all white when Maps marks
- * none. Combinations other than left + straight aren't known yet (second test): such a
+ * Colours (owner's choice, 18 Nov): with one recommended lane its recommended directions
+ * are blue; with several, white; the other directions grey; all white when Maps marks none. Combinations other than left + straight aren't known yet (second test): such a
  * lane shows its recommended direction, else its first, as a whole arrow. Maps' U-turn
  * right (India's U-turn) has no known arrow yet, so it isn't drawn.
  */
@@ -49,17 +49,19 @@ final class CretaLanes {
         f[0] = LANES;
         int n = shapes == null ? 0 : Math.min(shapes.length, MAX_LANES);
         f[1] = (byte) n;
-        boolean anyLit = false;
+        int litLanes = 0;
         for (int k = 0; k < n; k++) {
             if (shapes[k] == null || lit == null || lit[k] == null || lit[k].length != shapes[k].length) {
                 shapes[k] = new int[0];
                 if (lit != null) lit[k] = new boolean[0];
             }
-            for (int j = 0; j < shapes[k].length; j++) anyLit |= lit[k][j] && whole(shapes[k][j]) != 0;
+            boolean laneLit = false;
+            for (int j = 0; j < shapes[k].length; j++) laneLit |= lit[k][j] && whole(shapes[k][j]) != 0;
+            if (laneLit) litLanes++;
         }
         for (int k = 0; k < n; k++) {
             int[] codes = new int[MAX_ARROWS], colour = new int[MAX_ARROWS];
-            int m = lane(shapes[k], lit[k], anyLit, codes, colour);
+            int m = lane(shapes[k], lit[k], litLanes, codes, colour);
             int status = 0;
             for (int j = 0; j < m; j++) {
                 status |= colour[j] << (2 * j);
@@ -71,7 +73,7 @@ final class CretaLanes {
     }
 
     /** one lane's arrows and colours; returns how many */
-    static int lane(int[] shapes, boolean[] lit, boolean anyLit, int[] codes, int[] colour) {
+    static int lane(int[] shapes, boolean[] lit, int litLanes, int[] codes, int[] colour) {
         // the drawable directions, each once
         int[] sh = new int[shapes.length];
         boolean[] on = new boolean[shapes.length];
@@ -95,7 +97,7 @@ final class CretaLanes {
             if (!all) continue;
             for (int i = 0; i < d; i++) {
                 codes[i] = c[1][i];
-                colour[i] = col(on[indexOf(sh, d, c[0][i])], anyLit);
+                colour[i] = col(on[indexOf(sh, d, c[0][i])], litLanes);
             }
             return d;
         }
@@ -107,12 +109,15 @@ final class CretaLanes {
             }
         }
         codes[0] = whole(sh[pick]);
-        colour[0] = col(on[pick], anyLit);
+        colour[0] = col(on[pick], litLanes);
         return 1;
     }
 
-    private static int col(boolean lit, boolean anyLit) {
-        return !anyLit ? WHITE : lit ? BLUE : GREY;
+    /** litLanes: how many lanes Maps recommends */
+    private static int col(boolean lit, int litLanes) {
+        if (litLanes == 0) return WHITE;
+        if (!lit) return GREY;
+        return litLanes == 1 ? BLUE : WHITE;
     }
 
     private static int indexOf(int[] a, int n, int v) {

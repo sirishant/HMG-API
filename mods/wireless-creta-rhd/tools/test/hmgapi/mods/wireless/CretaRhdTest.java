@@ -392,14 +392,18 @@ public final class CretaRhdTest {
         newRoute();
         c.calls.clear();
         t.nextTurn("S 38 0a240a0208041a060a04080110011a060a04080110011a060a04080110011a060a0408011001", 0, 33, 0, 0);
-        check(c.calls.contains("lanes f104000202020200000000000000000000000001000001000001000001"),
-                "four lit straights: four blue " + c.calls);
+        check(c.calls.contains("lanes f104000101010100000000000000000000000001000001000001000001"),
+                "four lit straights (several lanes to follow): white, as the owner chose " + c.calls);
         c.calls.clear();
         t.nextTurn("S 6 0a040a020801", 0, 33, 0, 0);
         check(c.calls.contains("lanes f1"), "a step without lanes clears them " + c.calls);
         // the lane builder on its own
         java.lang.reflect.Method fr = Class.forName("hmgapi.mods.creta.CretaLanes").getDeclaredMethod("frame", int[][].class, boolean[][].class);
         fr.setAccessible(true);
+        byte[] two = (byte[]) fr.invoke(null, new int[][] {{1}, {1}, {5}}, new boolean[][] {{true}, {true}, {false}});
+        check(two[3] == 1 && two[4] == 1 && two[5] == 3, "two lanes to follow: both white, the right-turn lane grey");
+        byte[] one = (byte[]) fr.invoke(null, new int[][] {{1}, {1}, {5}}, new boolean[][] {{false}, {true}, {false}});
+        check(one[3] == 3 && one[4] == 2 && one[5] == 3, "one lane to follow: blue, the others grey");
         byte[] lf = (byte[]) fr.invoke(null, new int[][] {{1, 4}, {5}}, new boolean[][] {{true, false}, {false}});
         check(lf[3] == (0x3 << 2 | 0x2) && lf[19] == 0x09 && lf[20] == 0x0c && lf[22] == 3 && lf[4] == 3,
                 "left+straight, straight lit: stem blue (slot 1), branch grey (slot 2); right lane grey");
