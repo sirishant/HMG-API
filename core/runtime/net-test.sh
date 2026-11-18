@@ -236,7 +236,7 @@ printf '#!/system/bin/sh\niptables -P INPUT DROP\niptables -N WL_NCM0_IN\n' > "$
 echo 0 > "$R/proc/sys/net/ipv4/ip_forward"
 cat > "$B/iptables" <<'S'
 #!/bin/sh
-case "$*" in *-S*) printf -- '-P INPUT DROP\n-N WLIST_IN\n-N WL_NCM0_IN\n-A WL_NCM0_IN -p tcp --dport 7000 -j ACCEPT\n' ;; *) echo "Chain INPUT (policy DROP 12 packets, 3400 bytes)" ;; esac
+case "$*" in *mangle*-S*) printf -- '-P PREROUTING ACCEPT\n-N st_mangle_EXEMPT\n-A st_mangle_EXEMPT -d 198.51.100.23/32 -j MARK --set-xmark 0x1/0xffffffff\n-A st_mangle_EXEMPT -d 192.168.0.0/24 -j RETURN\n' ;; *-S*) printf -- '-P INPUT DROP\n-N WLIST_IN\n-N WL_NCM0_IN\n-A WL_NCM0_IN -p tcp --dport 7000 -j ACCEPT\n' ;; *) echo "Chain INPUT (policy DROP 12 packets, 3400 bytes)" ;; esac
 S
 cp "$B/iptables" "$B/ip6tables"
 cat > "$B/ip" <<'S'
@@ -261,6 +261,9 @@ has "report: network summary for the owner" "network: firewall iptrules (stopped
 j=$(cat "$D"/public/reports/*.json)
 has "report: the stock firewall script" "iptables -N WL_NCM0_IN" "$j"
 has "report: the rules" "-A WL_NCM0_IN -p tcp --dport 7000 -j ACCEPT" "$j"
+hasnt "report: rules, no public IPv4 (a server address in the mangle table)" "198.51.100.23" "$j"
+has "report: rules, ... cut to its network, prefix kept" "-A st_mangle_EXEMPT -d 198.51.x.x/32 -j MARK" "$j"
+has "report: rules, private ranges kept" "-A st_mangle_EXEMPT -d 192.168.0.0/24 -j RETURN" "$j"
 has "report: the drop, its port kept" "DPT=5001" "$j"
 hasnt "report: no MAC from the drop" "aa:bb:cc" "$j"
 hasnt "report: no MAC from links" "00:1a:2b" "$j"

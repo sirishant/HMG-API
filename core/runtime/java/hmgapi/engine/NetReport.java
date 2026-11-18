@@ -23,7 +23,10 @@ import java.util.regex.Pattern;
  *
  * Addresses can be personal (a phone's link-local IPv6 comes from its MAC; the modem's
  * address is the car's), so outside the rules: MACs removed, IPv6 interface ids
- * removed, public IPv4 cut to its first two numbers. Commands come from PATH (hmgapid
+ * removed, public IPv4 cut to its first two numbers. In the rules and the firewall
+ * script: MACs removed and public IPv4 cut the same way (a Creta's mangle table had a
+ * server address, set at run time, not from the image); private ranges and prefix
+ * lengths stay, so the rules still read. Commands come from PATH (hmgapid
  * sets the unit's), so a test can stand in for them.
  */
 final class NetReport {
@@ -36,9 +39,9 @@ final class NetReport {
         for (String v : new String[] { "4", "6" }) {
             for (String t : new String[] { "filter", "nat", "mangle" }) {
                 if ("6".equals(v) && "nat".equals(t)) continue;
-                ipt.put(v + " " + t, macs(run(tool(v), "-t", t, "-S")));
+                ipt.put(v + " " + t, rules(run(tool(v), "-t", t, "-S")));
             }
-            ipt.put(v + " counters", macs(run(tool(v), "-L", "-n", "-v", "-x")));
+            ipt.put(v + " counters", rules(run(tool(v), "-L", "-n", "-v", "-x")));
         }
         n.put("iptables", ipt);
         n.put("interfaces", scrub(run("ip", "-o", "addr", "show")));
@@ -127,7 +130,7 @@ final class NetReport {
                 s.put("rc", rc.getName());
                 s.put("command", l.trim().substring(l.trim().indexOf(w[2])));
                 s.put("state", e.getprop("init.svc." + w[1]));
-                if (body != null) s.put("script", macs(body));
+                if (body != null) s.put("script", rules(body));
                 out.add(s);
             }
         }
@@ -143,6 +146,11 @@ final class NetReport {
         return Report.SECRETS[0].matcher(MAC_FIELD.matcher(s).replaceAll("MAC=[removed]")).replaceAll("[removed]");
     }
 
+    /** the rules and the firewall script: MACs out, public IPv4 cut to its first two numbers */
+    static String rules(String s) {
+        return v4(macs(s));
+    }
+
     /** MACs, IPv6 interface ids and public IPv4 out (interfaces, routes, logged packets) */
     static String scrub(String s) {
         s = macs(s);
@@ -156,8 +164,13 @@ final class NetReport {
             m.appendReplacement(b, Matcher.quoteReplacement(r));
         }
         m.appendTail(b);
-        m = V4.matcher(b.toString());
-        b = new StringBuffer();
+        return v4(b.toString());
+    }
+
+    /** public IPv4 cut to its first two numbers; private, loopback, link-local and multicast kept */
+    static String v4(String s) {
+        Matcher m = V4.matcher(s);
+        StringBuffer b = new StringBuffer();
         while (m.find()) {
             int a = Integer.parseInt(m.group(1)), c = Integer.parseInt(m.group(2));
             boolean keep = a == 10 || a == 127 || a == 0 || a >= 224 || (a == 192 && c == 168) || (a == 172 && c >= 16 && c <= 31) || (a == 169 && c == 254);
