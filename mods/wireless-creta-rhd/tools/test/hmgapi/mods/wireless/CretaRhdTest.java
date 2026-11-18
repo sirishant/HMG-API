@@ -363,6 +363,54 @@ public final class CretaRhdTest {
         check(c.calls.toString().contains("tbt 8 0 247.5"), "second compass frame");
         check(!c.calls.toString().contains("sub "), "no second sub frame");
 
+        // lanes: Maps' own, as the parked lane test showed the cluster draws them (18 Nov)
+        newRoute();
+        String s0807 = "0a3c0a020808120c0a0a5475726e2072696768741a0c0a04080410000a04080110001a0c0a04080510010a0408011000220c0a0a5475726e207269676874";
+        c.calls.clear();
+        t.nextTurn("S 62 " + s0807, 0, 33, 0, 0);
+        check(c.calls.contains("lanes f102000f020000000000000000000000000000090c0003"),
+                "17 Nov 08:07 [left+straight] [right lit + straight]: left lane one combined arrow (the car's 09+0c), grey; right lane blue right " + c.calls);
+        c.calls.clear();
+        t.nextTurn("S 62 " + s0807, 0, 33, 0, 0);
+        check(c.calls.toString().indexOf("lanes") < 0, "same lanes again: not resent");
+        t.nextTurn("0207000000", 0, 34, 0, 0);
+        check(c.calls.toString().indexOf("lanes") < 0, "AaTurns's own EV6-layout lanes never go out " + c.calls);
+        newRoute();
+        c.calls.clear();
+        t.nextTurn("S 70 0a440a02080712100a0e48657361726768617474612052641a0c0a04080410010a04080310001a0c0a04080310000a040805100022100a0e4865736172676861747461205264", 0, 33, 0, 0);
+        check(c.calls.contains("lanes f102000203000000000000000000000000000007000002"),
+                "17 Nov 00:51 [left lit + slight right] [slight right + right]: blue left, then grey slight right (combination not known yet) " + c.calls);
+        newRoute();
+        c.calls.clear();
+        t.nextTurn("S 14 0a0c0a02080c1a060a0408011000", 0, 33, 0, 0);   // one lane, straight only, nothing lit
+        check(c.calls.contains("lanes f101000100000000000000000000000000000001"), "nothing lit: white " + c.calls);
+        newRoute();
+        c.calls.clear();
+        t.nextTurn("S 28 0a1a0a02080c1a060a04080110001a0c0a04080910010a0408011000", 0, 33, 0, 0);
+        check(c.calls.contains("lanes f102000101000000000000000000000000000001000001"),
+                "16 Nov 21:06 [straight] [U-turn right lit + straight]: no U-turn right arrow known yet, so white straights " + c.calls);
+        newRoute();
+        c.calls.clear();
+        t.nextTurn("S 38 0a240a0208041a060a04080110011a060a04080110011a060a04080110011a060a0408011001", 0, 33, 0, 0);
+        check(c.calls.contains("lanes f104000202020200000000000000000000000001000001000001000001"),
+                "four lit straights: four blue " + c.calls);
+        c.calls.clear();
+        t.nextTurn("S 6 0a040a020801", 0, 33, 0, 0);
+        check(c.calls.contains("lanes f1"), "a step without lanes clears them " + c.calls);
+        // the lane builder on its own
+        java.lang.reflect.Method fr = Class.forName("hmgapi.mods.creta.CretaLanes").getDeclaredMethod("frame", int[][].class, boolean[][].class);
+        fr.setAccessible(true);
+        byte[] lf = (byte[]) fr.invoke(null, new int[][] {{1, 4}, {5}}, new boolean[][] {{true, false}, {false}});
+        check(lf[3] == (0x3 << 2 | 0x2) && lf[19] == 0x09 && lf[20] == 0x0c && lf[22] == 3 && lf[4] == 3,
+                "left+straight, straight lit: stem blue (slot 1), branch grey (slot 2); right lane grey");
+        lf = (byte[]) fr.invoke(null, new int[][] {null, {1}}, new boolean[][] {null, {false}});
+        check(lf[1] == 2 && lf[3] == 0 && lf[4] == 1 && lf[22] == 1, "an unreadable lane keeps its place, empty");
+        int[][] nine = new int[9][];
+        boolean[][] nineLit = new boolean[9][];
+        for (int k = 0; k < 9; k++) { nine[k] = new int[] {1}; nineLit[k] = new boolean[] {false}; }
+        lf = (byte[]) fr.invoke(null, nine, nineLit);
+        check(lf[1] == 8, "nine lanes: the cluster's eight");
+
         // Maps ends guidance itself ~50 m out: the car's arrival screen for 8 s, then the compass
         newRoute();
         step(41);

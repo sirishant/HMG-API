@@ -572,8 +572,9 @@ final class AaTurns {
                 f[k * 3 + 19 + j] = (byte) b;
             }
         }
-        cluster.laneInfo(f);
         laneKey = s;
+        if (display != null) f = display.lanes(f);
+        if (f != null) cluster.laneInfo(f);
     }
 
     static int hexByte(String s, int at) {

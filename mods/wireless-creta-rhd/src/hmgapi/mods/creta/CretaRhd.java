@@ -141,6 +141,8 @@ final class CretaRhd implements TurnDisplay {
     private int e3Value = -1, unitValue = -1;
     private long at;
     private int destMeters = -1, destType = TYPE_DEST;
+    /** the lane frame last sent (AaTurns clears the cluster's lanes at guidance end) */
+    private String laneKey;
     private long destAt;
     private boolean toDest;
     private String road;
@@ -221,10 +223,41 @@ final class CretaRhd implements TurnDisplay {
     /** 0x8006: field 1 the step, its field 1 the manoeuvre, whose field 1 is the type. */
     void parseStep(byte[] b) {
         byte[] step = field(b, 0, b.length, 1);
+        if (step != null) sendLanes(step);
         byte[] man = step == null ? null : field(step, 0, step.length, 1);
         if (man == null) return;
         int t = varintField(man, 1);
         destType = t == STEP_DEST_LEFT ? TYPE_DEST_LEFT : t == STEP_DEST_RIGHT ? TYPE_DEST_RIGHT : TYPE_DEST;
+    }
+
+    /**
+     * The step's lanes (field 3, one per lane, left first; in each, field 1 per direction:
+     * {1 shape, 2 recommended}) as the Creta draws them (CretaLanes), sent when they change.
+     */
+    void sendLanes(byte[] step) {
+        java.util.List<byte[]> ls = fields(step, 3);
+        int[][] shapes = new int[ls.size()][];
+        boolean[][] lit = new boolean[ls.size()][];
+        for (int k = 0; k < ls.size(); k++) {
+            java.util.List<byte[]> ds = fields(ls.get(k), 1);
+            shapes[k] = new int[ds.size()];
+            lit[k] = new boolean[ds.size()];
+            for (int j = 0; j < ds.size(); j++) {
+                shapes[k][j] = varintField(ds.get(j), 1);
+                lit[k][j] = varintField(ds.get(j), 2) != 0;
+            }
+        }
+        byte[] f = CretaLanes.frame(shapes, lit);
+        String key = java.util.Arrays.toString(f);
+        if (key.equals(laneKey)) return;
+        laneKey = key;
+        cluster.laneInfo(f);
+    }
+
+    /** AaTurns's own lanes (EV6 layout) never go out: the step's own are sent above. */
+    @Override
+    public byte[] lanes(byte[] frame) {
+        return null;
     }
 
     private boolean fresh() {
@@ -484,6 +517,7 @@ final class CretaRhd implements TurnDisplay {
         watchHeading();
         boolean arrived = arrivedAtEnd(toDest, destMeters, now() - destAt);
         routeEnded();
+        laneKey = null;
         final int id = ++compassId;
         final Runnable compass = new Runnable() {
             int sent, tick;
@@ -568,6 +602,37 @@ final class CretaRhd implements TurnDisplay {
             }
         }
         return null;
+    }
+
+    /** Every length-delimited field with this number, in order. */
+    private static java.util.List<byte[]> fields(byte[] b, int want) {
+        java.util.List<byte[]> out = new java.util.ArrayList<byte[]>();
+        int i = 0;
+        while (i < b.length) {
+            int[] tag = varint(b, i);
+            i = tag[1];
+            int f = tag[0] >>> 3, w = tag[0] & 7;
+            if (w == 0) {
+                i = varint(b, i)[1];
+            } else if (w == 2) {
+                int[] n = varint(b, i);
+                i = n[1];
+                if (i + n[0] > b.length) break;
+                if (f == want) {
+                    byte[] o = new byte[n[0]];
+                    System.arraycopy(b, i, o, 0, n[0]);
+                    out.add(o);
+                }
+                i += n[0];
+            } else if (w == 5) {
+                i += 4;
+            } else if (w == 1) {
+                i += 8;
+            } else {
+                break;
+            }
+        }
+        return out;
     }
 
     /** A varint field's value, 0 if absent (proto3 leaves zero out). */

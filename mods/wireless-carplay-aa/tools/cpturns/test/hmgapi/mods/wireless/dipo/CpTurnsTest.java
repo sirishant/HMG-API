@@ -276,6 +276,7 @@ public final class CpTurnsTest {
         reg.set(new hmgapi.mods.wireless.api.TurnDisplay.Factory() {
             public hmgapi.mods.wireless.api.TurnDisplay create(android.content.Context x, Cluster y, android.os.Handler h) {
                 return new hmgapi.mods.wireless.api.TurnDisplay() {
+                    public byte[] lanes(byte[] f) { return f; }
                     public void dump(String d) {}
                     public void position(int m, int dest) { sent.add("position " + m + " " + dest); }
                     public int meters(int f) { return f; }

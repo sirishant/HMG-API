@@ -1,7 +1,7 @@
 {
   "id": "wireless-creta-rhd",
   "name": "Creta cluster display (RHD)",
-  "version": "1.3.4",
+  "version": "1.3.5",
   "hmgapi": ">=1.0.0",
   "authors": [
     "sirishant"
@@ -17,7 +17,7 @@
     "firmware": "260430"
   },
   "requires": [
-    "wireless-carplay-aa ^2.5"
+    "wireless-carplay-aa ^2.5.5"
   ],
   "logs": {
     "tags": [

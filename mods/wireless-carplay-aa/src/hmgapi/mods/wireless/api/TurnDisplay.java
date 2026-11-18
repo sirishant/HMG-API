@@ -63,4 +63,11 @@ public interface TurnDisplay {
 
     /** Guidance ended: put the cluster right, in place of AaTurns's blank frames. */
     void guidanceEnded();
+
+    /**
+     * The lane frame (0xF1) to send for this change of Android Auto's lanes, in place of
+     * AaTurns's own (EV6 layout: one status per lane, the first arrow shown); null sends
+     * nothing (the display sends its own lanes).
+     */
+    byte[] lanes(byte[] frame);
 }
