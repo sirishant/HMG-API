@@ -345,7 +345,10 @@
         "params": [],
         "ret": "boolean",
         "static": true,
-        "code": "if-nez v0, :cond_\\w+\\ninvoke-static \\{\\}, L[\\w/$]+;->isMirrorLinkConnected\\(\\)Z\\n"
+        "code": "if-nez v0, :cond_\\w+\\ninvoke-static \\{\\}, L[\\w/$]+;->isMirrorLinkConnected\\(\\)Z\\n",
+        "site": {
+          "in": "com.daudio.app.phoneprojection.wireless.service.WirelessPhoneProjectionService"
+        }
       },
       "about": "isConnectivityActivated: CarPlay, MirrorLink or another projection active (the connect handler's early-return test)"
     }
