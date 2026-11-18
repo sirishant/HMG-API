@@ -1,0 +1,348 @@
+{
+  "make": "hyundai",
+  "model": "ceev",
+  "name": "Ioniq 6",
+  "region": "sgp",
+  "firmware": "260907",
+  "products": [
+    "CEEV.SGP."
+  ],
+  "status": "probed",
+  "verified": null,
+  "files": {
+    "/system/app/ButtonSettings.odex": "32d1c05edc971f6906b8ae056bd6a085",
+    "/system/app/HKMC_BtSettings.odex": "ea69bb9a2c30137c19bd817300efb201",
+    "/system/app/HKMC_DiPO.odex": "36bee627fe331fbd19f79fa5722fc171",
+    "/system/app/HKMC_GPM.odex": "787675f3fbadc4d908ebecf5cd618b45",
+    "/system/app/HKMC_HomeSetting_WP.odex": "4d8a517137568bc54edcdb9ae1a5a619",
+    "/system/app/Iap2ServerApp.odex": "5546bb2dab281ca2dcb5f445aca4a237",
+    "/system/app/Launcher_WP3.odex": "af3667f787ca962d8795b76a656567d4",
+    "/system/app/RightScreenHome.odex": "59a2bc54258073d8c470c8b6de625e4a",
+    "/system/app/Settings_W.odex": "84ab0fd8592ebeb2a62b16b75450dacc",
+    "/system/app/ThemeSettings.odex": "7fcb23af3743ffcddc63620bdbd0bd42",
+    "/system/framework/automotive-service.odex": "7b64138d8a8ef2f39fb49d66cb5cc4f5",
+    "/system/framework/automotive.odex": "154d71db3bf9e7560758e323af6482a4",
+    "/system/framework/com.broadcom.bt.jar": "dbf374aa8bde80fad95746a67719ce51",
+    "/system/framework/com.hkmc.ext.hcan.odex": "b82de95acb0daf7fc876a43f63eb2c32",
+    "/system/framework/com.tcc.iap2.odex": "912d2ad604534b55b62e119ec622d2c1",
+    "/system/framework/core.odex": "aa7fcd3b610f3fc6f18f067be3e638a2",
+    "/system/framework/framework.odex": "645df0eb02f892c93d0a9f7d235cf419",
+    "/system/framework/framework2.odex": "1626e83de2ff7096fc048944c475cb22"
+  },
+  "apps": [
+    "btsettings",
+    "buttonsettings",
+    "dipo",
+    "framework",
+    "gpm",
+    "homesetting",
+    "iap2",
+    "launcher",
+    "panel",
+    "settings",
+    "themesettings"
+  ],
+  "app_files": {
+    "btsettings": {
+      "package": "com.android.btsettings",
+      "files": [
+        "/system/app/HKMC_BtSettings.odex"
+      ]
+    },
+    "buttonsettings": {
+      "package": "com.android.buttonsettings",
+      "files": [
+        "/system/app/ButtonSettings.odex"
+      ]
+    },
+    "dipo": {
+      "package": "com.daudio.app.dipo",
+      "files": [
+        "/system/app/HKMC_DiPO.odex",
+        "/system/framework/com.tcc.iap2.odex",
+        "/system/framework/com.broadcom.bt.jar"
+      ]
+    },
+    "framework": {
+      "package": null,
+      "files": [
+        "/system/framework/framework.odex",
+        "/system/framework/core.odex",
+        "/system/framework/framework2.odex",
+        "/system/framework/automotive.odex",
+        "/system/framework/com.hkmc.ext.hcan.odex",
+        "/system/framework/automotive-service.odex"
+      ]
+    },
+    "gpm": {
+      "package": "com.google.android.projection.sink",
+      "files": [
+        "/system/app/HKMC_GPM.odex"
+      ]
+    },
+    "homesetting": {
+      "package": "com.hkmc.system.app.homesetting",
+      "files": [
+        "/system/app/HKMC_HomeSetting_WP.odex"
+      ]
+    },
+    "iap2": {
+      "package": "com.tcc.iap2server",
+      "files": [
+        "/system/app/Iap2ServerApp.odex"
+      ]
+    },
+    "launcher": {
+      "package": "com.android.launcher3",
+      "files": [
+        "/system/app/Launcher_WP3.odex"
+      ]
+    },
+    "panel": {
+      "package": "com.mobis.splitscreen.right",
+      "files": [
+        "/system/app/RightScreenHome.odex"
+      ]
+    },
+    "settings": {
+      "package": "com.android.settings",
+      "files": [
+        "/system/app/Settings_W.odex"
+      ]
+    },
+    "themesettings": {
+      "package": "com.android.themesettings",
+      "files": [
+        "/system/app/ThemeSettings.odex"
+      ]
+    }
+  },
+  "missing": {
+    "btsettings.btcm": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "btsettings.btcm.cancel_connection": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "btsettings.btcm.connect": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "btsettings.btcm.disconnect": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "btsettings.btcm.only_a2dp_connect": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "btsettings.btcm.only_a2dp_disconnect": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "btsettings.btcm.only_hfp_connect": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "btsettings.btcm.only_hfp_disconnect": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "btsettings.btcm.remove_device": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "buttonsettings.adapter": "0 classes match",
+    "buttonsettings.adapter.set_boolean_list": "needs buttonsettings.adapter",
+    "buttonsettings.adapter.set_list_items": "needs buttonsettings.adapter",
+    "buttonsettings.head_screen.adapter": "0 fields match in com.android.buttonsettings.CustomButtonSetting",
+    "buttonsettings.head_screen.checked_list": "0 fields match in com.android.buttonsettings.CustomButtonSetting",
+    "buttonsettings.head_screen.cur_list": "0 fields match in com.android.buttonsettings.CustomButtonSetting",
+    "buttonsettings.head_screen.init_custom_key": "0 methods match in com.android.buttonsettings.CustomButtonSetting",
+    "buttonsettings.head_screen.keycode": "0 fields match in com.android.buttonsettings.CustomButtonSetting",
+    "buttonsettings.head_screen.list_item": "0 methods match in com.android.buttonsettings.CustomButtonSetting",
+    "buttonsettings.head_screen.menu_list": "0 fields match in com.android.buttonsettings.CustomButtonSetting",
+    "buttonsettings.head_screen.set_selected": "0 methods match in com.android.buttonsettings.CustomButtonSetting",
+    "buttonsettings.head_screen.title_list": "0 fields match in com.android.buttonsettings.CustomButtonSetting",
+    "buttonsettings.item": "0 classes match",
+    "buttonsettings.item.get_shortcut": "needs buttonsettings.item",
+    "buttonsettings.item.new": "needs buttonsettings.item",
+    "buttonsettings.row": "0 classes match",
+    "buttonsettings.row.is_check": "needs buttonsettings.row",
+    "buttonsettings.row.set_check": "needs buttonsettings.row",
+    "buttonsettings.wheel_screen.adapter": "0 fields match in com.android.buttonsettings.CustomButtonSettingSWRC",
+    "buttonsettings.wheel_screen.checked_list": "0 fields match in com.android.buttonsettings.CustomButtonSettingSWRC",
+    "buttonsettings.wheel_screen.cur_list": "0 fields match in com.android.buttonsettings.CustomButtonSettingSWRC",
+    "buttonsettings.wheel_screen.init_custom_key": "0 methods match in com.android.buttonsettings.CustomButtonSettingSWRC",
+    "buttonsettings.wheel_screen.keycode": "0 fields match in com.android.buttonsettings.CustomButtonSettingSWRC",
+    "buttonsettings.wheel_screen.list_item": "0 methods match in com.android.buttonsettings.CustomButtonSettingSWRC",
+    "buttonsettings.wheel_screen.menu_list": "0 fields match in com.android.buttonsettings.CustomButtonSettingSWRC",
+    "buttonsettings.wheel_screen.set_selected": "0 methods match in com.android.buttonsettings.CustomButtonSettingSWRC",
+    "buttonsettings.wheel_screen.title_list": "0 fields match in com.android.buttonsettings.CustomButtonSettingSWRC",
+    "dipo.activity": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.activity.dispatch_key_event": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.activity.on_destroy": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.activity.on_resume": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.activity.set_display": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.activity.update_display": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.activity_handler": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.activity_handler.activity": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.activity_handler.handle_message": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.call_utils": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.call_utils.is_bt_call": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.carplay_listener": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.carplay_listener.decode_failure": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.carplay_listener.owner": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.iap2.carplay": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.iap2.start_carplay": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.iap2.stop_carplay": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.pp_manager": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.pp_manager.set_cp_bt_address": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.screen_mode": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.screen_mode.get_screen": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.call_key": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.device_name": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.dipo_activated": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.dipo_finalized": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.display_default": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.display_map": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.display_music": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.display_phone": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.instance": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.local_screen_on": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.no_call_message": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.play_start": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.player": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.post_message": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.remove_message": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.screen_mode": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.set_cp_bt_address": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.set_dipo_status": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.set_display": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.show_screen": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.start_carplay_session": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.start_dipo_activity": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.vui_event": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.session_listener.iap2_connected": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.session_listener.session_started": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.utils.current_iap_device": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.bcm_service.ignition": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.context_wrapper": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.context_wrapper.send_broadcast": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.context_wrapper.start_activity": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.datc_listener_stub.temperature": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.datc_service.front_control": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.datc_status.driver_only": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.datc_status.driver_temp_c": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.datc_status.operation": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.datc_status.passenger_temp_c": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.datc_status.sync": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.hscan_service.battery_percent": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.hscan_service.drive_range": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.hscan_service.driver_belt": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.hscan_service.passenger_belt": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.hscan_service.rear_centre_belt": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.hscan_service.rear_left_belt": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.hscan_service.rear_right_belt": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.mode_info": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.mode_info.is_available": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.mode_key_dispatcher.context": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.mode_key_dispatcher.mode_state": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.mode_key_dispatcher.request_shortcut": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.mode_key_dispatcher.send_broadcast_key_event": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.mode_manager_state": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.mode_manager_state.get_mode_info": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.navigation_cluster.update_tbt_trap_info": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.navigation_cluster.update_tbt_trap_info_new": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "gpm.key_listener": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "gpm.key_listener.all_keys": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "gpm.key_listener.key_for_service": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "gpm.main_activity": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "gpm.main_activity.on_key_up": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "gpm.main_activity.on_resume": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "gpm.receiver_service.on_create": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "gpm.receiver_service.send_osd_message": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "gpm.receiver_service.start_music_view": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "gpm.receiver_service.start_navi_view": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "gpm.util": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "gpm.util.spec_step": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "iap2.init_info": "0 classes match",
+    "iap2.init_info.check_supports_features": "needs iap2.init_info",
+    "iap2.init_info.route_guidance": "needs iap2.init_info",
+    "iap2.init_info.use_vehicle_information": "needs iap2.init_info",
+    "iap2.init_info.use_vehicle_status": "needs iap2.init_info",
+    "iap2.service.get_component": "0 methods match in com.tcc.iap2server.Iap2Service",
+    "iap2.service.msg_queue": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "iap2.service.native_handle": "0 fields match in com.tcc.iap2server.Iap2Service",
+    "iap2.service.receive_connect": "0 methods match in com.tcc.iap2server.Iap2Service",
+    "iap2.service.receive_disconnect": "0 methods match in com.tcc.iap2server.Iap2Service",
+    "iap2.service.send_accessory_config": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "iap2.service.send_wifi_information": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "iap2.service.set_device_serial": "0 methods match in com.tcc.iap2server.Iap2Service",
+    "iap2.service.set_wireless_carplay_status": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "iap2.service.update_wireless_carplay_status": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "panel.home.test_page": "0 fields match in com.mobis.splitscreen.right.SplitScreenHome",
+    "phoneprojection.binder": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.binder.disconnect_pp": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.device_status_receiver": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.device_status_receiver.on_receive": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.state": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.state.carplay_connected": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.state.connectivity_activated": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.status_info": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.status_info.bt_address": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.status_info.device_name": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.status_info.pp_type": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.status_info.transfer_type": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.status_info.usb_serial": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.wireless_receiver": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.wireless_receiver.on_receive": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.wireless_service": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.wireless_service.connect_device": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.wireless_service.connect_handler": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.wireless_service.disconnect_handler": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.wireless_service.disconnect_pp": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.wireless_service.on_create": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.wireless_service.on_destroy": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.wireless_service.pp_manager": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.wireless_service.status": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.wireless_util": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "phoneprojection.wireless_util.show_device_change": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "settings.split_screen.supported": "0 methods match in com.android.settings.util.SplitScreenUtils"
+  },
+  "by_reference": [
+    "btsettings.projection_helper",
+    "btsettings.projection_helper.device_connections_available",
+    "btsettings.projection_helper.open_device_connections",
+    "btsettings.projection_helper.open_other_page",
+    "btsettings.projection_helper.open_wireless_page",
+    "dipo.iap2.bt_address",
+    "dipo.iap2.set_notify_on",
+    "panel.home.build_views",
+    "panel.test_gate",
+    "panel.test_gate.on",
+    "panel.test_page",
+    "themesettings.split_item.type"
+  ],
+  "names": {
+    "btsettings.projection_helper": {
+      "class": "com.android.settings2.bluetooth.iO"
+    },
+    "dipo.iap2_client.manager": {
+      "field": "N",
+      "type": "com.daudio.app.dipo.e.b",
+      "static": false
+    },
+    "dipo.iap2_listener.owner": {
+      "field": "mO",
+      "type": "com.daudio.app.dipo.e.a",
+      "static": false
+    },
+    "dipo.session_listener": {
+      "class": "com.daudio.app.dipo.service.r"
+    },
+    "homesetting.edit_list.items": {
+      "field": "ct",
+      "type": "java.util.List",
+      "static": true
+    },
+    "iap2.service_receiver": {
+      "class": "com.tcc.iap2server.f"
+    },
+    "iap2.service_receiver.service": {
+      "field": "bX",
+      "type": "com.tcc.iap2server.Iap2Service",
+      "static": false
+    },
+    "panel.test_gate.on": {
+      "method": "pE",
+      "params": [],
+      "ret": "boolean",
+      "static": true,
+      "sig": "c65792efa099ac9e"
+    },
+    "themesettings.split_item.type": {
+      "method": "gk",
+      "params": [],
+      "ret": "int",
+      "static": false,
+      "sig": "4425414b67eb43ee"
+    }
+  }
+}

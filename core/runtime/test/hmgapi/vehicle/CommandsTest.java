@@ -378,8 +378,58 @@ public final class CommandsTest {
         calls(o);
         check("the owner's own command (\"-\": adb, the app): no question, it runs", "ok wheel heat on", oc.handle("-", "wheel_heat", new String[] { "on" }));
         check("... nothing asked on screen", false, calls(o).contains("ask "));
+        check("guide_lines off changes the owner's guide lines (not an undo): it waits for the owner like on",
+                "refused: waiting for the owner to allow guide_lines for cam (a question is on the screen)", oc.handle("cam", "guide_lines", new String[] { "off" }));
+        check("... the question goes on screen, nothing sent to the car", "ask cam guide_lines", calls(o));
+        check("... its undo (restore) never waits", "ok nothing to restore", oc.handle("cam", "guide_lines", new String[] { "restore" }));
         o.askFirst = false;
         check("asking off (trust_commands): runs", true, oc.handle("other", "wheel_heat", new String[] { "on" }).startsWith("ok"));
+
+        // QuickBoot STR resume / EV_RDY off resets per-drive guards without requiring process restart
+        FakeCar sc = new FakeCar();
+        sc.model = "NEEV";
+        sc.allowed = true;
+        Commands sess = new Commands(sc);
+        check("startup notice dismissed on drive 1", "ok startup notice dismissed", sess.handle("comfort", "startup_notice", new String[] { "dismiss" }));
+        check("startup notice refused again on drive 1", true, sess.handle("comfort", "startup_notice", new String[] { "dismiss" }).startsWith("refused:"));
+        check("auto-start on drive 1", "ok conditioning started", sess.handle("egmp", "conditioning", new String[] { "auto-start", "10", "10" }));
+        sc.now += 2 * 60000;
+        sess.tick(declared("egmp conditioning"));
+        check("timed out on drive 1", "timed_out", sess.conditioningState);
+        check("auto-start blocked after timeout on drive 1", true, sess.handle("egmp", "conditioning", new String[] { "auto-start", "10", "10" }).startsWith("refused:"));
+        sess.onNewSession();
+        check("new session resets conditioning state to off", "off", sess.conditioningState);
+        check("new session allows startup notice on drive 2", "ok startup notice dismissed", sess.handle("comfort", "startup_notice", new String[] { "dismiss" }));
+        check("new session clears timeout latch for auto-start on drive 2", "ok conditioning started", sess.handle("egmp", "conditioning", new String[] { "auto-start", "10", "10" }));
+        calls(sc);
+        sess.onNewSession();
+        check("new session stops active/waiting conditioning cleanly on shutoff", "off", sess.conditioningState);
+        check("... stop sent to car on shutoff", true, calls(sc).endsWith("route 2047 | time 1023 | station 0,0"));
+        sc.now += 5 * 60000;
+        sess.tick(declared("egmp conditioning"));
+        check("... shutoff stop does not trip timedOut while parked", false, sess.timedOut);
+
+        // routed auto-start to a distant charger waits until <= ROUTE_MIN (18 min) before starting the activation timeout
+        FakeCar rc = new FakeCar();
+        rc.model = "NEEV";
+        Commands routed = new Commands(rc);
+        check("routed auto-start 35 min away", "ok conditioning started", routed.handle("egmp", "conditioning", new String[] { "auto-start", "48", "35" }));
+        calls(rc);
+        rc.now += 10 * 60000;
+        routed.tick(declared("egmp conditioning"));
+        check("still waiting at 35 min out after 10 min (BMS waits until closer)", "waiting", routed.conditioningState);
+        calls(rc);
+        routed.handle("egmp", "conditioning", new String[] { "route", "22", "18" });
+        calls(rc);
+        rc.now += 60000;
+        routed.tick(declared("egmp conditioning"));
+        check("entered <= 18 min window: still waiting after 1 min", "waiting", routed.conditioningState);
+        rc.now += 60000;
+        routed.tick(declared("egmp conditioning"));
+        check("entered <= 18 min window: times out after 2 min on Ioniq 5", "timed_out", routed.conditioningState);
+        calls(rc);
+        check("timed out blocks auto-start in same session", true, routed.handle("egmp", "conditioning", new String[] { "auto-start", "10", "10" }).startsWith("refused:"));
+
         System.exit(fail);
     }
 }

@@ -4,7 +4,12 @@ The mods HMG-API ships (`tools/release-mods.txt`: `wireless-carplay-aa`, `adb`,
 `nemesis-shortcut`) and `adbd` live in their own repositories in the Open-HMG org, one
 repo per mod (section 1). The other `mods/examples` stay in core as API examples and
 test fixtures. Hook points and maps stay in core. Sections 2 to 11 are the plan the split
-followed; what's still open is "Before 1.0.3" and releasing the SDK (section 11).
+followed.
+
+**The release this page calls 1.0.3 came out as 1.1.0** (it adds features: `docs/releasing.md`).
+The mod SDK has been a release asset since 1.1.0-beta.1, so wherever this page says "from
+1.0.3", read "from 1.1.0", and a mod's `"hmgapi"` floor is never `">=1.0.3"`: there is no
+such release (`">=1.1.0"`). "Before 1.0.3" below is how it was done until then.
 
 ## Decided (2026-11-07)
 
@@ -179,7 +184,11 @@ field is in use.
 On a mod release (decision C), the mod's release run prints the
 `tools/catalog.py add <zip> --download <url> --repo <url>` command; a maintainer opens the
 HMG-API PR; `catalog.yml` downloads and checks it. The wiki's Community mods page updates
-on merge.
+on merge. A PR that is only a version bump of an existing entry (`tools/catalog.py bump`:
+same author key, newer final version, a signed release of the entry's repo; only
+`version`, `download`, `sha256` and the package's own `description` change) merges itself
+once that check passes (`catalog-automerge.yml`); new mods, key changes and anything else
+wait for a maintainer.
 
 ## 8. Core tests that use the moving mods
 

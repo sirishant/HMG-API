@@ -126,5 +126,887 @@
         "/system/app/ThemeSettings.odex"
       ]
     }
+  },
+  "names": {
+    "btsettings.btcm": {
+      "class": "com.broadcom.bt.hfdevice.hfbtcm.HfDeviceBTCMManager"
+    },
+    "btsettings.btcm.cancel_connection": {
+      "method": "IbtcmCancelConnection",
+      "params": [],
+      "ret": "boolean",
+      "static": false
+    },
+    "btsettings.btcm.connect": {
+      "method": "IbtcmConnect",
+      "params": [
+        "java.lang.String"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "btsettings.btcm.disconnect": {
+      "method": "IbtcmDisconnect",
+      "params": [
+        "java.lang.String"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "btsettings.btcm.only_a2dp_connect": {
+      "method": "IbtcmOnlyA2dpConnect",
+      "params": [
+        "java.lang.String"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "btsettings.btcm.only_a2dp_disconnect": {
+      "method": "IbtcmOnlyA2dpDisconnect",
+      "params": [
+        "java.lang.String"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "btsettings.btcm.only_hfp_connect": {
+      "method": "IbtcmOnlyHfpConnect",
+      "params": [
+        "java.lang.String"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "btsettings.btcm.only_hfp_disconnect": {
+      "method": "IbtcmOnlyHfpDisconnect",
+      "params": [
+        "java.lang.String"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "btsettings.btcm.remove_device": {
+      "method": "IbtcmRemoveDevice",
+      "params": [
+        "android.bluetooth.BluetoothDevice"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "dipo.activity": {
+      "class": "com.daudio.app.dipo.ui.DipoActivity"
+    },
+    "dipo.activity.dispatch_key_event": {
+      "method": "dispatchKeyEvent",
+      "params": [
+        "android.view.KeyEvent"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "dipo.activity.on_destroy": {
+      "method": "onDestroy",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.activity.on_resume": {
+      "method": "onResume",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.activity.set_display": {
+      "method": "setDisplay",
+      "params": [
+        "android.view.SurfaceHolder"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.activity.update_display": {
+      "method": "gA",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.activity_handler": {
+      "class": "com.daudio.app.dipo.ui.b"
+    },
+    "dipo.activity_handler.activity": {
+      "field": "p",
+      "type": "com.daudio.app.dipo.ui.DipoActivity",
+      "static": false
+    },
+    "dipo.activity_handler.handle_message": {
+      "method": "handleMessage",
+      "params": [
+        "android.os.Message"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.call_utils": {
+      "class": "com.daudio.app.dipo.i.f"
+    },
+    "dipo.call_utils.is_bt_call": {
+      "method": "a",
+      "params": [
+        "com.daudio.app.dipo.f.c",
+        "com.daudio.app.dipo.service.i"
+      ],
+      "ret": "boolean",
+      "static": true
+    },
+    "dipo.carplay_listener": {
+      "class": "com.daudio.app.dipo.e.m"
+    },
+    "dipo.carplay_listener.decode_failure": {
+      "method": "onNotifyDecodeFailure",
+      "params": [
+        "com.daudio.app.dipo.telechips.CarPlayScreenError"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.carplay_listener.owner": {
+      "field": "Q",
+      "type": "com.daudio.app.dipo.e.b",
+      "static": false
+    },
+    "dipo.iap2.carplay": {
+      "field": "al",
+      "type": "com.daudio.app.dipo.telechips.CarPlayService",
+      "static": false
+    },
+    "dipo.iap2.start_carplay": {
+      "method": "B",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.iap2.stop_carplay": {
+      "method": "C",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.pp_manager": {
+      "class": "android.phoneprojection.PPManager"
+    },
+    "dipo.pp_manager.set_cp_bt_address": {
+      "method": "setCPConnectedBTAddress",
+      "params": [
+        "java.lang.String"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.screen_mode": {
+      "class": "com.daudio.app.dipo.service.i"
+    },
+    "dipo.screen_mode.get_screen": {
+      "method": "getScreen",
+      "params": [],
+      "ret": "int",
+      "static": false
+    },
+    "dipo.service": {
+      "class": "com.daudio.app.dipo.service.DipoService"
+    },
+    "dipo.service.call_key": {
+      "method": "a",
+      "params": [
+        "com.daudio.app.dipo.service.DipoService",
+        "int",
+        "int"
+      ],
+      "ret": "void",
+      "static": true
+    },
+    "dipo.service.device_name": {
+      "field": "mDeviceName",
+      "type": "java.lang.String",
+      "static": false
+    },
+    "dipo.service.dipo_activated": {
+      "method": "W",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.service.dipo_finalized": {
+      "method": "ct",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.service.display_default": {
+      "method": "o",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.service.display_map": {
+      "method": "p",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.service.display_music": {
+      "method": "r",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.service.display_phone": {
+      "method": "q",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.service.instance": {
+      "field": "at",
+      "type": "com.daudio.app.dipo.service.DipoService",
+      "static": true
+    },
+    "dipo.service.local_screen_on": {
+      "method": "dB",
+      "params": [],
+      "ret": "boolean",
+      "static": false,
+      "sig": "2eef014acae58640"
+    },
+    "dipo.service.no_call_message": {
+      "method": "dd",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.service.play_start": {
+      "method": "a",
+      "params": [
+        "boolean",
+        "int",
+        "int",
+        "boolean"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.service.player": {
+      "field": "fH",
+      "type": "com.daudio.app.dipo.e.b",
+      "static": false
+    },
+    "dipo.service.post_message": {
+      "method": "b",
+      "params": [
+        "int",
+        "long"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.service.remove_message": {
+      "method": "d",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.service.screen_mode": {
+      "method": "fM",
+      "params": [],
+      "ret": "com.daudio.app.dipo.service.i",
+      "static": false
+    },
+    "dipo.service.set_cp_bt_address": {
+      "method": "setCPConnectedBTAddress",
+      "params": [
+        "java.lang.String"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.service.set_dipo_status": {
+      "method": "af",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.service.set_display": {
+      "method": "setDisplay",
+      "params": [
+        "android.view.SurfaceHolder"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.service.show_screen": {
+      "method": "bK",
+      "params": [],
+      "ret": "void",
+      "static": false,
+      "sig": "b6def76be121dc9f"
+    },
+    "dipo.service.start_carplay_session": {
+      "method": "I",
+      "params": [
+        "boolean"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.service.start_dipo_activity": {
+      "method": "Z",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.service.vui_event": {
+      "method": "Y",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.session_listener.iap2_connected": {
+      "method": "a",
+      "params": [
+        "int",
+        "java.lang.String"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.session_listener.session_started": {
+      "method": "onSessionStarted",
+      "params": [
+        "com.daudio.app.dipo.telechips.CarPlayTransportType"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "dipo.utils.current_iap_device": {
+      "method": "im",
+      "params": [],
+      "ret": "java.lang.String",
+      "static": false
+    },
+    "framework.bcm_service.ignition": {
+      "method": "getIGNStatus",
+      "params": [],
+      "ret": "boolean",
+      "static": false
+    },
+    "framework.context_wrapper": {
+      "class": "android.content.ContextWrapper"
+    },
+    "framework.context_wrapper.send_broadcast": {
+      "method": "sendBroadcast",
+      "params": [
+        "android.content.Intent"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "framework.context_wrapper.start_activity": {
+      "method": "startActivity",
+      "params": [
+        "android.content.Intent"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "framework.datc_listener_stub.temperature": {
+      "field": "TRANSACTION_onTemperatureInformation",
+      "type": "int",
+      "static": true
+    },
+    "framework.datc_service.front_control": {
+      "method": "setFrontClimateControl",
+      "params": [
+        "int",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "framework.datc_status.driver_only": {
+      "method": "getDriverOnly",
+      "params": [],
+      "ret": "int",
+      "static": false
+    },
+    "framework.datc_status.driver_temp_c": {
+      "method": "getDrTempC",
+      "params": [],
+      "ret": "float",
+      "static": false
+    },
+    "framework.datc_status.operation": {
+      "method": "getOperationStatus",
+      "params": [],
+      "ret": "int",
+      "static": false
+    },
+    "framework.datc_status.passenger_temp_c": {
+      "method": "getPsTempC",
+      "params": [],
+      "ret": "float",
+      "static": false
+    },
+    "framework.datc_status.sync": {
+      "method": "getSyncDisp",
+      "params": [],
+      "ret": "int",
+      "static": false
+    },
+    "framework.hscan_service.battery_percent": {
+      "method": "remainBatteryPercentage",
+      "params": [],
+      "ret": "float",
+      "static": false
+    },
+    "framework.hscan_service.drive_range": {
+      "method": "ableDriveDistance",
+      "params": [
+        "byte"
+      ],
+      "ret": "int",
+      "static": false
+    },
+    "framework.hscan_service.driver_belt": {
+      "method": "getDrvStBltSwSta",
+      "params": [],
+      "ret": "int",
+      "static": false
+    },
+    "framework.hscan_service.passenger_belt": {
+      "method": "getAsstStBltSwSta",
+      "params": [],
+      "ret": "int",
+      "static": false
+    },
+    "framework.hscan_service.rear_centre_belt": {
+      "method": "getRrCtrStBltSwSta",
+      "params": [],
+      "ret": "int",
+      "static": false
+    },
+    "framework.hscan_service.rear_left_belt": {
+      "method": "getRrLfgStBltSwSta",
+      "params": [],
+      "ret": "int",
+      "static": false
+    },
+    "framework.hscan_service.rear_right_belt": {
+      "method": "getRrRtStBltSwSta",
+      "params": [],
+      "ret": "int",
+      "static": false
+    },
+    "framework.mode_info": {
+      "class": "com.hkmc.micom.ModeManagerState$ModeInfo"
+    },
+    "framework.mode_info.is_available": {
+      "method": "isAvailable",
+      "params": [],
+      "ret": "boolean",
+      "static": false
+    },
+    "framework.mode_key_dispatcher.context": {
+      "field": "mContext",
+      "type": "android.content.Context",
+      "static": false
+    },
+    "framework.mode_key_dispatcher.mode_state": {
+      "field": "mModeManagerState",
+      "type": "com.hkmc.micom.ModeManagerState",
+      "static": false
+    },
+    "framework.mode_key_dispatcher.request_shortcut": {
+      "method": "requestBroadcastShortcutEvent",
+      "params": [
+        "java.lang.String",
+        "int",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "framework.mode_key_dispatcher.send_broadcast_key_event": {
+      "method": "sendBroadcastKeyEvent",
+      "params": [
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "boolean"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "framework.mode_manager_state": {
+      "class": "com.hkmc.micom.ModeManagerState"
+    },
+    "framework.mode_manager_state.get_mode_info": {
+      "method": "getModeInfo",
+      "params": [
+        "int"
+      ],
+      "ret": "com.hkmc.micom.ModeManagerState$ModeInfo",
+      "static": false
+    },
+    "framework.navigation_cluster.update_tbt_trap_info": {
+      "method": "updateTBTTrapInfo",
+      "params": [
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "framework.navigation_cluster.update_tbt_trap_info_new": {
+      "method": "updateTBTTrapInfoNew",
+      "params": [
+        "com.hkmc.cluster.NavigationCluster$NaviTbtTrapInfo"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "gpm.key_listener": {
+      "class": "com.google.android.projection.service.GalReceiverService$6"
+    },
+    "gpm.key_listener.all_keys": {
+      "method": "onAllKeyForService",
+      "params": [
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "boolean"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "gpm.key_listener.key_for_service": {
+      "method": "onKeyForService",
+      "params": [
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "boolean"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "gpm.main_activity": {
+      "class": "com.google.android.projection.sink.ui.MainActivity"
+    },
+    "gpm.main_activity.on_key_up": {
+      "method": "onKeyUp",
+      "params": [
+        "int",
+        "android.view.KeyEvent"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "gpm.main_activity.on_resume": {
+      "method": "onResume",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "gpm.receiver_service.on_create": {
+      "method": "onCreate",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "gpm.receiver_service.send_osd_message": {
+      "method": "sendToOsdMessage",
+      "params": [
+        "int",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "gpm.receiver_service.start_music_view": {
+      "method": "onStartMusicView",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "gpm.receiver_service.start_navi_view": {
+      "method": "onStartNaviView",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "gpm.util": {
+      "class": "com.google.android.projection.sink.d.d"
+    },
+    "gpm.util.spec_step": {
+      "method": "bG",
+      "params": [],
+      "ret": "int",
+      "static": true
+    },
+    "iap2.service.msg_queue": {
+      "field": "mMsgQueue",
+      "type": "java.util.concurrent.BlockingQueue",
+      "static": true
+    },
+    "iap2.service.send_accessory_config": {
+      "method": "doSendAccessoryConfigurationInformation",
+      "params": [
+        "java.lang.String",
+        "boolean",
+        "java.lang.String",
+        "boolean",
+        "int",
+        "boolean",
+        "int"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "iap2.service.send_wifi_information": {
+      "method": "OnSendWifiInformation",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "iap2.service.set_wireless_carplay_status": {
+      "method": "setWirelessCarplayStatusMsg",
+      "params": [
+        "com.tcc.iap2.Iap2NotiMsg"
+      ],
+      "ret": "void",
+      "static": true
+    },
+    "iap2.service.update_wireless_carplay_status": {
+      "method": "updateWirelessCarplayStatus",
+      "params": [
+        "java.lang.Object"
+      ],
+      "ret": "void",
+      "static": true
+    },
+    "panel.test_gate.on": {
+      "method": "pz",
+      "params": [],
+      "ret": "boolean",
+      "static": true,
+      "sig": "c65792efa099ac9e"
+    },
+    "phoneprojection.binder": {
+      "class": "com.daudio.app.phoneprojection.wireless.service.c"
+    },
+    "phoneprojection.binder.disconnect_pp": {
+      "method": "disconnectPP",
+      "params": [
+        "int",
+        "java.lang.String",
+        "java.lang.String",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "phoneprojection.device_status_receiver": {
+      "class": "com.daudio.app.phoneprojection.receiver.DeviceStatusReceiver"
+    },
+    "phoneprojection.device_status_receiver.on_receive": {
+      "method": "onReceive",
+      "params": [
+        "android.content.Context",
+        "android.content.Intent"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "phoneprojection.state": {
+      "class": "com.daudio.app.phoneprojection.d"
+    },
+    "phoneprojection.state.carplay_connected": {
+      "method": "dQ",
+      "params": [],
+      "ret": "boolean",
+      "static": true
+    },
+    "phoneprojection.state.connectivity_activated": {
+      "method": "dV",
+      "params": [],
+      "ret": "boolean",
+      "static": true,
+      "sig": "319be41bd90e0c4f"
+    },
+    "phoneprojection.status_info": {
+      "class": "com.daudio.app.phoneprojection.wireless.info.WPPDeviceStatusInfo"
+    },
+    "phoneprojection.status_info.bt_address": {
+      "method": "hp",
+      "params": [],
+      "ret": "java.lang.String",
+      "static": false,
+      "sig": "39dee917795011bf"
+    },
+    "phoneprojection.status_info.device_name": {
+      "method": "getDeviceName",
+      "params": [],
+      "ret": "java.lang.String",
+      "static": false
+    },
+    "phoneprojection.status_info.pp_type": {
+      "method": "jN",
+      "params": [],
+      "ret": "int",
+      "static": false,
+      "sig": "dc33754b2d0b4652"
+    },
+    "phoneprojection.status_info.transfer_type": {
+      "method": "iU",
+      "params": [],
+      "ret": "int",
+      "static": false,
+      "sig": "217f5d4b544b56da"
+    },
+    "phoneprojection.status_info.usb_serial": {
+      "method": "hq",
+      "params": [],
+      "ret": "java.lang.String",
+      "static": false,
+      "sig": "908cdc16fe06f467"
+    },
+    "phoneprojection.wireless_receiver": {
+      "class": "com.daudio.app.phoneprojection.wireless.service.h"
+    },
+    "phoneprojection.wireless_receiver.on_receive": {
+      "method": "onReceive",
+      "params": [
+        "android.content.Context",
+        "android.content.Intent"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "phoneprojection.wireless_service": {
+      "class": "com.daudio.app.phoneprojection.wireless.service.WirelessPhoneProjectionService"
+    },
+    "phoneprojection.wireless_service.connect_device": {
+      "method": "a",
+      "params": [
+        "android.phoneprojection.WLDeviceInfo",
+        "int",
+        "boolean"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "phoneprojection.wireless_service.connect_handler": {
+      "method": "f",
+      "params": [
+        "java.lang.String",
+        "java.lang.String"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "phoneprojection.wireless_service.disconnect_handler": {
+      "method": "a",
+      "params": [
+        "java.lang.String",
+        "java.lang.String",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "phoneprojection.wireless_service.disconnect_pp": {
+      "method": "disconnectPP",
+      "params": [
+        "int",
+        "java.lang.String",
+        "java.lang.String",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "phoneprojection.wireless_service.on_create": {
+      "method": "onCreate",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "phoneprojection.wireless_service.on_destroy": {
+      "method": "onDestroy",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "phoneprojection.wireless_service.pp_manager": {
+      "field": "bp",
+      "type": "android.phoneprojection.PPManager",
+      "static": false
+    },
+    "phoneprojection.wireless_service.status": {
+      "field": "lP",
+      "type": "com.daudio.app.phoneprojection.wireless.info.WPPDeviceStatusInfo",
+      "static": false
+    },
+    "phoneprojection.wireless_util": {
+      "class": "com.daudio.app.phoneprojection.wireless.a.f"
+    },
+    "phoneprojection.wireless_util.show_device_change": {
+      "method": "a",
+      "params": [
+        "android.content.Context",
+        "java.lang.String",
+        "java.lang.String",
+        "int",
+        "int",
+        "java.lang.String",
+        "java.lang.String"
+      ],
+      "ret": "void",
+      "static": true
+    }
   }
 }

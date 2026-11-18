@@ -117,7 +117,28 @@
       ]
     }
   },
+  "names": {
+    "dipo.iap2_client.manager": {
+      "field": "L",
+      "type": "com.daudio.app.dipo.e.b",
+      "static": false
+    },
+    "homesetting.edit_list.items": {
+      "field": "cu",
+      "type": "java.util.List",
+      "static": true
+    }
+  },
   "missing": {
+    "btsettings.btcm": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "btsettings.btcm.cancel_connection": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "btsettings.btcm.connect": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "btsettings.btcm.disconnect": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "btsettings.btcm.only_a2dp_connect": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "btsettings.btcm.only_a2dp_disconnect": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "btsettings.btcm.only_hfp_connect": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "btsettings.btcm.only_hfp_disconnect": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "btsettings.btcm.remove_device": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "dipo.activity": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "dipo.activity.dispatch_key_event": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "dipo.activity.on_destroy": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
@@ -151,6 +172,7 @@
     "dipo.service.instance": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "dipo.service.local_screen_on": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "dipo.service.no_call_message": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "dipo.service.play_start": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "dipo.service.player": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "dipo.service.post_message": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "dipo.service.remove_message": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
@@ -169,7 +191,6 @@
     "framework.context_wrapper": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "framework.context_wrapper.send_broadcast": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "framework.context_wrapper.start_activity": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
-    "dipo.service.play_start": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "framework.datc_listener_stub.temperature": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "framework.datc_service.front_control": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "framework.datc_status.driver_only": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
@@ -181,8 +202,8 @@
     "framework.hscan_service.drive_range": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "framework.hscan_service.driver_belt": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "framework.hscan_service.passenger_belt": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
-    "framework.hscan_service.rear_left_belt": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "framework.hscan_service.rear_centre_belt": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
+    "framework.hscan_service.rear_left_belt": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "framework.hscan_service.rear_right_belt": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "framework.mode_info": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "framework.mode_info.is_available": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
@@ -236,15 +257,6 @@
     "phoneprojection.wireless_service.pp_manager": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "phoneprojection.wireless_service.status": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
     "phoneprojection.wireless_util": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
-    "phoneprojection.wireless_util.show_device_change": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
-    "btsettings.btcm": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
-    "btsettings.btcm.cancel_connection": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
-    "btsettings.btcm.connect": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
-    "btsettings.btcm.disconnect": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
-    "btsettings.btcm.only_a2dp_connect": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
-    "btsettings.btcm.only_a2dp_disconnect": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
-    "btsettings.btcm.only_hfp_connect": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
-    "btsettings.btcm.only_hfp_disconnect": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)",
-    "btsettings.btcm.remove_device": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)"
+    "phoneprojection.wireless_util.show_device_change": "not mapped yet: needs this car's stock files (added for the Hyundai Creta Electric)"
   }
 }

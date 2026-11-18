@@ -216,29 +216,31 @@ fi
 # in once Android is up (started now, and by the boot hook until it's in).
 # Failed with Android up: kept waiting like that, so the next restart tries again (the boot
 # hook), and NEMESIS Manager's Launch (or open.sh over adb) tries at once.
+# pm installs from public/ (644): the package manager reads the file through a helper
+# that isn't root, and $P can be root-only (the USB installer stages it with umask 077:
+# INSTALL_FAILED_INVALID_URI, #187).
 # HMGAPI_TEST_ANDROID: off-car tests take this branch with stand-ins for pm, getprop and am.
+cp "$P/HmgApi.apk" "$D/public/HmgApi.apk" && chmod 644 "$D/public/HmgApi.apk" || fail "keep the app for later"
 if { [ -z "$ROOT" ] || [ "$HMGAPI_TEST_ANDROID" = 1 ]; } && [ "$(getprop sys.boot_completed)" = 1 ]; then
     setprop sys.boot_completed 0
-    r=$(pm install -r "$P/HmgApi.apk" 2>&1)
+    r=$(pm install -r "$D/public/HmgApi.apk" 2>&1)
     case "$r" in
         *INSTALL_FAILED_UPDATE_INCOMPATIBLE*)
             # the installed app is signed with another key (a test build's): it holds nothing
             # of the owner's (settings are HMG-API's), so it's put in fresh
             pm uninstall hmgapi.app >/dev/null 2>&1
-            r=$(pm install "$P/HmgApi.apk" 2>&1)
+            r=$(pm install "$D/public/HmgApi.apk" 2>&1)
             log "the HMG-API app was signed with another key: put in fresh" ;;
     esac
     setprop sys.boot_completed 1
     case "$r" in
         *Success*) rm -f "$D/public/HmgApi.apk"; log "installed the HMG-API app" ;;
         *)
-            cp "$P/HmgApi.apk" "$D/public/HmgApi.apk" && chmod 644 "$D/public/HmgApi.apk"
             log "WARNING: the HMG-API app didn't install: $r. It's tried again at the next restart; or NEMESIS Manager > HMG-API > Launch, or over adb: hmgapid sh 'sh /data/hmgapi/open.sh'"
             t="HMG-API: the app didn't install. Restart the head unit to try again, or use Launch in NEMESIS Manager."
             am broadcast -a com.hkmc.intent.action.TOAST -e com.hkmc.intent.extra.TOAST_MESSAGE "$t" --ez com.hkmc.intent.extra.TOAST_POPUPSHOWING true >/dev/null 2>&1 ;;
     esac
 else
-    cp "$P/HmgApi.apk" "$D/public/HmgApi.apk" && chmod 644 "$D/public/HmgApi.apk" || fail "keep the app for later"
     [ -n "$ROOT" ] || /system/bin/hmgapid sh "sh /data/hmgapi/app-pending.sh </dev/null >/dev/null 2>&1 &" >/dev/null 2>&1
     log "Android isn't up: the HMG-API app installs by itself once it is"
 fi

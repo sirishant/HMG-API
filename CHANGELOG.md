@@ -1,6 +1,356 @@
 # Changelog
 
-## Unreleased
+## 1.1.0-rc.4 (2026-11-17)
+
+- **Catalogue updates merge themselves.** A pull request that only moves an existing
+  entry to the mod's next release (same author key, a newer final version, a signed
+  release of the mod's own repo, nothing else but the package's own description) is
+  merged once the Catalogue check passes (`tools/catalog.py bump`,
+  `catalog-automerge.yml`). New mods and anything else still wait for a maintainer.
+- **The vehicle service's per-drive guards reset on a new drive (#269, lemoyneiv).** With
+  QuickBoot the service lives across drives, so a dismissed startup notice, a manual stop
+  or a conditioning timeout from one drive blocked the next. A resume from suspend
+  (`elapsedRealtime` moving while `uptimeMillis` doesn't) or EV ready going off now
+  resets them, stops conditioning still running, and clears cached readings.
+- **Routed battery conditioning waits for the car to be 18 minutes out (#270,
+  lemoyneiv).** For a fast charger farther away, the battery accepts the route and waits;
+  the activation timeout now starts only within 18 minutes, instead of timing out while
+  the battery is still waiting.
+- **The vehicle service's socket and readings (#271, lemoyneiv):** a failed `accept()`
+  no longer spins, a connection is shut down both ways before its fd is closed, `speed`
+  and `moving` are at most 100 ms old (was 250 ms), and the startup notice's dismissal
+  is sent again a few times while parked, as the car can put it back.
+- **`outside_temp` ignores -40 (#180, zpoon):** climate control's raw zero right after
+  the car wakes, the same in °F and °C, was passed on as a reading.
+- **The Ioniq 5 `NEEV23SE` on US 260903 uses the Ioniq 5 2023 map (#268, lemoyneiv).**
+- **Catalogue:** CarPlay Keys (DeFlight, LLC; #249, now 1.5.0, #284) and Comfort &
+  Startup 1.1.1 (lemoyneiv; #272), with their author keys.
+- **Maps from Car Reports: Elantra `CN7PE` (USA 260507), Elantra N 2024 `CN7NPE` and
+  Kona `OSPE` (USA 260903), Niro EV `SG225EV` (Canada 260206).** All 351 points each,
+  from rc.3 reports with code signatures (#252, #254, #257, #261), in the base map's
+  form: each differs from the base map in 1 to 4 points. Their builds' stock files
+  match no other map's. `SystemCheck` knows the three new model codes (`CN7PE`,
+  `CN7NPE`, `SG225EV`).
+- **Ioniq 6 Singapore 260907: 312 points, up from 305**, from two rc.3 Car Reports
+  (#265): the Phone Projection helper, the panel's test switch and the split-screen
+  item type, every smali-only point with its code signature. The 39 still missing are
+  in this build's button settings and iAP2 server, whose code differs.
+- **Genesis G70 Canada 260903 and the Korean Hyundai build (Sonata, Santa Fe,
+  Palisade, 260902): all 351 points**, from rc.3 Car Reports (#231, #276) with the
+  same stock files as their maps: the G70 up from 277 (3 apps weren't in the first
+  report), the Korean build up from 341 with its 7 unconfirmed points confirmed by code
+  signature. Both maps keep their folder and products.
+- **The Canadian Ioniq 5 on 260903 uses the US Ioniq 5 2023 map.** Its 18 stock files
+  are the same as that map's (Car Report #274), so `NEEV.CAN.` joins its products.
+- **Hyundai Ioniq 6 (`CEEV`), USA 260507: a hook map** (`maps/hyundai/ceev/usa/260507`),
+  made with `tools/map-car.py` from the car's stock files, with the 4 newest 12 V battery
+  points (`framework.hscan_service.battery_12v_*`) and the smali-only points' code
+  signatures from an rc.3 Car Report (#253): all 351 points. Its apps are the same files as
+  the Canadian 260206 build's. `verify-map` passed on the car (343 of 343 with 1.0.2, and
+  351 of 351 against the car's own map with rc.3); it waits for a check on a car with this
+  map.
+- **A file a mod added, deleted by something else, no longer blocks uninstall and apply
+  (#226).** The file wasn't there before HMG-API added it, so gone is its stock state:
+  restore and uninstall go through, and apply puts it back. Seen with the wireless mod's
+  `libleafiaaac.so` after an old package's uninstall deleted it.
+- **`engine apply --force` writes back owned files that were deleted or changed outside
+  HMG-API (#103),** as its hint says. Before, a file whose rebuilt bytes matched HMG-API's
+  record was "same" and never written, so `--force` ended with "nothing to do".
+- The Ioniq 6 on 260903 (USA and Canada) is checked on a car. `hmgapid engine verify-map`
+  passed all 351 points on a US car (`CEEV.USA.0000.V016.010.260903`), so the map runs
+  without "Try unchecked maps".
+- **The Ioniq 6 on 260903 has all 351 hook points, in Canada as well as the USA.** The
+  shared `hyundai/ceev/usa/260903` map (products `CEEV.CAN.` and `CEEV.USA.`) listed the 4
+  `btsettings.projection_helper` points missing: they were looked for in class `iP`, which
+  has none of them. The cars' own mapper found them in `iO` (Canadian Car Reports, same 18
+  stock file md5s as the map's), so the map now names `iO` and the four methods are the
+  base map's. A Canadian car needs no map of its own and no mapping to the USA: its product
+  `CEEV.CAN.0000.V016.010.260903` already picks this build's map.
+  The panel's test switch (`panel.test_gate.on`) is `pB`, as the three newest Canadian
+  reports find it by code signature; the map had the older report's `py`, matched by name
+  only. With that, none of this build's points are unconfirmed.
+- **Kia Canada 260206 (Niro, Sportage, Carnival, Telluride, Forte, Soul, Seltos 2024):
+  the Phone Projection hook points.** The map, from an rc.1 Car Report, had borrowed the
+  helper class name `iP`, a different class on this build (it's `iO`), so all four
+  points were missing and Wireless CarPlay + Android Auto's hooks stayed off
+  (hmgapi-wireless-cp-aa#47). The map is now made from the build's stock files.
+- **Maps that look wrong fail the map check.** A class mapped while every one of its
+  members is missing is almost always a borrowed name that a different class has on
+  that build; `check-maps.py` fails on it.
+- **Maps from Car Reports don't keep doubtful by-reference classes.** `report-map.py`
+  lists a by-reference class and its members as missing ("not kept from the Car Report")
+  when the report's mapper is older than 1.1.0-rc.3 (it didn't check a reference class's
+  members), or when none of the class's members were found: stock files or a newer Car
+  Report map them.
+- **The Car Report says when the unit's mapper and HMG-API's map disagree:** points the
+  map lists as missing that the unit finds, and points found under other names ("Check
+  the map", with each point).
+- **Six more maps from their builds' stock files:** the Ioniq 5 2023 (USA 260903), the
+  Ioniq 6 260903 (USA and Canada; the same points as above, now confirmed from stock) and
+  the newer Kia build in the USA (260507: Sportage, Telluride, Carnival, Niro). All 351
+  points each, every smali-only point with its code signature. On the Ioniq 5 2023 the
+  panel's test switch is `pB`, not the borrowed `py`; the Kia maps gain the 8 points
+  their Car Reports predated.
+- **Four maps list the Phone Projection helper as missing** instead of the borrowed `iP`,
+  which has none of its members there: the Ioniq 6 Singapore 260907, the G70 Canada
+  260903, the Creta India 260430 and the Korean EV6 260902. Stock files or a Car Report
+  from 1.1.0-rc.3 on will map them.
+
+## 1.1.0-rc.3 (2026-11-16)
+
+The third release candidate: hook maps for many more cars (one map per system build), the
+Wi-Fi hotspot for cars without one, and a mapper that can map a car with no map from its own
+files. It comes with Wireless CarPlay + Android Auto 2.2.0-rc.4 and ADB 1.0.1-rc.1, and
+NEMESIS in the app menu.
+
+- **`check-points.py`: a floor that is the SDK's own version uses its own points.** A mod
+  and the core release it needs can now be built before that release is tagged (wireless
+  2.2.0-rc.4's `">=1.1.0-rc.3"` on the rc.3 SDK); before, it fetched the floor's points
+  from a release that wasn't there yet.
+- **`"wifi": {"hotspot": true}`: HMG-API turns on the Wi-Fi hotspot feature** for mods
+  that need the Wi-Fi chip. Without the stock hotspot feature the unit never powers its
+  chip, so it was never seen and HMG-API said "no Wi-Fi chip" (Korean units, and US cars
+  such as the 2023 Santa Fe, #112, #170). Where the stock file is there, only its
+  `featurexml.cfg` line is commented out; otherwise HMG-API's own file goes in, shared by
+  every mod that asks, back to stock when none does. The older Hyundai and Kia builds and
+  the Korean ones mapped in this release have no stock hotspot file.
+- **A chip that isn't powered yet counts for the mod that powers it.** The driver,
+  firmware and `wifi.module` feature without the stock hotspot are now
+  `hmgapi.wifi.unpowered`; for a mod that asks for the hotspot, that meets `hmgapi.wifi`.
+  HMG-API's own hotspot file doesn't count as the car's, so `hmgapi.wifi` still means a
+  chip that showed on SDIO or a car whose stock software has the hotspot. The Car Report
+  says which (`unit.wifi`).
+- **The repo keeps one base map and each build's differences** (#236). The names a hook point
+  resolves to hardly change between builds, so `maps/base/<app>.json` holds each point's
+  entry on most builds, and a build's `car.json` lists only what's its own: `"names"` (0 to
+  3 per build today), `"unconfirmed"` (methods mapped before code signatures) and
+  `"missing"`. 326 map files become 40. `build.sh` expands them into the same per-app files
+  as before (byte for byte), so the unit, the mod SDK and local maps read what they read;
+  `map-car.py`, `report-map.py`, `check-maps.py`, `mkhookdoc.py` and `probe-test.py` read
+  and write through `tools/maplib.py`.
+- **A unit maps the points HMG-API's map lacks only because the map is older than them.**
+  This happens after each HMG-API install or update (a boot step), or from Settings ("Map the
+  points HMG-API's map lacks"). Only points found by name are mapped, in apps whose stock
+  files are the ones the map was made from. Each is checked in the car's own apps before
+  it's kept. They're kept in `/data/hmgapi/state/local-map.json`, which an update doesn't
+  replace, and go in the Car Report for a maintainer to make official. Readings and mods'
+  observe hooks use them. HMG-API's own hooks, calls, constructors and mods' change or
+  replace hooks need the point in HMG-API's map, or "Try unchecked maps". An app whose
+  stock files change, or a broken file, leaves HMG-API's map as it is. The owner can turn
+  them off in Settings ("Use points mapped on this car"). Every point missing from a map
+  today is a by-name one, so units can fill each of them.
+- **"Map this car from its files" survives updates, and works on a car whose map doesn't
+  fit.** `map-car --write` keeps the car's own map in `state/local-map.json`. It used to
+  write into `maps/`, which every HMG-API update replaces. It's now also used when HMG-API's
+  map for the car doesn't fit its framework (`mismatch`): before, `--write` refused there.
+  With HMG-API's map fitting, `--write` now says to use `--local`; before, it overwrote a
+  shipped `probed` map in place.
+- Add a Canadian Ioniq 6 (CEEV) 260206 map with 351 hook points, from a Car Report
+  and matching stock Bluetooth settings files. Its projection helper is `iO`, not
+  the `iP` used by the other maps. All 351 points passed verification on the car.
+- Recognize CEEV as Hyundai Ioniq 6. Report import accepts an explicit make/name for
+  older reports and preserves their unresolved points and absent apps.
+- The on-car mapper checks a reference class's members together, so an unrelated
+  class reusing another build's name does not hide the correct projection helper.
+- **The on-car mapper finds every hook point on a car with no map.** The 3 methods it left
+  for a Car Report share their code with others (25 identical flag getters for the panel's
+  test switch), so the code signature alone couldn't pick one. A catalogue `"site"` now
+  says how the smali pattern calls each, in terms the dex still shows after odex
+  quickening: the calling class and the instructions after an `invoke-static`, the method
+  called next, or that the call is virtual (`core/hookpoints/README.md`). On every stock
+  tree `engine map-car` now matches `map-car.py` on all 351 points, Korea included (the
+  test switch is `pB` there, not the US `py`).
+- **The on-car mapper takes another car's method name only for the same code.** For the
+  methods only a smali pattern finds, it used to keep another map's name if this car had a
+  method of that name and signature. On the Korean 260902 builds that picks the wrong
+  method twice: `py()Z` is the test gate elsewhere but reads `ro.product.model` there, and
+  `gl()I` is another field's getter; `verify-map` passes both. Maps now keep a code
+  signature (`"sig"`, `tools/dexsig.py`) on those 9 methods, and `engine map-car` takes the
+  one method whose code matches, whatever its name; when several share that code, the point
+  is left for the car's own map. The maps made from stock trees gain `sig`; the runtime
+  ignores it. The seven maps made on cars (Car Reports) have none yet: their smali-only
+  methods were taken by name. `tools/check-maps.py` lists them as unconfirmed until a
+  Car Report from a newer HMG-API confirms them (one per build: the Carnival, Sportage,
+  Telluride and Niro EV maps are one build).
+### Cars
+
+- **Six more maps from Car Reports** (status probed: hooks run after `verify-map` passes on
+  the car, or with "Try unchecked maps"):
+  - `hyundai/ceev/usa/260903`: the Ioniq 6 on 260903, in the USA **and** Canada. The US
+    (#208) and Canadian (#234) reports have the same files and points (347);
+  - `kia/ev6/kor/260902` (#9, 319 points) and `kia/bdpe/kor/260902`, the K3 (#17, 323);
+  - `genesis/ikfl/can/260903`: the Canadian G70 (#231, 278 points: three apps weren't in
+    the report);
+  - `hyundai/ceev/sgp/260907`: the Ioniq 6 in Singapore (#228, 306 points);
+  - `hyundai/su2ifl/ind/260430`: the Creta in India (#191, 339 points).
+  On the EV6 and K3 Korea and Singapore maps the panel's test switch is left out: there the
+  borrowed `split_item.type` didn't fit either, as on the Korean builds read from stock
+  files, where the borrowed `py` is another method. `SystemCheck` knows `SU2IFL` (Creta).
+- **The newer Kia build in the US covers more cars.** The Sportage map
+  (`kia/nq5/usa/260507`) now also lists the Sportage Hybrid and Plug-in Hybrid, Forte,
+  2022 Carnival, Niro Hybrid and Plug-in Hybrid, Soul and 2024 Seltos: the US packages
+  that install the same build as the Sportage, Telluride, Carnival and Niro EV maps (their
+  Car Reports have the same files). Before, those cars had no map.
+- **The older Hyundai and Kia builds in Canada (260206), from stock files** (351 of 351
+  hook points each, status mapped: waiting for a check on a car):
+  - `hyundai/hmc/can/260206`: Elantra, Sonata, Santa Fe, Kona, Ioniq, Venue, Veloster N
+    and the 2020-22 Palisade, with their hybrids and EVs (25 products);
+  - `kia/kmc/can/260206`: K5, Sorento, Stinger, Soul, the 2021 Seltos, the 2020-21 Niro
+    and Telluride (23 products).
+  Every `onebin` folder in these builds is a product: no Canadian package of another build
+  has one there. The Kia build's names differ from its US build in the same two fields as
+  the Canadian Ioniq 5's (`homesetting.edit_list.items`, `dipo.iap2_client.manager`), and
+  the Hyundai build's projection helper is the EV6's `iP`, not its US build's `iO`. Neither
+  build has the Wi-Fi hotspot feature file.
+- **Four maps from Car Reports** (status probed: hooks run after `verify-map` passes on
+  the car, or with "Try unchecked maps"):
+  - `hyundai/hmc/kor/260902`: the Korean Sonata, Sonata Hybrid, Santa Fe and Palisade, 341
+    points. Five reports from three of them (#89, #91, #160) have the same files and points;
+  - `kia/sg2ev/can/260206`: the newer Kia build in Canada, 347 points, from a Niro EV's
+    report (#205). Its products are the Canadian packages that install that build: Niro,
+    Sportage, Carnival, Telluride, Forte, Soul and the 2024 Seltos. On the US build, the
+    products its Car Reports show (`NQ5`, `ONPE`, `SG2EV`, `KA423`) are all among the codes
+    that rule gives;
+  - `genesis/ikfl/usa/260507` (#2, 325 points) and `genesis/ikfl/kor/260902` (#93, 341
+    points): the G70. The points newer than each report are listed as missing.
+  These reports predate #233, so their smali-only methods were borrowed by name;
+  `check-maps.py` lists them as unconfirmed. On the two Korean maps the panel's test switch
+  (`panel.test_gate.on`) is left out: its borrowed name `py` is another method on the
+  Korean builds read from stock files (the switch is `pB` there). `SystemCheck` knows the new model codes.
+- **The 2022 Ioniq 5 (`NEEV`) on US 260903 uses the 260903 map**, as the 2023-on
+  (`NEEV23`) does. Its 18 mapped files are the same bytes, and its owner's check found all
+  351 hook points (#192; also #72, #186). Before, it had no map there: hooks were off
+  unless the owner made one on the car.
+- **Four maps from stock files, for the older Hyundai and Kia builds and Korea** (351 of
+  351 hook points each, status mapped: waiting for a check on a car). One map per build,
+  so each covers every model on it:
+  - `hyundai/hmc/usa/260507`: Elantra, Sonata, Santa Fe, Kona, Ioniq, Venue, Veloster N
+    and the 2020-22 Palisade, with their hybrids and EVs (25 products);
+  - `kia/kmc/usa/260507`: K5, Sorento, Stinger, Soul, the 2021 Seltos, the 2020-22 Niro,
+    Cadenza and the 2020-21 Telluride (24 products);
+  - `kia/kmc/kor/260902`: the Korean K5, Sorento, Stinger, Seltos, Soul, Niro, Mohave,
+    K7, Morning and Ray (33 products). The K5 Hybrid owner's files from a Car Report are
+    the same bytes;
+  - `hyundai/neev/kor/260902`: the Korean Ioniq 5.
+  A map lists the cars whose `onebin` folder is in that build, less those known to
+  install another build (the Korean 2021 Mohave and the Carnival). For a car on another
+  build, the stock-file md5s give `mismatch`, never another build's names.
+  `SystemCheck` knows the new model codes. None of the four builds has the Wi-Fi hotspot
+  feature file, so the wireless mods can't use the hotspot there yet.
+### Fixes
+
+- **The USB install puts the HMG-API app in right away** (#187). With Android up, the
+  package manager couldn't read the app where the USB installer had copied it (root only),
+  so it refused it (`INSTALL_FAILED_INVALID_URI`) and the head unit came back without the
+  app. It now installs from the copy in `/data/hmgapi/public/`, which it can read, as the
+  retry at the next restart already did.
+- **A mod's NEMESIS package depends on the mods it requires.** `tools/mknemesismod.sh`
+  (and the mod SDK's copy) wrote only `hmgapi@>=1.0` and the refusals, so NEMESIS installed
+  a mod without the mods in its `"requires"`; HMG-API's install only noted the missing mod.
+  EGMP Android Auto EV, which requires `wireless-carplay-aa >=2.1.0`, got
+  `depends="hmgapi@>=1.0,!hmgapi.egmp-aa-ev-standalone"`. Each required mod is now
+  `hmgapi.<id>@>=<lowest version its range allows>`, a pre-release floor as its NEMESIS
+  package-version (`^2.2.0-rc.1` is `>=2.1.99.1`); an optional one (`"optional": true`)
+  stays out. NEMESIS checks only that floor; the
+  rest of a range (`^`, `~`, upper bounds) stays HMG-API's check, and the build says so.
+  The build refuses a `"requires"` entry that isn't a mod id, and a mod that requires a mod
+  whose package it refuses. Since NEMESIS won't unlist a package another one needs, the
+  NEMESIS sync and HMG-API's uninstall now unlist mod packages in rounds, so a required
+  mod's comes off after the one needing it instead of staying listed (and keeping
+  HMG-API's own package listed with it).
+- **A mod's `"conflicts"` hold for mods that only hook.** The list was checked only for
+  mods with files or settings to apply (`patches.json` and the like), so two hook-only
+  mods that said they can't run together both loaded, and `engine plan` said nothing
+  (two builds of egmp-aa-ev, with and without the Wireless mod, list each other). The mod
+  loader and the plan now load the first of the two in load order (mods they require
+  first, then by id), whichever of them lists the other; the other is shown as a
+  conflict in the HMG-API app, with which mod to turn off to use it instead. A mod turned
+  on while apps run doesn't load next to one it conflicts with that those apps loaded
+  (even one turned off since); the next restart settles it.
+- **A mod whose `"requires"` aren't met isn't loaded.** One whose required mod was off
+  or missing still loaded at start (its code ran, then it was switched off), and one
+  outside the version range it asked for ran; the HMG-API app showed it as on. It now
+  isn't loaded, and the app shows why. This also keeps such a mod from winning a
+  conflict it then can't use.
+
+## 1.1.0-rc.2 (2026-11-15)
+
+The second release candidate: fixes from a review of rc.1, nothing new in HMG-API itself.
+
+- **Wireless CarPlay + Android Auto 2.2.0-rc.3** comes with it: wireless CarPlay no longer
+  drops after about a minute on some phones, because the phone's Bluetooth link stays up
+  during the session (wireless #5, #2), and the US Ioniq 5 (2023 on) on 260903 is in its
+  car list. It needs HMG-API 1.1.0. ADB 1.0.1-rc.1 and NEMESIS
+  in the app menu 1.1.0 are as in rc.1.
+
+### Fixes
+
+- **The Car Report's network keeper log is scrubbed like the rest.** Its last 40 lines
+  went into the report as they were, so an address in one (a mod's route, a phone on the
+  hotspot) could end up in a public issue. MAC addresses, IPv6 interface ids and public
+  IPv4 addresses now come out of them, as they do from the interfaces, routes and logged
+  drops.
+- **Uninstalling gives the boot scripts their stock bytes back.** HMG-API's block was
+  taken out of `install-recovery.sh` and `qb_runtime.sh` by writing every other line
+  again through the shell, which is only close to stock: a last line with no newline
+  gained one, and a shell's `echo` may expand a backslash (the EV6's `qb_runtime.sh` has
+  two). The uninstall now puts the install's backup back byte for byte when nothing else
+  changed the file since; when something did (a NEMESIS install or update rewrites
+  `install-recovery.sh`), only HMG-API's block comes out, as before.
+- **No restart at every start after a rollback that failed part-way.** At boot, an apply
+  that was cut off is rolled back and the head unit restarts once. The restart went by
+  the words "rolled back" in the log, which a rollback that then fails (no space left,
+  say) prints too while keeping its journal, so the unit would have restarted at each
+  start. It now restarts only when the rollback finished; one that didn't is tried again
+  at the next start, and `boot.log` says so.
+- **A mod's native patch recipes are read from its own folder only.** A recipe path that
+  led out of the mod's folder (`../`, an absolute path, a symlink) made that file readable
+  by every app: the owner's settings, another mod's private files. Such paths are left
+  alone now, as they already were for a mod's code JAR.
+- **hmgapid never sets up a service's folders through a symlink.** A service that doesn't
+  run as root owns its folder, and a link put where its `dalvik-cache` goes had hmgapid
+  hand it whatever the link pointed at, at the service's next start.
+- **`mkmodpkg.sh` refuses a mod folder with a signing key in it.** Everything in the
+  folder goes into the signed package, which is public: a key file (`.key`, `.p12`,
+  `.pem`, `.jks`, a PEM private key, or a copy of the author key under any name) now
+  stops the packaging, with the files named.
+- **The app says when over-the-air updates aren't blocked.** The block is one of HMG-API's
+  hooks, so on a car where the hooks don't run (no hook map that fits it, or the boot
+  guard turned them off) the car can still download and install its own updates, while
+  the Updates page said HMG-API blocks them. The page now says they aren't blocked there
+  and points at the car's own switch (Settings > General > Install Infotainment System
+  Updates Automatically). Nothing else changes: HMG-API doesn't touch that switch without
+  its hooks.
+- **Removing or updating a mod never deletes what a symlink in its folder points at.** The
+  engine's delete went into a linked folder (one a mod's script made, to a USB stick or
+  another place under `/data`) and emptied it. A link is now removed as the link it is.
+- **`guide_lines off` waits for the owner's OK like `on`.** A mod's first use of a car
+  command waits for the owner, except when it gives back what it took (release, stop,
+  restore, off). For the rear camera's guide lines, `off` isn't giving back: it turns
+  the owner's lines off, and `restore` is the undo. It ran without asking.
+- **Cars mapped from Car Reports have their make and name.** The Sportage, Telluride,
+  Niro EV, Carnival, Palisade and the Ioniq 5's `NEEV23SE` had a hook map but no line in
+  the engine's model table, so a mod whose `"system"` names a make or a name refused
+  them, and their Car Reports were titled "Car Report: null …". A car HMG-API has no name
+  for yet now goes by its model code there.
+
+### For mod authors
+
+- **`check-points.py` knows the first release with an SDK is 1.1.0-beta.1.** It took the
+  name this release had while it was planned (1.0.3), so a floor between the two ended
+  in a traceback; a floor that isn't a release now fails in one line. The docs say
+  "from 1.1.0" where they said "from 1.0.3".
+
+## 1.1.0-rc.1 (2026-11-13)
+
+The release candidate: feature freeze. 1.1.0 will be this code unless a blocker turns up.
+
+- **Wireless CarPlay + Android Auto 2.2.0-rc.1** and **ADB 1.0.1-rc.1** come with it
+  (NEMESIS in the app menu 1.1.0 as before). Wireless: Android Auto roundabouts the right
+  way round (wireless #19, #20), "Recalculating…" on a reroute (wireless #21), CarPlay
+  survives a short Wi-Fi stall (wireless #25, #26), Android Auto's maneuvers in the log
+  (wireless #22, #27). ADB: port 5555 opened on the hotspot for adb over it, on cars whose
+  stock firewall drops it (adb #3).
 
 ### Cars
 
@@ -14,11 +364,30 @@
 
 ### Fixes
 
+- **`outside_temp` no longer reads -40 before climate control has a value.** Right
+  after the car wakes, climate control can report -40 (the raw zero of its signal, the
+  same in °F and °C), and `outside_temp`/`outside_temp_f` passed it on as a reading (seen
+  on an Ioniq 5 through Battery Watchdog). Such a -40 is held back: the last real value
+  stays, or the reading stays `-`. It counts if it holds for 10 minutes, or at once when
+  the last reading was already -31 °F or colder, so a real -40 still shows.
+- **The right split-screen panel keeps the Mobis font with hooks on** (#174). HMG-API
+  made its panel page's views as soon as the panel app started, even with no mod page;
+  that loaded the process's fonts before the Mobis font's fallback was in place, so
+  Korean text in the whole panel showed in NanumGothic (seen on an Avante CN7 KOR
+  260902). The views are now made only when the panel first shows HMG-API's page.
 - **Vehicle readings answer at once, with code 0** (#145). Every `hmgapid vehicle` read
   took 3 s and came back with code 1, the values right: on these units an accepted
   `LocalSocket`'s `close()` doesn't close its fd, so the vehicle service never ended its
   answer, and it leaked an fd per read, command and light status. It now closes the fd
   itself, and hmgapid takes a whole answer as success even if the connection stays open.
+- **After a firmware update, installing HMG-API again works, and so does uninstalling it**
+  (#166). An update puts the system files back to stock and removes HMG-API's own, but
+  `/data/hmgapi` stays. The uninstall failed (NEMESIS: "Operation failed"), and could have
+  put the old firmware's `app_process` back. Now the install finds the update, drops its
+  backups of the old firmware (`engine firmware-reset`) and starts from the new firmware's
+  files; the uninstall leaves those as they are. The app says what happened instead of
+  "Can't reach hmgapid". Units on 1.0.2 or 1.1.0-beta.1 get out of it by installing this
+  release over the old one.
 
 ## 1.1.0-beta.1 (2026-11-08)
 

@@ -160,7 +160,7 @@ final class Commands {
      * never came on in time: stopped). ended and timed_out stay until the next start.
      */
     String conditioningState = "off";
-    long conditioningAt;
+    long conditioningAt, conditioningCloseAt;
     boolean timedOut;   // automatic starts wait for a manual one after a timeout (no retry loop)
     int linesBefore;
     int[] lightSaved;   // the owner's light, taken when a mod first changes it
@@ -175,6 +175,19 @@ final class Commands {
         this.car = car;
     }
 
+    /** resets per-start / per-drive latches across QuickBoot STR resume or EV_RDY shutoff */
+    synchronized void onNewSession() {
+        if (conditioningBy != null) {
+            car.log("conditioning: drive ended; stopping (" + conditioningBy + ")");
+            stopConditioning();
+        } else if ("ended".equals(conditioningState) || "timed_out".equals(conditioningState)) {
+            conditioningState = "off";
+        }
+        noticeDone = false;
+        manualStop = false;
+        timedOut = false;
+    }
+
     /** when each (mod, command) question last went on screen: asked again after ASK_MS */
     final Map<String, Long> asked = new java.util.HashMap<String, Long>();
     static final long ASK_MS = 30000;
@@ -183,11 +196,14 @@ final class Commands {
      * The owner's OK for a mod's commands: the first time a mod uses one, it's refused
      * and the owner is asked (Allow / Don't allow, kept per mod and command). Undoing
      * (release, stop, restore, off) never waits: a mod can always give back what it took.
+     * Not guide_lines off: that turns the owner's guide lines off, a change like "on"
+     * (its undo is restore).
      */
     String owner(String mod, String cmd, String a0) {
         // "-" is the owner (root over adb, HMG-API's app): their own request needs no OK from themselves
         if (!car.askFirst() || mod == null || mod.isEmpty() || "hmgapi".equals(mod) || "-".equals(mod)) return null;
-        if ("release".equals(a0) || "stop".equals(a0) || "restore".equals(a0) || "off".equals(a0)) return null;
+        if ("release".equals(a0) || "stop".equals(a0) || "restore".equals(a0)) return null;
+        if ("off".equals(a0) && !"guide_lines".equals(cmd)) return null;
         String a = car.answer(mod, cmd);
         if ("yes".equals(a)) return null;
         if ("no".equals(a)) return "refused: the owner didn't allow " + cmd + " for " + mod + " (HMG-API app: Settings, Vehicle)";
@@ -376,6 +392,10 @@ final class Commands {
             }
             conditioningKm = route[0];
             conditioningMin = route[1];
+            if (conditioningAuto && !"active".equals(conditioningState)) {
+                if (conditioningMin <= ROUTE_MIN && conditioningCloseAt == 0) conditioningCloseAt = car.now();
+                else if (conditioningMin > ROUTE_MIN) conditioningCloseAt = 0;
+            }
             car.conditioningRoute(conditioningKm);
             car.conditioningTime(conditioningMin);
             keptAt = car.now();
@@ -396,6 +416,7 @@ final class Commands {
         conditioningMin = route[1];
         startConditioning();
         conditioningAt = car.now();
+        conditioningCloseAt = !auto || conditioningMin <= ROUTE_MIN ? conditioningAt : 0;
         conditioningState = car.conditioningIndicator() < 0 ? "requested" : "waiting";
         return "ok conditioning started";
     }
@@ -437,6 +458,7 @@ final class Commands {
     void stopConditioning() {
         conditioningBy = null;
         conditioningAuto = false;
+        conditioningCloseAt = 0;
         conditioningKm = ROUTE_KM;
         conditioningMin = ROUTE_MIN;
         car.conditioningRoute(2047);
@@ -595,7 +617,7 @@ final class Commands {
             car.log("conditioning: the car ended it (indicator off); stopping (" + conditioningBy + ")");
             stopConditioning();
             conditioningState = "ended";
-        } else if (ind == 0 && car.now() - conditioningAt >= activationMs(car.model())) {
+        } else if (ind == 0 && conditioningCloseAt > 0 && car.now() - conditioningCloseAt >= activationMs(car.model())) {
             car.log("conditioning: the car's indicator didn't come on within " + activationMs(car.model()) / 60000 + " min; stopping (" + conditioningBy + ")");
             stopConditioning();
             conditioningState = "timed_out";

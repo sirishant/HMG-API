@@ -48,6 +48,7 @@ final class Report {
             unit.put(k, e.facts.get(k));
         }
         unit.put("wifi_chip", e.facts.features().contains("hmgapi.wifi"));
+        unit.put("wifi", e.facts.wifi());   // seen, stock hotspot, unpowered (the hotspot feature off) or none
         unit.put("features", new ArrayList<Object>(e.facts.features()));
         r.put("unit", unit);
 
@@ -58,6 +59,8 @@ final class Report {
         mj.put("folder", map.folder);
         mj.put("hooks_on", map.runnable);
         mj.put("missing", notNoFiles(map.missing));
+        mj.put("mapped_here", new ArrayList<Object>(map.local));   // state/local-map.json: for a maintainer to make official
+        if (map.localWhy != null) mj.put("mapped_here_off", map.localWhy);
         r.put("map", mj);
 
         // this car mapped from its own files: names for a new map, or what changed on a known car
@@ -84,6 +87,10 @@ final class Report {
                     if (have != null && !String.valueOf(have).equals(String.valueOf(en.getValue()))) differs.add(en.getKey());
                 }
                 pj.put("differs_from_map", differs);
+                // points HMG-API's map itself lists as missing (car.json "missing") that this
+                // unit finds: the map is likely wrong there (#47), a maintainer should look
+                pj.put("found_here_missing_in_map", foundHereMissingInMap(
+                        map.carJson == null ? null : (Map<String, Object>) map.carJson.get("missing"), p.points, map.points));
             }
         } catch (Throwable t) {
             pj.put("error", scrub(String.valueOf(t)));
@@ -113,7 +120,7 @@ final class Report {
                     m.put("id", raw.get("id"));
                     m.put("version", raw.get("version"));
                     m.put("on", !new File(d, ".disabled").exists());
-                    String sys = raw.containsKey("system") ? SystemCheck.check(raw.get("system"), e.facts) : null;
+                    String sys = raw.containsKey("system") ? SystemCheck.check(raw.get("system"), e.facts, SystemCheck.asksHotspot(raw)) : null;
                     m.put("supports_this_car", sys == null);
                     if (sys != null) m.put("why_not", sys);
                     if (plan.refused.containsKey(d.getName())) m.put("hooks_not_loaded", plan.refused.get(d.getName()));
@@ -161,10 +168,12 @@ final class Report {
             }
         }
         e.out.add("report: " + name);
-        e.out.add("car: " + unit.get("name") + " " + unit.get("product"));
+        e.out.add("car: " + carName(unit) + " " + unit.get("product"));
         e.out.add(map.describe());
         e.out.add("map-car: " + pj.get("found") + " hook point(s) found, " + ((Map<?, ?>) pj.get("not_found") == null ? 0
                 : ((Map<?, ?>) pj.get("not_found")).size()) + " not found");
+        String dis = disagreement(pj);
+        if (dis != null) e.out.add("check the map: " + dis);
         e.out.add("saved: " + dir.getPath() + "/" + name + ".json");
         if (net.get("summary") != null) e.out.add("network: " + net.get("summary"));
         for (String s : sticks) e.out.add("usb: " + s + "/" + name + ".json");
@@ -221,6 +230,12 @@ final class Report {
     };
 
     /** A log line with anything that could identify the car or a person taken out. */
+    /** what to call the car: its name, or its model code when HMG-API has no name for it yet (never "null") */
+    static String carName(Map<String, Object> unit) {
+        Object n = unit.get("name") != null ? unit.get("name") : unit.get("model");
+        return n == null ? "unknown model" : String.valueOf(n);
+    }
+
     static String scrub(String s) {
         for (Pattern p : SECRETS) s = p.matcher(s).replaceAll("[removed]");
         return s;
@@ -231,7 +246,7 @@ final class Report {
         Map<String, Object> unit = (Map<String, Object>) r.get("unit"), map = (Map<String, Object>) r.get("map"),
                 pj = (Map<String, Object>) r.get("map_car");
         StringBuilder s = new StringBuilder();
-        s.append("# Car Report: ").append(unit.get("name")).append(' ').append(unit.get("region")).append(' ').append(unit.get("firmware")).append("\n\n");
+        s.append("# Car Report: ").append(carName(unit)).append(' ').append(unit.get("region")).append(' ').append(unit.get("firmware")).append("\n\n");
         s.append("- File: `").append(name).append(".json` (attach it to the issue)\n");
         s.append("- HMG-API ").append(r.get("hmgapi")).append(", product `").append(unit.get("product")).append("`, platform ")
                 .append(unit.get("platform")).append(", Android ").append(unit.get("android")).append(", Wi-Fi chip: ")
@@ -239,7 +254,20 @@ final class Report {
         s.append("- ").append(map.get("summary")).append("\n");
         Map<String, Object> nf = (Map<String, Object>) pj.get("not_found");
         s.append("- Mapped from this car's files: ").append(pj.get("found")).append(" points found, ")
-                .append(nf == null ? 0 : nf.size()).append(" not found\n\n");
+                .append(nf == null ? 0 : nf.size()).append(" not found\n");
+        String dis = disagreement(pj);
+        if (dis != null) s.append("- **Check the map:** ").append(dis).append("\n");
+        s.append("\n");
+        Map<String, Object> fh = (Map<String, Object>) pj.get("found_here_missing_in_map");
+        List<Object> df = (List<Object>) pj.get("differs_from_map");
+        if (dis != null) {
+            s.append("## This unit's mapper and HMG-API's map disagree\n\n");
+            if (fh != null) for (Map.Entry<String, Object> x : fh.entrySet()) {
+                s.append("- `").append(x.getKey()).append("`: found here; the map says missing (").append(x.getValue()).append(")\n");
+            }
+            if (df != null) for (Object x : df) s.append("- `").append(x).append("`: found here under another name than the map's\n");
+            s.append("\n");
+        }
         if (nf != null && !nf.isEmpty()) {
             s.append("## Hook points not found\n\n");
             for (Map.Entry<String, Object> x : nf.entrySet()) s.append("- `").append(x.getKey()).append("`: ").append(x.getValue()).append("\n");
@@ -272,13 +300,39 @@ final class Report {
         return s.toString();
     }
 
+    /** the points the map's car.json lists as missing (said) that this unit found and the map still lacks, with the map's why */
+    static Map<String, Object> foundHereMissingInMap(Map<String, Object> said, Map<String, ?> foundHere, Map<String, ?> inMap) {
+        Map<String, Object> out = new TreeMap<String, Object>();
+        if (said == null) return out;
+        for (Map.Entry<String, Object> ms : said.entrySet()) {
+            if (foundHere.containsKey(ms.getKey()) && !inMap.containsKey(ms.getKey())) out.put(ms.getKey(), ms.getValue());
+        }
+        return out;
+    }
+
+    /**
+     * One line when this unit's own mapper and HMG-API's map disagree (map_car
+     * found_here_missing_in_map, differs_from_map), else null: a sign the map is wrong.
+     */
+    @SuppressWarnings("unchecked")
+    static String disagreement(Map<String, Object> pj) {
+        Map<String, Object> fh = (Map<String, Object>) pj.get("found_here_missing_in_map");
+        List<Object> df = (List<Object>) pj.get("differs_from_map");
+        int a = fh == null ? 0 : fh.size(), b = df == null ? 0 : df.size();
+        if (a + b == 0) return null;
+        StringBuilder s = new StringBuilder("this unit's mapper and HMG-API's map disagree on " + (a + b) + " point(s)");
+        if (a > 0) s.append(", ").append(a).append(" found here that the map lists as missing");
+        if (b > 0) s.append(", ").append(b).append(" found here under other names");
+        return s.toString();
+    }
+
     /** A link that opens a new GitHub issue with the summary filled in (short: it goes in a QR code). */
     @SuppressWarnings("unchecked")
     static String issueUrl(Map<String, Object> r, String name) throws Exception {
         Map<String, Object> unit = (Map<String, Object>) r.get("unit"), map = (Map<String, Object>) r.get("map"),
                 pj = (Map<String, Object>) r.get("map_car");
         Map<String, Object> nf = (Map<String, Object>) pj.get("not_found");
-        String title = "Car Report: " + unit.get("name") + " " + unit.get("region") + " " + unit.get("firmware");
+        String title = "Car Report: " + carName(unit) + " " + unit.get("region") + " " + unit.get("firmware");
         String body = "Product: " + unit.get("product") + "\nHMG-API: " + r.get("hmgapi") + "\nMap: " + map.get("status")
                 + (Boolean.TRUE.equals(map.get("hooks_on")) ? " (hooks on)" : " (hooks off)")
                 + "\nFound on this car: " + pj.get("found") + " points, " + (nf == null ? 0 : nf.size()) + " not found"
