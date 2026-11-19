@@ -16,9 +16,22 @@ package hmgapi.mods.creta;
  *  - a lane with nothing to show keeps its place as an empty cell (status 0).
  *
  * Colours (owner's choice, 18 Nov): with one recommended lane its recommended directions
- * are blue; with several, white; the other directions grey; all white when Maps marks none. Combinations other than left + straight aren't known yet (second test): such a
- * lane shows its recommended direction, else its first, as a whole arrow. Maps' U-turn
- * right (India's U-turn) has no known arrow yet, so it isn't drawn.
+ * are blue; with several, white; the other directions grey; all white when Maps marks none.
+ * Each piece of a combined arrow takes its own colour (second test, 19 Nov: S+L with
+ * straight blue and left grey drew exactly so).
+ *
+ * Combined arrows: the piece codes come from the Korean stock navigation's table as
+ * ch0iiih/HMG_Phone_Projection_TBT (AGPL-3.0, src/LaneGlyphs.java) reads it, and the
+ * second parked test (19 Nov 2026, video of the cluster) drew each pair below correctly.
+ * Three directions with straight among them use the stock three-way set (0x2f-0x37, all
+ * drawn around one centre stem; six tested). Pairs not in the table (left + slight left
+ * and right + sharp right drew badly; the rest are untested) and other lanes show the
+ * recommended direction, else the first, as a whole arrow.
+ *
+ * U-turn right (India's U-turn, Maps shape 9): 0x22 is its whole arrow (test 2). Its
+ * three-way piece is 0x37 (drawn as a small right-hand hook, the mirror of 0x33, the
+ * U-turn left piece). Educated guess, untested on the cluster: straight + U-turn right as
+ * 0x2f + 0x37, and right + straight + U-turn right as 0x2f 0x35 0x37.
  */
 final class CretaLanes {
     static final byte LANES = (byte) 0xF1;
@@ -28,10 +41,24 @@ final class CretaLanes {
     /** Android Auto's lane shapes */
     static final int S = 1, SL = 2, SR = 3, L = 4, R = 5, SHL = 6, SHR = 7, UL = 8, UR = 9;
     /** whole arrows, by Android Auto shape (0: none known) */
-    private static final int[] WHOLE = {0, 1, 8, 2, 7, 3, 6, 4, 5, 0};
-    /** combined arrows the car itself draws: shapes in order, and their pieces */
+    private static final int[] WHOLE = {0, 1, 8, 2, 7, 3, 6, 4, 5, 0x22};
+    /** three-way pieces around one stem, by Android Auto shape (stock 0x2f-0x37) */
+    private static final int[] THREE = {0, 0x2f, 0x30, 0x34, 0x31, 0x35, 0x32, 0x36, 0x33, 0x37};
+    /** combined arrows of two directions: shapes, and their pieces in the same order */
     private static final int[][][] COMBOS = {
-        {{S, L}, {0x09, 0x0c}},
+        {{S, L}, {0x09, 0x0c}},      // the car's own frame
+        {{S, R}, {0x10, 0x12}},
+        {{L, UL}, {0x0e, 0x0a}},
+        {{S, SL}, {0x16, 0x1e}},
+        {{S, SR}, {0x16, 0x17}},
+        {{S, SHL}, {0x16, 0x1b}},
+        {{S, SHR}, {0x16, 0x19}},
+        {{S, UL}, {0x16, 0x1a}},
+        {{SR, R}, {0x21, 0x18}},
+        {{SR, L}, {0x21, 0x1f}},
+        {{SR, SL}, {0x21, 0x1e}},
+        {{R, L}, {0x20, 0x1f}},
+        {{S, UR}, {0x2f, 0x37}},     // educated guess (three-way set)
     };
 
     private CretaLanes() {}
@@ -98,6 +125,18 @@ final class CretaLanes {
             for (int i = 0; i < d; i++) {
                 codes[i] = c[1][i];
                 colour[i] = col(on[indexOf(sh, d, c[0][i])], litLanes);
+            }
+            return d;
+        }
+        if (d == 3 && indexOf(sh, d, S) >= 0) {
+            // straight first, then the others as Maps sends them
+            int s0 = indexOf(sh, d, S), i = 1;
+            codes[0] = THREE[S];
+            colour[0] = col(on[s0], litLanes);
+            for (int j = 0; j < d; j++) {
+                if (j == s0) continue;
+                codes[i] = THREE[sh[j]];
+                colour[i++] = col(on[j], litLanes);
             }
             return d;
         }

@@ -368,8 +368,8 @@ public final class CretaRhdTest {
         String s0807 = "0a3c0a020808120c0a0a5475726e2072696768741a0c0a04080410000a04080110001a0c0a04080510010a0408011000220c0a0a5475726e207269676874";
         c.calls.clear();
         t.nextTurn("S 62 " + s0807, 0, 33, 0, 0);
-        check(c.calls.contains("lanes f102000f020000000000000000000000000000090c0003"),
-                "17 Nov 08:07 [left+straight] [right lit + straight]: left lane one combined arrow (the car's 09+0c), grey; right lane blue right " + c.calls);
+        check(c.calls.contains("lanes f102000f0b0000000000000000000000000000090c001012"),
+                "17 Nov 08:07 [left+straight] [right lit + straight]: the frame the second test drew right: [09+0c grey] [10 straight grey + 12 right blue] " + c.calls);
         c.calls.clear();
         t.nextTurn("S 62 " + s0807, 0, 33, 0, 0);
         check(c.calls.toString().indexOf("lanes") < 0, "same lanes again: not resent");
@@ -378,8 +378,8 @@ public final class CretaRhdTest {
         newRoute();
         c.calls.clear();
         t.nextTurn("S 70 0a440a02080712100a0e48657361726768617474612052641a0c0a04080410010a04080310001a0c0a04080310000a040805100022100a0e4865736172676861747461205264", 0, 33, 0, 0);
-        check(c.calls.contains("lanes f102000203000000000000000000000000000007000002"),
-                "17 Nov 00:51 [left lit + slight right] [slight right + right]: blue left, then grey slight right (combination not known yet) " + c.calls);
+        check(c.calls.contains("lanes f102000b0f0000000000000000000000000000211f002118"),
+                "17 Nov 00:51 [left lit + slight right] [slight right + right]: the tested frame [21 grey + 1f blue] [21+18 grey] " + c.calls);
         newRoute();
         c.calls.clear();
         t.nextTurn("S 14 0a0c0a02080c1a060a0408011000", 0, 33, 0, 0);   // one lane, straight only, nothing lit
@@ -387,8 +387,8 @@ public final class CretaRhdTest {
         newRoute();
         c.calls.clear();
         t.nextTurn("S 28 0a1a0a02080c1a060a04080110001a0c0a04080910010a0408011000", 0, 33, 0, 0);
-        check(c.calls.contains("lanes f102000101000000000000000000000000000001000001"),
-                "16 Nov 21:06 [straight] [U-turn right lit + straight]: no U-turn right arrow known yet, so white straights " + c.calls);
+        check(c.calls.contains("lanes f10200030b00000000000000000000000000000100002f37"),
+                "16 Nov 21:06 [straight] [U-turn right lit + straight]: straight grey; three-way stem 2f grey + U-turn right hook 37 blue (guess) " + c.calls);
         newRoute();
         c.calls.clear();
         t.nextTurn("S 38 0a240a0208041a060a04080110011a060a04080110011a060a04080110011a060a0408011001", 0, 33, 0, 0);
@@ -414,6 +414,21 @@ public final class CretaRhdTest {
         for (int k = 0; k < 9; k++) { nine[k] = new int[] {1}; nineLit[k] = new boolean[] {false}; }
         lf = (byte[]) fr.invoke(null, nine, nineLit);
         check(lf[1] == 8, "nine lanes: the cluster's eight");
+        // shapes: 1 S, 2 sL, 3 sR, 4 L, 5 R, 6 shL, 7 shR, 8 UL, 9 UR
+        lf = (byte[]) fr.invoke(null, new int[][] {{4, 1}, {9, 5, 1}}, new boolean[][] {{false, false}, {true, false, false}});
+        check(lf[3] == 0x0f && lf[4] == (3 | 2 << 2 | 3 << 4) && lf[19] == 0x09 && lf[20] == 0x0c
+                && lf[22] == 0x2f && lf[23] == 0x37 && lf[24] == 0x35,
+                "India's [left+straight] [U-turn right lit + right + straight]: three-way set, straight first, U-turn hook blue");
+        lf = (byte[]) fr.invoke(null, new int[][] {{9}}, new boolean[][] {{true}});
+        check(lf[19] == 0x22 && lf[3] == 2, "U-turn right alone: its whole arrow 0x22, blue");
+        lf = (byte[]) fr.invoke(null, new int[][] {{5, 7}}, new boolean[][] {{false, true}});
+        check(lf[19] == 4 && lf[20] == 0 && lf[3] == 2, "right + sharp right (drew badly in the test): the lit sharp right whole");
+        lf = (byte[]) fr.invoke(null, new int[][] {{1, 3}, {2, 1}, {5, 1, 4}}, new boolean[][] {{false, false}, {false, true}, {false, false, false}});
+        check(lf[19] == 0x16 && lf[20] == 0x17 && lf[22] == 0x16 && lf[23] == 0x1e && lf[4] == (2 | 3 << 2)
+                && lf[25] == 0x2f && lf[26] == 0x35 && lf[27] == 0x31,
+                "pairs in Maps' order map to their pieces; S+R+L three-way as tested");
+        lf = (byte[]) fr.invoke(null, new int[][] {{4, 5, 9}}, new boolean[][] {{false, false, true}});
+        check(lf[19] == 0x22 && lf[20] == 0, "three without straight (untested): the lit direction whole");
 
         // Maps ends guidance itself ~50 m out: the car's arrival screen for 8 s, then the compass
         newRoute();
