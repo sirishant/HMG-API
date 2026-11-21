@@ -28,10 +28,14 @@ package hmgapi.mods.creta;
  * and right + sharp right drew badly; the rest are untested) and other lanes show the
  * recommended direction, else the first, as a whole arrow.
  *
- * U-turn right (India's U-turn, Maps shape 9): 0x22 is its whole arrow (test 2). Its
- * three-way piece is 0x37 (drawn as a small right-hand hook, the mirror of 0x33, the
- * U-turn left piece). Educated guess, untested on the cluster: straight + U-turn right as
- * 0x2f + 0x37, and right + straight + U-turn right as 0x2f 0x35 0x37.
+ * U-turn right (India's U-turn, Maps shape 9): 0x22 is its whole arrow (second test). The
+ * third test (21 Nov) filmed the candidates: straight + U-turn right draws best as 0x16 +
+ * 0x24 (0x24 hooks out of a centre stem, 0x23 out of a left one), right + U-turn right as
+ * 0x14 + 0x23, and right + straight + U-turn right as the three-way 0x2f 0x35 0x37.
+ *
+ * Bytes 43-80 (third test, each set to 0xff): none removes the empty space the cluster
+ * keeps right of the lanes; 71 draws BUS icons in the lanes, 73 "...", 75 and 79 hi-pass
+ * chevrons (numbered with 77). Maps has no such data, so they stay 0.
  */
 final class CretaLanes {
     static final byte LANES = (byte) 0xF1;
@@ -58,7 +62,8 @@ final class CretaLanes {
         {{SR, L}, {0x21, 0x1f}},
         {{SR, SL}, {0x21, 0x1e}},
         {{R, L}, {0x20, 0x1f}},
-        {{S, UR}, {0x2f, 0x37}},     // educated guess (three-way set)
+        {{S, UR}, {0x16, 0x24}},     // third test: hook out of the stem, mirror of S+UL
+        {{R, UR}, {0x14, 0x23}},     // third test
     };
 
     private CretaLanes() {}

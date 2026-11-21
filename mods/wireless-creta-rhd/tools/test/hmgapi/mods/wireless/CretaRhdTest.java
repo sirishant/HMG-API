@@ -387,8 +387,8 @@ public final class CretaRhdTest {
         newRoute();
         c.calls.clear();
         t.nextTurn("S 28 0a1a0a02080c1a060a04080110001a0c0a04080910010a0408011000", 0, 33, 0, 0);
-        check(c.calls.contains("lanes f10200030b00000000000000000000000000000100002f37"),
-                "16 Nov 21:06 [straight] [U-turn right lit + straight]: straight grey; three-way stem 2f grey + U-turn right hook 37 blue (guess) " + c.calls);
+        check(c.calls.contains("lanes f10200030b00000000000000000000000000000100001624"),
+                "16 Nov 21:06 [straight] [U-turn right lit + straight]: straight grey; 16 stem grey + 24 U-turn right hook blue (third test) " + c.calls);
         newRoute();
         c.calls.clear();
         t.nextTurn("S 38 0a240a0208041a060a04080110011a060a04080110011a060a04080110011a060a0408011001", 0, 33, 0, 0);
@@ -419,6 +419,8 @@ public final class CretaRhdTest {
         check(lf[3] == 0x0f && lf[4] == (3 | 2 << 2 | 3 << 4) && lf[19] == 0x09 && lf[20] == 0x0c
                 && lf[22] == 0x2f && lf[23] == 0x37 && lf[24] == 0x35,
                 "India's [left+straight] [U-turn right lit + right + straight]: three-way set, straight first, U-turn hook blue");
+        lf = (byte[]) fr.invoke(null, new int[][] {{5, 9}}, new boolean[][] {{false, true}});
+        check(lf[19] == 0x14 && lf[20] == 0x23 && lf[3] == (3 | 2 << 2), "right + U-turn right: 14 + 23 as the third test drew it, hook blue");
         lf = (byte[]) fr.invoke(null, new int[][] {{9}}, new boolean[][] {{true}});
         check(lf[19] == 0x22 && lf[3] == 2, "U-turn right alone: its whole arrow 0x22, blue");
         lf = (byte[]) fr.invoke(null, new int[][] {{5, 7}}, new boolean[][] {{false, true}});
