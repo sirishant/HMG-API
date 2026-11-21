@@ -98,6 +98,9 @@ final class BtWatch {
     // ---------------------------------------------------------------- DiPO: the watchdog
 
     static final BtRules rules = new BtRules();
+    static final AaBtRules aa = new AaBtRules();
+    static final long AA_MS = 3000;
+    private static int aaErrors, lastAaStatus = Integer.MIN_VALUE;
     static volatile Object manager;
     static Handler handler;
     static ModContext mod;
@@ -161,6 +164,7 @@ final class BtWatch {
             m.error("Bluetooth watchdog: receivers", x);
         }
         handler.postDelayed(TICK, BtRules.FAST_MS);
+        handler.postDelayed(AA_TICK, BtRules.FAST_MS);
         m.log("Bluetooth watchdog: on (a phone that drops off Bluetooth during a drive is brought back with the car's auto-connect)");
     }
 
@@ -172,9 +176,11 @@ final class BtWatch {
                 if (Rules.carOffStatus(acc)) {
                     if (!rules.isCarOff()) mod.log("Bluetooth watchdog: car off (" + acc + "), standing down until it's on");
                     rules.carOff();
+                    aa.carOff();
                 } else {
                     boolean was = rules.isCarOff();
                     rules.carOn(SystemClock.elapsedRealtime());
+                    aa.carOn();
                     if (was) mod.log("Bluetooth watchdog: car on, the car's own auto-connect goes first");
                 }
             }
@@ -217,6 +223,63 @@ final class BtWatch {
             String next = n == BtRules.FAST_TRIES ? ", slowing down to every " + BtRules.MID_MS / 1000 + " s"
                     : n == BtRules.MID_TRIES ? ", slowing down to every " + BtRules.SLOW_MS / 60000 + " min" : "";
             mod.log("Bluetooth watchdog: no phone on Bluetooth, starting the car's auto-connect (try " + n + ") = " + ok + next);
+        }
+    }
+
+    /** handsfree top-up and media back around wireless Android Auto (AaBtRules), every AA_MS */
+    static final Runnable AA_TICK = new Runnable() {
+        @Override
+        public void run() {
+            try {
+                aaLook();
+            } catch (Throwable t) {
+                if (++aaErrors <= MAX_ERRORS) mod.error("Bluetooth around Android Auto", t);
+            }
+            handler.postDelayed(this, AA_MS);
+        }
+    };
+
+    private static Method mStatus, mDev, mProf, mHfp, mA2dp;
+
+    private static void aaLook() throws Exception {
+        Object m = manager;
+        if (m == null || rules.isCarOff()) return;
+        Class<?> c = m.getClass();
+        if (mStatus == null) {
+            mStatus = c.getMethod("IbtcmGetConnectionStatus", int.class);
+            mDev = c.getMethod("IbtcmGetConnectedDevice1");
+            mProf = c.getMethod("IbtcmGetConnectedProfilesAll", android.bluetooth.BluetoothDevice.class);
+            mHfp = c.getMethod("IbtcmOnlyHfpConnect", String.class);
+            mA2dp = c.getMethod("IbtcmOnlyA2dpConnect", String.class);
+        }
+        int st;
+        try {
+            st = (Integer) mStatus.invoke(m, 1);   // 1: GPM's (Android Auto's) connectivity, as GPM sets it
+        } catch (Throwable t) {
+            st = -1;
+        }
+        if (st != lastAaStatus) {
+            mod.log("Bluetooth around Android Auto: Broadcom's Android Auto status " + st);
+            lastAaStatus = st;
+        }
+        Object dev = mDev.invoke(m);
+        String addr = null;
+        boolean hfp = false, a2dp = false;
+        if (dev instanceof android.bluetooth.BluetoothDevice) {
+            addr = ((android.bluetooth.BluetoothDevice) dev).getAddress();
+            boolean[] pr = (boolean[]) mProf.invoke(m, dev);
+            if (pr != null && pr.length >= 2) {
+                hfp = pr[0];
+                a2dp = pr[1];
+            }
+        }
+        int r = aa.tick(st, addr, hfp, a2dp, SystemClock.elapsedRealtime());
+        if ("media back".equals(aa.event)) mod.log("Bluetooth around Android Auto: media is back on the phone");
+        if (r == AaBtRules.HFP_CONNECT) {
+            mod.log("Bluetooth around Android Auto: Android Auto is up without handsfree, connecting handsfree = " + mHfp.invoke(m, aa.phone()));
+        } else if (r == AaBtRules.MEDIA_CONNECT) {
+            mod.log("Bluetooth around Android Auto: Android Auto ended, the phone has handsfree but no media, connecting media (try "
+                    + aa.mediaTries() + ") = " + mA2dp.invoke(m, aa.phone()));
         }
     }
 
