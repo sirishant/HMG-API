@@ -1,7 +1,7 @@
 {
   "id": "projection-extras",
   "name": "Projection extras",
-  "version": "1.1.10",
+  "version": "1.1.11",
   "hmgapi": ">=1.0.11",
   "authors": [
     "sirishant"
@@ -82,7 +82,9 @@
       "btsettings.btcm.only_hfp_disconnect": "observe",
       "btsettings.btcm.only_a2dp_disconnect": "observe",
       "btsettings.btcm.remove_device": "observe",
-      "btsettings.btcm.cancel_connection": "observe"
+      "btsettings.btcm.cancel_connection": "observe",
+      "gpm.sensor_source.init": "observe",
+      "gpm.receiver_service.disconnected": "observe"
     }
   },
   "input": [

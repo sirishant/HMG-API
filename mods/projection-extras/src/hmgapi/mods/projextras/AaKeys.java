@@ -105,6 +105,21 @@ final class AaKeys {
                 if (m.thisObject instanceof android.content.Context) AaReopen.start(mod, (android.content.Context) m.thisObject);
             }
         });
+        // Android Auto's session, for the Bluetooth watchdog in DiPO's process (BtWatch): it
+        // starts when GPM sets up the session's sensors, and ends at GalReceiverService's
+        // onDisconnected
+        mod.hook(cl, "gpm.sensor_source.init", new MethodHook() {
+            @Override
+            protected void afterHookedMethod(Param m) {
+                BtWatch.tellSession(mod, sService, true);
+            }
+        });
+        mod.hook(cl, "gpm.receiver_service.disconnected", new MethodHook() {
+            @Override
+            protected void afterHookedMethod(Param m) {
+                BtWatch.tellSession(mod, m.thisObject, false);
+            }
+        });
         mod.hook(cl, "gpm.main_activity.on_key_up", new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param m) {

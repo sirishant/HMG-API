@@ -100,7 +100,22 @@ final class BtWatch {
     static final BtRules rules = new BtRules();
     static final AaBtRules aa = new AaBtRules();
     static final long AA_MS = 3000;
-    private static int aaErrors, lastAaStatus = Integer.MIN_VALUE;
+    /** GPM's Android Auto session (AaKeys), sent to DiPO's process */
+    static final String ACTION_AA_SESSION = "hmgapi.projextras.AA_SESSION", EXTRA_UP = "up";
+    /** -1 not heard yet, 1 a session is up, 0 none */
+    private static volatile int aaSession = -1;
+    private static int aaErrors;
+
+    /** in GPM's process: tell DiPO's watchdog that Android Auto's session started or ended */
+    static void tellSession(ModContext m, Object ctx, boolean up) {
+        try {
+            if (ctx instanceof Context) {
+                ((Context) ctx).sendBroadcast(new Intent(ACTION_AA_SESSION).putExtra(EXTRA_UP, up).setPackage(Switch.DIPO));
+            }
+        } catch (Throwable t) {
+            m.error("Android Auto session to the Bluetooth watchdog", t);
+        }
+    }
     static volatile Object manager;
     static Handler handler;
     static ModContext mod;
@@ -162,6 +177,18 @@ final class BtWatch {
             }, new IntentFilter(DISCONNECT_CARPLAY));
         } catch (Throwable x) {
             m.error("Bluetooth watchdog: receivers", x);
+        }
+        try {
+            context.registerReceiver(new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context x, Intent i) {
+                    int v = i.getBooleanExtra(EXTRA_UP, false) ? 1 : 0;
+                    if (v != aaSession) mod.log("Bluetooth around Android Auto: Android Auto's session " + (v == 1 ? "started" : "ended") + " (GPM)");
+                    aaSession = v;
+                }
+            }, new IntentFilter(ACTION_AA_SESSION));
+        } catch (Throwable x) {
+            m.error("Bluetooth around Android Auto: receiver", x);
         }
         handler.postDelayed(TICK, BtRules.FAST_MS);
         handler.postDelayed(AA_TICK, BtRules.FAST_MS);
@@ -239,29 +266,22 @@ final class BtWatch {
         }
     };
 
-    private static Method mStatus, mDev, mProf, mHfp, mA2dp;
+    private static Method mDev, mProf, mHfp, mA2dp;
 
     private static void aaLook() throws Exception {
         Object m = manager;
         if (m == null || rules.isCarOff()) return;
         Class<?> c = m.getClass();
-        if (mStatus == null) {
-            mStatus = c.getMethod("IbtcmGetConnectionStatus", int.class);
+        if (mDev == null) {
             mDev = c.getMethod("IbtcmGetConnectedDevice1");
             mProf = c.getMethod("IbtcmGetConnectedProfilesAll", android.bluetooth.BluetoothDevice.class);
             mHfp = c.getMethod("IbtcmOnlyHfpConnect", String.class);
             mA2dp = c.getMethod("IbtcmOnlyA2dpConnect", String.class);
         }
-        int st;
-        try {
-            st = (Integer) mStatus.invoke(m, 1);   // 1: GPM's (Android Auto's) connectivity, as GPM sets it
-        } catch (Throwable t) {
-            st = -1;
-        }
-        if (st != lastAaStatus) {
-            mod.log("Bluetooth around Android Auto: Broadcom's Android Auto status " + st);
-            lastAaStatus = st;
-        }
+        // GPM's own session, not Broadcom's connectivity status: that one follows the phone's
+        // media link, which Android drops itself about 2 minutes into every wireless session
+        // (seen 22 Nov), so it read "ended" while Android Auto was still on (1.1.10)
+        int st = aaSession;
         Object dev = mDev.invoke(m);
         String addr = null;
         boolean hfp = false, a2dp = false;
