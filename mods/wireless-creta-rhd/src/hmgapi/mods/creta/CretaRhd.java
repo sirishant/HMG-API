@@ -195,6 +195,7 @@ final class CretaRhd implements TurnDisplay {
         e3Value = Math.max(0, meters) * 1000;
         unitValue = meters < 1000 ? UNIT_METERS : UNIT_METERS + 1;
         at = n;
+        staleDistance = false;
         if (destination >= 0) {
             destMeters = destination;
             destAt = n;
@@ -218,6 +219,7 @@ final class CretaRhd implements TurnDisplay {
         e3Value = Math.round(Float.parseFloat(new String(text)) * 1000f);
         unitValue = unit;
         at = nowMs;
+        staleDistance = false;
     }
 
     /** 0x8006: field 1 the step, its field 1 the manoeuvre, whose field 1 is the type. */
@@ -226,6 +228,16 @@ final class CretaRhd implements TurnDisplay {
         if (step != null) sendLanes(step);
         byte[] man = step == null ? null : field(step, 0, step.length, 1);
         if (man == null) return;
+        // A new step (another manoeuvre or road) comes before its distance: the last step's
+        // distance (often 0 m, at the turn just taken) is stale until Maps' next "P", or the
+        // new turn would get its near scene ("turn now") for a moment (4 times on 20-23 Nov).
+        // The same step sent again (lanes, the cue) keeps its distance.
+        byte[] road = field(step, 0, step.length, 2);
+        String key = java.util.Arrays.toString(man) + "|" + (road == null ? "" : java.util.Arrays.toString(road));
+        if (!key.equals(stepKey)) {
+            if (stepKey != null) staleDistance = true;
+            stepKey = key;
+        }
         int t = varintField(man, 1);
         destType = t == STEP_DEST_LEFT ? TYPE_DEST_LEFT : t == STEP_DEST_RIGHT ? TYPE_DEST_RIGHT : TYPE_DEST;
     }
@@ -260,8 +272,12 @@ final class CretaRhd implements TurnDisplay {
         return null;
     }
 
+    /** the step changed and its distance hasn't come yet (parseStep) */
+    private boolean staleDistance;
+    private String stepKey;
+
     private boolean fresh() {
-        return e3Value >= 0 && now() - at <= FRESH_MS;
+        return !staleDistance && e3Value >= 0 && now() - at <= FRESH_MS;
     }
 
     /** Maps' display value x 1000 if there is one, else the library's. */

@@ -363,6 +363,24 @@ public final class CretaRhdTest {
         check(c.calls.toString().contains("tbt 8 0 247.5"), "second compass frame");
         check(!c.calls.toString().contains("sub "), "no second sub frame");
 
+        // a new step arrives before its distance (Maps sends S, then P): the last turn's 0 m
+        // must not make the new turn's near scene ("turn now"); seen 4 times on 20-23 Nov, 20-30 ms each
+        newRoute();
+        step(7);
+        second(TURN, LEFT, 0, "Main", 10, "10", METERS, 5000);
+        step(7);
+        second(TURN, LEFT, 0, "Main", 0, "0", METERS, 5000);
+        check(tbt().startsWith("tbt 13 "), "at the turn: near scene at 0 m");
+        step(8);
+        t.nextTurn("Next", RIGHT, TURN, 0, 0);
+        String f0 = tbt();
+        check(f0 != null && !f0.startsWith("tbt 13 "), "new step, its distance not here yet: no near scene (" + f0 + ")");
+        second(TURN, RIGHT, 0, "Next", 250, "250", METERS, 5000);
+        check(tbt().startsWith("tbt 13 "), "its distance arrives (250 m): near scene");
+        step(8);
+        second(TURN, RIGHT, 0, "Next", 240, "240", METERS, 5000);
+        check(tbt().startsWith("tbt 13 "), "the same step again (lanes, name): still near");
+
         // lanes: Maps' own, as the parked lane test showed the cluster draws them (18 Nov)
         newRoute();
         String s0807 = "0a3c0a020808120c0a0a5475726e2072696768741a0c0a04080410000a04080110001a0c0a04080510010a0408011000220c0a0a5475726e207269676874";
