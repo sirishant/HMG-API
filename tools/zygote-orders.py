@@ -60,7 +60,10 @@ def blob(tag, n=3000):
 
 
 ELF = b'\x7fELF\x01\x01\x01\x00'
-STOCK, STOCK2 = ELF + blob('stock'), ELF + blob('stock, a newer firmware')
+# the AOSP binary's own strings (install/common/lib.sh looks_stock, this fork: what a forced install
+# of a build stock.txt doesn't know must have)
+AOSP = b'\0/system/bin/linker\0com.android.internal.os.ZygoteInit\0NO_ADDR_COMPAT_LAYOUT_FIXUP\0'
+STOCK, STOCK2 = ELF + blob('stock') + AOSP, ELF + blob('stock, a newer firmware') + AOSP
 # every HMG-API wrapper names the stock copy it runs; 1.0.x's bytes differ from 1.1.0-rc.7's on
 WRAP_OLD = ELF + blob('wrapper 1.0') + b'/system/bin/app_process.hmgapi-stock\0'
 WRAP = ELF + blob('wrapper') + b'/system/bin/app_process.hmgapi-stock\0'

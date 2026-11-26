@@ -41,6 +41,22 @@ is_wrapper() { { [ -n "$WRAP" ] && [ "$(sum "$1")" = "$WRAP" ]; } || grep -q app
 # script, or anything else that isn't a binary (another tool's script, an empty file, no file).
 # install.sh and uninstall.sh both ask this, so neither keeps nor puts back what the other refuses.
 not_stock() { is_wrapper "$1" || is_livepatch_script "$1" || ! is_binary "$1"; }
+# looks_stock FILE: the AOSP app_process by its own strings, the rule NEMESIS 1.17 uses for a unit
+# without HMG-API (boot/compat.sh, compat_stock_app_process): it starts ZygoteInit through the
+# system linker, and names nothing a wrapper would (the next binary, a preload, /data, HMG-API,
+# Leafia, Xposed). This fork: what HMGAPI_FORCE may keep as the stock copy when stock.txt doesn't
+# know its md5. Another tool's binary wrapper passes not_stock but not this.
+looks_stock() {
+    local s
+    is_binary "$1" || return 1
+    for s in /system/bin/linker com.android.internal.os.ZygoteInit NO_ADDR_COMPAT_LAYOUT_FIXUP; do
+        grep -q "$s" "$1" 2>/dev/null || return 1
+    done
+    for s in 'app_process\.' LD_PRELOAD /data/ hmgapi HMG-API leafia Leafia xposed Xposed; do
+        grep -q "$s" "$1" 2>/dev/null && return 1
+    done
+    return 0
+}
 # the zygote binaries HMG-API wraps and gives back (/system paths, space-separated): app_process
 # unless it's NEMESIS's script, and app_process.real whenever it's there. NEMESIS's watchdog runs
 # .real from its next boot whatever app_process holds now: an older HMG-API's update or uninstall

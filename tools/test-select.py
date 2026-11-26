@@ -20,7 +20,7 @@ ENGINE = ['core/runtime/engine-test.sh', 'core/runtime/signing-test.sh', 'core/r
           'core/runtime/live-test.sh', 'core/runtime/native-test.sh', 'core/runtime/runtime-test.sh', 'core/runtime/net-test.sh', 'core/runtime/homewifi-test.sh',
           'core/runtime/overlap-test.sh', 'core/runtime/scriptcheck-test.sh', 'install/nemesis/mod-test.sh', 'install/nemesis/sync-test.sh',
           'tools/catalog-test.sh', 'tools/version-test.sh', 'tools/check-scripts.sh']
-INSTALL = ['install/common/test.sh', 'install/common/install-test.sh', 'install/common/orders-test.sh', 'install/usb/test.sh', 'install/nemesis/mod-test.sh', 'install/nemesis/sync-test.sh']
+INSTALL = ['install/common/test.sh', 'install/common/install-test.sh', 'install/common/orders-test.sh', 'install/common/creta-orders-test.sh', 'install/usb/test.sh', 'install/nemesis/mod-test.sh', 'install/nemesis/sync-test.sh']
 MODS = ['tools/check-mod-points.sh', 'mods/*/test.sh', 'mods/*/tools/*/test.sh', 'tools/check-scripts.sh']   # this fork's mods are in-tree
 HOOKS = ['tools/check-mod-points.sh', 'core/hookpoints/test.sh']
 SDK = ['tools/sdk-test.sh']
@@ -54,7 +54,7 @@ RULES = [
     (['mods/*'], ['tools/check-mod-points.sh', 'tools/check-scripts.sh']),
     (['tools/check-mod-points.*'], ['tools/check-mod-points.sh']),   # plus the changed mod's own tests (select)
     (['install/*'], INSTALL + ['core/runtime/packages-test.sh']),
-    (['tools/zygote-orders.py'], ['install/common/orders-test.sh']),
+    (['tools/zygote-orders.py'], ['install/common/orders-test.sh', 'install/common/creta-orders-test.sh']),
     (['install/nemesis/mod/*', 'install/nemesis/bin/open.sh'], SDK),
     (['tools/mkdelta.py', 'tools/mkrecipe.py', 'tools/mkmemrecipe.py'], ['core/runtime/engine-test.sh', 'core/runtime/safety-test.sh', 'tools/lpatch/test.sh']),
     (['tools/mkinstallers.sh', 'tools/mkrelease.sh', 'tools/mkmodpkg.sh', 'tools/mknemesismod.sh', 'tools/nemesis-version.py', 'tools/nemesis-meta.py', 'tools/release-mods.txt'], INSTALL + ['core/runtime/signing-test.sh', 'core/runtime/usb-test.sh'] + SDK + MODS),

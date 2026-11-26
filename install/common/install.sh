@@ -148,6 +148,7 @@ if [ -f "$KEEP" ] && is_livepatch_script "$KEEP"; then
 fi
 if [ -n "$LPFIX" ]; then
     if [ -n "$known" ]; then log "${Z#/system/bin/}: stock ($known)"
+    elif [ "$HMGAPI_FORCE" = 1 ] && ! looks_stock "$B"; then fail "${Z#/system/bin/} md5 $HAVE isn't a known stock build and doesn't look like the stock binary either (another tool's wrapper?), so nothing was changed, even with HMGAPI_FORCE. $ASK_BUILD."
     elif [ "$HMGAPI_FORCE" = 1 ]; then log "WARNING: ${Z#/system/bin/} md5 $HAVE isn't a known stock build; HMGAPI_FORCE=1, going on at your own risk"
     else fail "${Z#/system/bin/} md5 $HAVE isn't a known stock build, so nothing was changed. $ASK_BUILD, and we'll add your build."
     fi
@@ -172,6 +173,10 @@ elif [ ! -f "$KEEP" ] && { [ "$HAVE" = "$WRAP" ] || is_wrapper "$B"; }; then
     UPDATE=1; RESCUE=1
 elif [ -n "$known" ]; then
     log "app_process: stock ($known)"
+elif [ "$HMGAPI_FORCE" = 1 ] && is_binary "$B" && ! looks_stock "$B"; then
+    # this fork: forcing keeps only a binary that looks like the AOSP one (lib.sh, looks_stock);
+    # anything that isn't a binary is refused below (not_stock), as upstream says it
+    fail "app_process md5 $HAVE isn't a known stock build and doesn't look like the stock binary either (another tool's wrapper?), so nothing was changed, even with HMGAPI_FORCE. $ASK_BUILD."
 elif [ "$HMGAPI_FORCE" = 1 ]; then
     log "WARNING: app_process md5 $HAVE isn't a known stock build; HMGAPI_FORCE=1, going on at your own risk"
 else
@@ -365,13 +370,19 @@ else
     log "Android isn't up: the HMG-API app installs by itself once it is"
 fi
 # NEMESIS's package list: HMG-API and its mods listed there too (not when NEMESIS runs this: it's listing it already)
+# This fork: an engine from before the engine lock (#357; this fork's 1.1.3 and older, "Check USB
+# updates") holds state/engine.lock for its whole run, this installer included, and doesn't pass
+# HMGAPI_ENGINE_LOCKED: the new engine here would wait the full 15 minutes for it. A short wait
+# instead; boot.sh lists HMG-API in NEMESIS again at every start anyway.
+SYNC_WAIT=${HMGAPI_LOCK_WAIT:-30}
 if [ "$HMGAPI_FROM_NEMESIS" != 1 ] && [ -x "$ROOT/system/xbin/nemesis" ]; then
     if [ -z "$ROOT" ]; then
-        r=$(CLASSPATH=/system/framework/hmgapi-hook.jar ANDROID_ROOT=/system ANDROID_DATA=/data /system/bin/app_process /system/bin hmgapi.engine.Engine nemesis-sync 2>&1)
+        r=$(HMGAPI_LOCK_WAIT=$SYNC_WAIT CLASSPATH=/system/framework/hmgapi-hook.jar ANDROID_ROOT=/system ANDROID_DATA=/data /system/bin/app_process /system/bin hmgapi.engine.Engine nemesis-sync 2>&1)
         log "$r"
     elif [ -n "$HMGAPI_TEST_ENGINE" ]; then
-        r=$($HMGAPI_TEST_ENGINE nemesis-sync 2>&1)
+        r=$(HMGAPI_LOCK_WAIT=$SYNC_WAIT $HMGAPI_TEST_ENGINE nemesis-sync 2>&1)
         log "$r"
     fi
+    case "$r" in busy:*) log "NEMESIS's package list is brought up to date at the next start (boot steps: engine nemesis-sync)" ;; esac
 fi
 log "HMG-API $VERSION installed. Restart the head unit to turn it on."

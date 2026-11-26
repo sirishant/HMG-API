@@ -32,7 +32,7 @@ tree() { (cd $R/system && find . -type f | sort | while read f; do echo "$(md5su
 mkdir -p $R/system/bin $R/system/lib $R/system/framework $R/system/etc $R/data/dalvik-cache $R/dev
 # a car's own app_process when tools/cars.py runs this on its stock tree (HMGAPI_CAR, docs/car-trees.md)
 STOCK=${HMGAPI_CAR:+$HMGAPI_CAR/bin/app_process}
-if [ -f "$STOCK" ]; then cp $STOCK $R/system/bin/app_process; else { printf '\177ELF'; head -c 9000 /dev/urandom; } > $R/system/bin/app_process; fi   # a binary: nothing else is taken for stock
+if [ -f "$STOCK" ]; then cp $STOCK $R/system/bin/app_process; else { printf '\177ELF'; head -c 9000 /dev/urandom; printf '\0/system/bin/linker\0com.android.internal.os.ZygoteInit\0NO_ADDR_COMPAT_LAYOUT_FIXUP\0'; } > $R/system/bin/app_process; fi   # a binary: nothing else is taken for stock
 chmod 755 $R/system/bin/app_process
 printf '#!/system/bin/sh\n# NEMESIS\nnemesis watchdog\nexit 0\n' > $R/system/etc/install-recovery.sh; chmod 755 $R/system/etc/install-recovery.sh
 printf 'RED="\\x1b[1;31m"\necho qb stock\n# NEMESIS_QB_HOOK\nnemesis watchdog' > $R/system/etc/qb_runtime.sh   # backslashes and no newline at the end: the uninstall still gives these bytes back
@@ -216,7 +216,7 @@ firmware_update() {
     printf '#!/system/bin/sh\n# NEMESIS\nnemesis watchdog\nexit 0\n' > $R/system/etc/install-recovery.sh
     printf 'echo qb stock\n# NEMESIS_QB_HOOK\nnemesis watchdog\n' > $R/system/etc/qb_runtime.sh
 }
-{ printf '\177ELF'; head -c 9000 /dev/urandom; } > $T/newfw; chmod 755 $T/newfw
+{ printf '\177ELF'; head -c 9000 /dev/urandom; printf '\0/system/bin/linker\0com.android.internal.os.ZygoteInit\0NO_ADDR_COMPAT_LAYOUT_FIXUP\0'; } > $T/newfw; chmod 755 $T/newfw
 echo "$(md5sum < $T/newfw | cut -c1-32) test new firmware" >> $P/stock.txt
 (cd $P && md5sum hmgapid lpatch app_process libhmgapi_hook.so hmgapi-hook.jar HmgApi.apk install.sh uninstall.sh lib.sh stock.txt app-pending.sh app-open.sh hook-check.sh boot.sh MAPS.md5 > MANIFEST)
 export HMGAPI_TEST_ENGINE=$T/bin/engine
@@ -273,6 +273,15 @@ cp $T/real $R/data/hmgapi/stock/system/bin/app_process; cp $T/newfw $R/system/bi
 run $P/install.sh $P
 check "uninstalled, then a firmware update: the stale backup found, reset" "engine firmware-reset" "$(calls | grep '^engine firmware' || true)"
 check "... new backup" "$(md5sum < $T/newfw)" "$(md5sum < $R/data/hmgapi/stock/system/bin/app_process)"
+# this fork: "Check USB updates" from 1.1.3 runs this installer inside an engine from before the
+# engine lock (#357), which holds state/engine.lock and passes no HMGAPI_ENGINE_LOCKED. The engine
+# this installer runs for NEMESIS's list waits 30 s for the lock, not 15 minutes, then goes on
+printf '#!/bin/sh\necho "engine $* wait=$HMGAPI_LOCK_WAIT" >> "%s/calls.log"\ncase "$1" in nemesis-sync) echo "busy: another engine run hasn'"'"'t finished; try again when it has"; exit 4 ;; esac\n' "$T" > $T/bin/engine-busy; chmod +x $T/bin/engine-busy
+calls >/dev/null
+HMGAPI_TEST_ENGINE=$T/bin/engine-busy run $P/install.sh $P
+check "update under an old engine's lock: NEMESIS's list waits 30 s at most" "engine nemesis-sync wait=30" "$(calls | grep '^engine nemesis-sync' || true)"
+has "... says the list follows at the next start" "NEMESIS's package list is brought up to date at the next start" "$out"
+has "... and the update finishes" "installed. Restart the head unit" "$out"
 unset HMGAPI_TEST_ENGINE
 
 # NEMESIS 1.17's LivePatch: on every boot its watchdog writes its own script at app_process, and
@@ -535,7 +544,7 @@ for boot in no yes; do
     check "... and the zygote still starts" "$STK" "$(chain)"
 done
 # the same on a build stock.txt doesn't know (the Korean K5's): refused unless forced, then from .real
-{ printf '\177ELF'; head -c 9000 /dev/urandom; } > $T/kfw; chmod 755 $T/kfw; KST=$(md5sum < $T/kfw)
+{ printf '\177ELF'; head -c 9000 /dev/urandom; printf '\0/system/bin/linker\0com.android.internal.os.ZygoteInit\0NO_ADDR_COMPAT_LAYOUT_FIXUP\0'; } > $T/kfw; chmod 755 $T/kfw; KST=$(md5sum < $T/kfw)
 forced_old $T/kfw; nemesis_boot
 B4=$(tree)
 run $P/install.sh $P
@@ -673,6 +682,15 @@ B4=$(tree)
 HMGAPI_FORCE=1 run $P/install.sh $P; unset HMGAPI_FORCE
 has "another tool's script at app_process: refused, even forced" "isn't a stock binary (an HMG-API wrapper, NEMESIS LivePatch's script, another script or an empty file)" "$out"
 check "... /system unchanged" "$B4" "$(tree)"
+# (p2) this fork: another tool's binary wrapper at app_process (an ELF that preloads a library from
+# /data): a build stock.txt doesn't know, and not the AOSP binary by its strings (lib.sh,
+# looks_stock, NEMESIS's own rule): refused even with HMGAPI_FORCE, nothing changed
+{ printf '\177ELF'; head -c 2000 /dev/urandom; printf '\0/system/bin/linker\0com.android.internal.os.ZygoteInit\0NO_ADDR_COMPAT_LAYOUT_FIXUP\0LD_PRELOAD=/data/xposed/lib.so\0'; } > $R/system/bin/app_process
+B4=$(tree)
+HMGAPI_FORCE=1 run $P/install.sh $P; unset HMGAPI_FORCE
+has "another tool's ELF wrapper at app_process: refused, even forced" "isn't a known stock build and doesn't look like the stock binary either (another tool's wrapper?), so nothing was changed, even with HMGAPI_FORCE" "$out"
+check "... /system unchanged" "$B4" "$(tree)"
+check "... nothing kept as the stock copy" no "$([ -e $R/system/bin/app_process.hmgapi-stock ] && echo yes || echo no)"
 rm -f $R/system/bin/app_process.real $R/system/bin/app_process.hmgapi-stock; cp $T/newfw $R/system/bin/app_process; rm -rf $R/data/hmgapi; nemesis_boot
 
 # (c) NEMESIS's script with no app_process.real: refused, nothing changed
