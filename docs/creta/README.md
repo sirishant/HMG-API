@@ -54,6 +54,9 @@ screen stays off. An iPhone you connect there for phone only or audio only doesn
 itself for 25 s (with Wireless CarPlay + Android Auto 2.5.3). After a short stop, when the car comes
 back on with Android Auto still connected, Android Auto's screen comes back if it was on screen
 when the car went off (not over the camera, and not if you've already opened another screen).
+About 2 minutes into each wireless Android Auto session the phone asks the car about Bluetooth
+pairing; the car's Bluetooth manager can take several seconds to answer while it looks for absent
+phones, and Android Auto no longer drops while it waits (1.1.13).
 
 **EV routing (Creta)** also gives Android Auto apps that read the car's battery, such as ABRP, the
 live battery %, range and odometer.

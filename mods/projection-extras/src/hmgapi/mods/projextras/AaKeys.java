@@ -112,6 +112,7 @@ final class AaKeys {
             @Override
             protected void afterHookedMethod(Param m) {
                 BtWatch.tellSession(mod, sService, true);
+                AaBtcmAsync.sessionStarted(mod);
             }
         });
         mod.hook(cl, "gpm.receiver_service.disconnected", new MethodHook() {

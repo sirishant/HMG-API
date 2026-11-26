@@ -56,6 +56,7 @@ public final class Switch extends ModEntry {
             CarPlayFixes.iap2(mod, app);
         } else if (AaKeys.GPM.equals(app.packageName)) {
             AaKeys.gpm(mod, app);
+            AaBtcmAsync.gpm(mod, app);
         } else if (BtWatch.BTSETTINGS.equals(app.packageName)) {
             BtWatch.btSettings(mod, app);
         }
