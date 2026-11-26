@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Handler;
+import android.os.SystemClock;
 
 import hmgapi.hook.Cluster;
 import hmgapi.mods.wireless.api.TurnDisplay;
@@ -25,13 +26,33 @@ import hmgapi.mods.wireless.api.TurnDisplay;
  *   - The car's own traffic is clockwise round a roundabout, so roundabouts use the
  *     0xcx family and the mirrored angle.
  *
+ * Where the near scene starts follows the car's speed (1.4.0): about 15 s ahead of a turn and
+ * 20 s ahead of a roundabout, within 150-600 m and 200-800 m; the car's own fixed 300 m / 400 m
+ * when the speed can't be read. Once on, a turn's scene stays on until its step changes or Maps'
+ * distance jumps up. Its bar runs over the distance the scene started at, and between Maps'
+ * distance messages (one a second) the distance glides with the car's speed. The idea of a
+ * speed-dependent start and a bar relative to it comes from ch0iiih/HMG_Phone_Projection_TBT
+ * (AGPL-3.0: JunctionHints.threshold, PhoneJunction.barLevel), the bounded glide (at most
+ * 1.5 s ahead of the last distance, never below 0, reset on a new maneuver, no step back up)
+ * from KSubedi/ultimate-wireless-projection (GPL-3.0: ArHudDistance, ArHudMotion); no code
+ * was copied from either. The numbers are this car's, from its drive logs.
+ *
  * Runs on AaTurns's thread (the handler's). Maps' distance messages arrive as the "P"
  * and step messages as the "S" dumps from the AA library.
  */
 final class CretaRhd implements TurnDisplay {
-    /** The trap frame: stock GPM's clear of it, with the bar level in place of its fixed 100. */
-    interface TrapFrame {
+    /** What the display needs from the car's side (CretaMod). */
+    interface CarSide {
+        /** the trap frame with this bar level */
         void bar(int level);
+
+        /** the car's speed in km/h, NaN when it can't be read */
+        float speedKmh();
+
+        /** the car navigation keeps its compass off our arrival screen for this long (0: no longer) */
+        void arrivalHold(long ms);
+
+        void log(String line);
     }
 
     /** stock GPM's clear of the trap frame: what goes out before the navigation has sent one */
@@ -78,6 +99,14 @@ final class CretaRhd implements TurnDisplay {
     private static final int ROUTE_END_ARRIVED_M = 100;
     private static final long ROUTE_END_FRESH_MS = 10000;
     private static final long ARRIVED_HOLD_MS = 8000, ARRIVED_PERIOD_MS = 1000;
+    // The car navigation's own compass frames (type 8, sent when the heading changes) cut into
+    // that hold in 3 of 5 arrivals (24-25 Nov: the car still turning into its spot): once Maps'
+    // guidance has ended, the Wireless mod no longer holds them back. During the hold the car
+    // navigation is told to send the arrival frame in place of its compass (CretaMod). The
+    // margin only covers a late message: the hold's end is sent too.
+    private static final long ARRIVED_HOLD_MARGIN_MS = 1000;
+    /** the car's arrival frame, as updateTBTInfo's arguments */
+    private static final Object[] ARRIVED_FRAME = {TYPE_ARRIVED, 0xffff, 0f, 0f, -3, 0, 15, 0, -1};
 
     private static final int TYPE_RIGHT = 0x43;
     private static final int TYPE_LEFT = 0x46;
@@ -112,16 +141,44 @@ final class CretaRhd implements TurnDisplay {
     private static final int FAMILY_ROUNDABOUT = 0xc0;
     private static final int ROUNDABOUT_RIGHT_FAMILY = 0x60;
     private static final int TABLE_SLIGHT_LEFT = 0xca, ROUNDABOUT_SLIGHT_LEFT = 0xcb;
-    // Where the car's own navigation switches from the card to its scene: 300 m for a turn
-    // (its first near frame says 300 with a 90% bar), up to 400 m for a roundabout. Ramps,
-    // forks and U-turns weren't on that drive: they go with the turns (a guess).
-    private static final int NEAR_TURN_E3 = 300000, NEAR_ROUNDABOUT_E3 = 400000;
+
+    // Where the near scene starts. The car's own navigation switches from the card to its scene
+    // at a fixed 300 m for a turn and 400 m for a roundabout (and some turns), whatever the
+    // speed: 23-120 s ahead in town, 10 s at 100 km/h. Here it is a time ahead at the car's
+    // speed: 15 s for a turn, 20 s for a roundabout (the car's 400/300), which gives the car's
+    // own 300 m and 400 m at 72 km/h. Floors keep a slow approach in town from starting too
+    // late, ceilings keep a highway approach under Maps' 1 km. Ramps, forks and U-turns go with
+    // the turns (a guess, as before). Speed unknown: the car's own distances.
+    static final float NEAR_TURN_S = 15f, NEAR_ROUNDABOUT_S = 20f;
+    static final int NEAR_TURN_MIN_M = 150, NEAR_TURN_MAX_M = 600, NEAR_ROUNDABOUT_MIN_M = 200, NEAR_ROUNDABOUT_MAX_M = 800;
+    static final int NEAR_TURN_M = 300, NEAR_ROUNDABOUT_M = 400;
+    // Once on, the scene stays on for its step (the car slows down for the turn, which would
+    // otherwise shrink the distance and flip back to the card: 74 of 230 logged approaches).
+    // It goes off when Maps' distance jumps up past where it started by more than one of
+    // Maps' 50 m steps (the same step's next maneuver on a highway, a missed turn).
+    static final int NEAR_REARM_M = 50;
+    // the car's speed: read at most this often, good for this long
+    private static final long SPEED_READ_MS = 500, SPEED_FRESH_MS = 3000;
+    private static final float SPEED_MAX_KMH = 250f;
+    // Between Maps' distance messages (one a second) the near scene's distance glides with the
+    // car's speed: a frame at most every GLIDE_TICK_MS, only when the shown distance or the bar
+    // changes, never more than GLIDE_MAX_MS past Maps' last distance, never below 0, and Maps'
+    // next message always resets it. Over 21-26 Nov, Maps' next distance was within 2 m of the
+    // glided one 9 times in 10 (Maps itself goes by the speed the car gives Android Auto).
+    // A shown distance doesn't step back up by Maps' next value within BACKSTEP_M (one of
+    // Maps' steps; 2% of messages).
+    static final long GLIDE_TICK_MS = 250, GLIDE_MAX_MS = 1500;
+    static final int BACKSTEP_M = 50;
     // The car's own trap frames still reach the cluster and carry level 0, which empties
     // the bar. Repeating ours restores it within this time.
     private static final long TRAP_RESEND_MS = 2000;
     private static final int BAR_OFF = -1;
-    // upper bound in m of each 10% step, read from the car's frames
+    // upper bound in m of each 10% step, read from the car's frames: the car's bar runs over 400 m
     private static final int[] BAR_M = {60, 100, 130, 170, 200, 240, 270, 300, 350, 400};
+    private static final int BAR_SPAN_M = 400;
+    // A new step comes just before its distance (S, then P 10 ms later): its frame waits for
+    // the distance, at most this long, then goes out without it (the far card).
+    static final long STALE_WAIT_MS = 1000;
 
     // the car's heading: whole degrees, about once a second, also during Android Auto
     private static final String NAVI_GPS_ACTION = "com.hkmc.telematics.gis.action.NAVI_GPS_CHANGED";
@@ -135,10 +192,12 @@ final class CretaRhd implements TurnDisplay {
 
     private final Cluster cluster;
     private final Handler handler;
-    private final TrapFrame trap;
+    private final CarSide car;
     private final Context context;
 
     private int e3Value = -1, unitValue = -1;
+    /** Maps' exact meters to the turn with e3Value (Android Auto), -1 without (CarPlay) */
+    private int exactM = -1;
     private long at;
     private int destMeters = -1, destType = TYPE_DEST;
     /** the lane frame last sent (AaTurns clears the cluster's lanes at guidance end) */
@@ -154,16 +213,35 @@ final class CretaRhd implements TurnDisplay {
     private int headingDeg = -1;
     private long headingAt;
     private BroadcastReceiver headingReceiver;
+    /** the car's speed */
+    private float speedValue = Float.NaN;
+    private long speedReadAt = Long.MIN_VALUE / 2, speedOkAt = Long.MIN_VALUE / 2;
+    private boolean speedSeen, speedMissed;
+    /** the near scene on now: its step (or type), the distance it started at, whether by speed */
+    private String latchKey;
+    private int latchSpan;
+    private boolean latchBySpeed;
+    /** the last near distance shown, for the hold against a step back up (-1: none) */
+    private int shownM = -1;
+    /** the last frame AaTurns asked for, which the glide sends again with its own distance */
+    private int lastType = -1, lastUnit, lastBar, lastBarErr;
+    private float lastDirection, lastDistance;
+    /** what went out last: near or not, for which step, the distance and the bar */
+    private boolean sentNear;
+    private String sentStep;
+    private float sentDistance = -1f;
+    private int sentLevel = -1;
+    private boolean gliding, staleWaiting, holding;
 
-    CretaRhd(Context context, Cluster cluster, Handler handler, TrapFrame trap) {
+    CretaRhd(Context context, Cluster cluster, Handler handler, CarSide car) {
         this.context = context;
         this.cluster = cluster;
         this.handler = handler;
-        this.trap = trap;
+        this.car = car;
     }
 
     long now() {
-        return System.nanoTime() / 1000000L;
+        return SystemClock.elapsedRealtime();
     }
 
     // ---- what Maps says
@@ -183,6 +261,7 @@ final class CretaRhd implements TurnDisplay {
             else parseStep(b);
         } catch (RuntimeException t) {
             e3Value = -1;
+            exactM = -1;
             destMeters = -1;
         }
     }
@@ -194,6 +273,7 @@ final class CretaRhd implements TurnDisplay {
         long n = now();
         e3Value = Math.max(0, meters) * 1000;
         unitValue = meters < 1000 ? UNIT_METERS : UNIT_METERS + 1;
+        exactM = -1;
         at = n;
         staleDistance = false;
         if (destination >= 0) {
@@ -218,6 +298,7 @@ final class CretaRhd implements TurnDisplay {
         if (text == null || unit <= 0) return;
         e3Value = Math.round(Float.parseFloat(new String(text)) * 1000f);
         unitValue = unit;
+        exactM = Math.max(0, varintField(dist, 1));
         at = nowMs;
         staleDistance = false;
     }
@@ -230,12 +311,17 @@ final class CretaRhd implements TurnDisplay {
         if (man == null) return;
         // A new step (another manoeuvre or road) comes before its distance: the last step's
         // distance (often 0 m, at the turn just taken) is stale until Maps' next "P", or the
-        // new turn would get its near scene ("turn now") for a moment (4 times on 20-23 Nov).
-        // The same step sent again (lanes, the cue) keeps its distance.
+        // new turn would get its near scene ("turn now") for a moment (4 times on 20-23 Nov),
+        // or its far card at 0 m (twice on 24 Nov, 19:29:57 and 19:37:18; 30 ms each). The
+        // same step sent again (lanes, the cue) keeps its distance. A route's first step waits
+        // for its distance too. No glide across a step.
         byte[] road = field(step, 0, step.length, 2);
         String key = java.util.Arrays.toString(man) + "|" + (road == null ? "" : java.util.Arrays.toString(road));
-        if (!key.equals(stepKey)) {
-            if (stepKey != null) staleDistance = true;
+        if (!key.equals(stepKey) || e3Value < 0) {
+            if (stepKey != null || e3Value < 0) {
+                staleDistance = true;
+                stopGlide();
+            }
             stepKey = key;
         }
         int t = varintField(man, 1);
@@ -280,10 +366,12 @@ final class CretaRhd implements TurnDisplay {
         return !staleDistance && e3Value >= 0 && now() - at <= FRESH_MS;
     }
 
-    /** Maps' display value x 1000 if there is one, else the library's. */
+    /** Maps' display value x 1000 if there is one (the near scene's while it shows), else the library's. */
     @Override
     public int e3(int fallback) {
-        return fresh() ? e3Value : fallback;
+        if (!fresh()) return fallback;
+        int m = nearShown();
+        return m >= 0 ? m * 1000 : e3Value;
     }
 
     @Override
@@ -294,14 +382,110 @@ final class CretaRhd implements TurnDisplay {
     /** Under 1 km the cluster shows meters, so the shown steps need Maps' value here too. */
     @Override
     public int meters(int fallback) {
-        return fresh() && unitValue == UNIT_METERS ? e3Value / 1000 : fallback;
+        if (!fresh() || unitValue != UNIT_METERS) return fallback;
+        int m = nearShown();
+        return m >= 0 ? m : e3Value / 1000;
     }
 
-    /** Close enough for this turn's scene: type is Maps' code mapped, or the scene itself. */
-    private boolean near(int type) {
-        boolean roundabout = (type & FAMILY_MASK) == FAMILY_ROUNDABOUT || type == TYPE_NEAR_ROUNDABOUT;
-        return fresh() && unitValue == UNIT_METERS
-                && e3Value <= (roundabout ? NEAR_ROUNDABOUT_E3 : NEAR_TURN_E3);
+    // ---- the car's speed, and where the near scene starts
+
+    /** km/h, NaN while unknown: read through CarSide at most every SPEED_READ_MS. */
+    float speedKmh(long n) {
+        if (n - speedReadAt >= SPEED_READ_MS) {
+            speedReadAt = n;
+            float v = car == null ? Float.NaN : car.speedKmh();
+            if (v >= 0f && v <= SPEED_MAX_KMH) {
+                speedValue = v;
+                speedOkAt = n;
+                if (!speedSeen && car != null) car.log("Creta cluster display: near scenes follow the car's speed (" + Math.round(v) + " km/h now)");
+                speedSeen = true;
+            } else if (!speedMissed && car != null) {
+                speedMissed = true;
+                car.log("Creta cluster display: no car speed, near scenes at the car's own 300 m (roundabouts 400 m) until there is");
+            }
+        }
+        return n - speedOkAt <= SPEED_FRESH_MS ? speedValue : Float.NaN;
+    }
+
+    /** Where a turn's (or roundabout's) near scene starts at this speed (NaN: the car's own). */
+    static int nearSpan(boolean roundabout, float kmh) {
+        if (!(kmh >= 0f && kmh <= SPEED_MAX_KMH)) return roundabout ? NEAR_ROUNDABOUT_M : NEAR_TURN_M;
+        float m = kmh / 3.6f * (roundabout ? NEAR_ROUNDABOUT_S : NEAR_TURN_S);
+        int lo = roundabout ? NEAR_ROUNDABOUT_MIN_M : NEAR_TURN_MIN_M, hi = roundabout ? NEAR_ROUNDABOUT_MAX_M : NEAR_TURN_MAX_M;
+        return Math.max(lo, Math.min(hi, Math.round(m)));
+    }
+
+    /** Maps' rounding of meters (21-26 Nov: 10 m steps below 295, 50 m steps from there to 975). */
+    static int mapsShown(int m) {
+        if (m < 0) return 0;
+        return m < 295 ? (m + 5) / 10 * 10 : (m + 25) / 50 * 50;
+    }
+
+    /**
+     * The distance to show now, before the hold: Maps' own value when its message is new, then
+     * gliding with the car's speed (Android Auto only, at most GLIDE_MAX_MS on, never below 0,
+     * never above Maps' value).
+     */
+    int glided(long n) {
+        int maps = e3Value / 1000;
+        if (exactM < 0 || unitValue != UNIT_METERS) return maps;
+        long dt = Math.min(Math.max(0L, n - at), GLIDE_MAX_MS);
+        float v = speedKmh(n);
+        if (dt == 0 || !(v > 0f)) return maps;
+        float m = exactM - v / 3.6f * dt / 1000f;
+        return Math.min(maps, mapsShown(Math.max(0, Math.round(m))));
+    }
+
+    /** Never a step back up within BACKSTEP_M while a near scene shows. */
+    private int held(int m) {
+        return shownM >= 0 && m > shownM && m - shownM <= BACKSTEP_M ? shownM : m;
+    }
+
+    /** The near scene's distance now if this step's scene is what went out last, else -1. */
+    private int nearShown() {
+        if (!sentNear || unitValue != UNIT_METERS || !same(stepKey, sentStep)) return -1;
+        return held(glided(now()));
+    }
+
+    private static boolean same(String a, String b) {
+        return a == null ? b == null : a.equals(b);
+    }
+
+    private static boolean roundabout(int type) {
+        return (type & FAMILY_MASK) == FAMILY_ROUNDABOUT || type == TYPE_NEAR_ROUNDABOUT;
+    }
+
+    /** Close enough for this turn's scene (decided once per frame): type is Maps' code mapped, or the scene itself. */
+    boolean near(int type, long n) {
+        if (!turn(type) || !fresh() || unitValue != UNIT_METERS) {
+            release();
+            return false;
+        }
+        int m = glided(n);
+        String key = stepKey != null ? stepKey : "type " + type;
+        if (key.equals(latchKey) && m <= latchSpan + NEAR_REARM_M) return true;
+        boolean rab = roundabout(type);
+        float v = speedKmh(n);
+        int span = nearSpan(rab, v);
+        if (m > span) {
+            release();
+            return false;
+        }
+        boolean bySpeed = !Float.isNaN(v);
+        if (!key.equals(latchKey) && car != null) {
+            car.log("Creta cluster display: " + (rab ? "roundabout" : "turn") + " near scene from " + m + " m ("
+                    + (bySpeed ? Math.round(v) + " km/h: starts at " + span + " m" : "no speed: the car's own " + span + " m") + ")");
+        }
+        if (!key.equals(latchKey)) shownM = -1;
+        latchKey = key;
+        latchSpan = span;
+        latchBySpeed = bySpeed;
+        return true;
+    }
+
+    private void release() {
+        latchKey = null;
+        shownM = -1;
     }
 
     // ---- what the cluster gets
@@ -372,8 +556,8 @@ final class CretaRhd implements TurnDisplay {
     }
 
     /** The scene the car uses this close to a turn. Anything else stays the card. */
-    int nearType(int type) {
-        if (!near(type)) return type;
+    static int nearType(int type, boolean near) {
+        if (!near) return type;
         if (arrow(type)) return TYPE_NEAR_TURN;
         if (type == TYPE_RAMP_RIGHT) return TYPE_NEAR_EXIT_RIGHT;
         if (type == TYPE_RAMP_LEFT) return TYPE_NEAR_EXIT_LEFT;
@@ -384,8 +568,8 @@ final class CretaRhd implements TurnDisplay {
     }
 
     /** The arrow angle for the type Maps gave; call with the type before nearType. */
-    float direction(int type, float fallback) {
-        if (!near(type)) return fallback;
+    static float direction(int type, float fallback, boolean near) {
+        if (!near) return fallback;
         if (type == TYPE_SLIGHT_RIGHT) return SLIGHT_RIGHT_NEAR_DEG;
         if (type == TYPE_SLIGHT_LEFT) return SLIGHT_LEFT_NEAR_DEG;
         if (uTurn(type)) return NEAR_UTURN_DEG;
@@ -397,26 +581,34 @@ final class CretaRhd implements TurnDisplay {
         return scene(type) || dest(type) || (type & FAMILY_MASK) == FAMILY_ROUNDABOUT ? 0 : fallback;
     }
 
-    /** Countdown percent for a turn, the caller's value otherwise. */
-    int bar(int type, int fallback) {
-        if (!turn(type) || fallback > 100) return fallback;
-        if (near(type)) {
-            int m = e3Value / 1000;
-            for (int i = 0; i < BAR_M.length; i++) {
-                if (m <= BAR_M[i]) return (i + 1) * 10;
-            }
+    /**
+     * The bar level at m meters of a near scene: the car's own table, which runs over 400 m,
+     * stretched over the distance this scene started at when that came from the speed (from
+     * 100 where it starts down to 10, the last segment, at the turn: the car keeps one through
+     * 0 m). Speed unknown: the car's own table as it is.
+     */
+    int barLevel(int m) {
+        int x = latchBySpeed && latchSpan > 0 ? Math.round(m * (float) BAR_SPAN_M / latchSpan) : m;
+        for (int i = 0; i < BAR_M.length; i++) {
+            if (x <= BAR_M[i]) return (i + 1) * 10;
         }
-        return 0;
+        return 100;
+    }
+
+    /** Countdown percent for a turn, the caller's value otherwise. */
+    int bar(int type, int fallback, boolean near, int m) {
+        if (!turn(type) || fallback > 100) return fallback;
+        return near ? barLevel(m) : 0;
     }
 
     /** On only for a near scene. An invalid distance (bar 0xfe, err -2) stays invalid. */
-    int barErr(int type, int fallback) {
-        return (!turn(type) || !near(type)) && fallback == 0 ? BAR_OFF : fallback;
+    static int barErr(int type, int fallback, boolean near) {
+        return (!turn(type) || !near) && fallback == 0 ? BAR_OFF : fallback;
     }
 
     /** The bar value for the trap frame if it has to go out now, else -1. */
-    int trapBar(int type, int bar, int err, long nowMs) {
-        int level = turn(type) && near(type) && err == 0 ? bar : 0;
+    int trapBar(int type, int bar, int err, boolean near, long nowMs) {
+        int level = turn(type) && near && err == 0 ? bar : 0;
         if (level == trapLevel && (level == 0 || nowMs - trapAt < TRAP_RESEND_MS)) return -1;
         trapLevel = level;
         trapAt = nowMs;
@@ -427,17 +619,103 @@ final class CretaRhd implements TurnDisplay {
     @Override
     public void send(int type, float direction, float distance, int unit, int bar, int barErr) {
         cancelCompass();
+        lastType = type;
+        lastDirection = direction;
+        lastDistance = distance;
+        lastUnit = unit;
+        lastBar = bar;
+        lastBarErr = barErr;
+        if (staleDistance) {
+            // the new step's distance comes within milliseconds: its frame waits for it
+            if (!staleWaiting) {
+                staleWaiting = true;
+                handler.postDelayed(staleTimeout, STALE_WAIT_MS);
+            }
+            return;
+        }
+        if (staleWaiting) {
+            staleWaiting = false;
+            handler.removeCallbacks(staleTimeout);
+        }
+        render(now(), false);
+    }
+
+    private final Runnable staleTimeout = new Runnable() {
+        @Override
+        public void run() {
+            if (!staleWaiting) return;
+            staleWaiting = false;
+            if (lastType < 0) return;
+            if (car != null) car.log("Creta cluster display: a new step's distance didn't come within " + STALE_WAIT_MS + " ms; its card goes out without it");
+            render(now(), false);
+        }
+    };
+
+    /**
+     * The frame for AaTurns's last request at this moment. From the glide, it goes out only
+     * when the shown distance or the bar changed, with the HUD distance alongside as AaTurns
+     * sends it (the car sends the two together).
+     */
+    private void render(long n, boolean glide) {
+        int type = lastType;
+        float direction = lastDirection;
         if (type == TYPE_NO_DIRECTION) {
             type = TYPE_STRAIGHT;
             direction = 0f;
         }
-        float d = direction(type, direction);
-        int out = nearType(type);
-        int err = barErr(out, barErr);
-        int level = bar(out, bar);
-        cluster.tbtInfo(out, side(out, 65535), d, distance, 0, 0, unit, level, err);
-        int t = trapBar(out, level, err, now());
-        if (t >= 0) trap.bar(t);
+        boolean nr = near(type, n);
+        float d = direction(type, direction, nr);
+        int out = nearType(type, nr);
+        int err = barErr(out, lastBarErr, nr);
+        float distance = lastDistance;
+        int m = -1;
+        if (nr) {
+            m = held(glided(n));
+            if (lastUnit == Cluster.UNIT_M) distance = m;
+        }
+        int level = bar(out, lastBar, nr, m);
+        if (glide && (!nr || (distance == sentDistance && level == sentLevel))) {
+            if (nr) glide(n);
+            return;
+        }
+        cluster.tbtInfo(out, side(out, 65535), d, distance, 0, 0, lastUnit, level, err);
+        if (glide) cluster.tbtSubInfo2C(lastUnit, 0, (int) distance, 0, 0, 0, 0, 0, 0);
+        sentNear = nr;
+        sentStep = stepKey;
+        sentDistance = distance;
+        sentLevel = level;
+        if (nr) shownM = m;
+        int t = trapBar(out, level, err, nr, n);
+        if (t >= 0 && car != null) car.bar(t);
+        if (!glide || !nr) stopGlide();   // Maps' own distance: the glide starts over from it
+        if (nr) glide(n);
+    }
+
+    private final Runnable glideTick = new Runnable() {
+        @Override
+        public void run() {
+            if (!gliding) return;
+            gliding = false;
+            if (lastType < 0 || !fresh()) return;
+            render(now(), true);
+        }
+    };
+
+    /** The next glide frame, while Maps' last distance is recent enough and the car moves. */
+    private void glide(long n) {
+        if (exactM < 0 || n - at >= GLIDE_MAX_MS || !(speedKmh(n) > 0f)) {
+            stopGlide();
+            return;
+        }
+        if (gliding) return;
+        gliding = true;
+        handler.postDelayed(glideTick, GLIDE_TICK_MS);
+    }
+
+    private void stopGlide() {
+        if (!gliding) return;
+        gliding = false;
+        handler.removeCallbacks(glideTick);
     }
 
     /**
@@ -469,6 +747,7 @@ final class CretaRhd implements TurnDisplay {
             rerouting = false;
             return;
         }
+        stopGlide();
         if (rerouting || !fresh()) return;   // not guiding: not ours to touch
         rerouting = true;
         final int id = ++rerouteId;
@@ -491,7 +770,18 @@ final class CretaRhd implements TurnDisplay {
         trapLevel = -1;
         rerouting = false;
         e3Value = -1;
+        exactM = -1;
         destMeters = -1;
+        lastType = -1;
+        sentNear = false;
+        sentDistance = -1f;
+        sentLevel = -1;
+        release();
+        stopGlide();
+        if (staleWaiting) {
+            staleWaiting = false;
+            handler.removeCallbacks(staleTimeout);
+        }
     }
 
     // ---- compass after guidance: the car's heading only, never the phone's
@@ -534,7 +824,8 @@ final class CretaRhd implements TurnDisplay {
         boolean arrived = arrivedAtEnd(toDest, destMeters, now() - destAt);
         routeEnded();
         laneKey = null;
-        final int id = ++compassId;
+        cancelCompass();
+        final int id = compassId;
         final Runnable compass = new Runnable() {
             int sent, tick;
 
@@ -554,6 +845,7 @@ final class CretaRhd implements TurnDisplay {
             handler.post(compass);
             return;
         }
+        if (car != null) car.log("Creta cluster display: arrival screen for " + ARRIVED_HOLD_MS / 1000 + " s, the car navigation's compass held back");
         handler.post(new Runnable() {
             long shown;
 
@@ -561,10 +853,15 @@ final class CretaRhd implements TurnDisplay {
             public void run() {
                 if (id != compassId) return;
                 if (shown >= ARRIVED_HOLD_MS) {
+                    endHold();
                     compass.run();
                     return;
                 }
-                cluster.tbtInfo(TYPE_ARRIVED, 0xffff, 0f, 0f, -3, 0, 15, 0, -1);
+                cluster.tbtInfo((Integer) ARRIVED_FRAME[0], (Integer) ARRIVED_FRAME[1], (Float) ARRIVED_FRAME[2],
+                        (Float) ARRIVED_FRAME[3], (Integer) ARRIVED_FRAME[4], (Integer) ARRIVED_FRAME[5],
+                        (Integer) ARRIVED_FRAME[6], (Integer) ARRIVED_FRAME[7], (Integer) ARRIVED_FRAME[8]);
+                holding = true;
+                if (car != null) car.arrivalHold(ARRIVED_HOLD_MS - shown + ARRIVED_HOLD_MARGIN_MS);
                 shown += ARRIVED_PERIOD_MS;
                 handler.postDelayed(this, ARRIVED_PERIOD_MS);
             }
@@ -578,6 +875,25 @@ final class CretaRhd implements TurnDisplay {
 
     private void cancelCompass() {
         compassId++;
+        endHold();
+    }
+
+    private void endHold() {
+        if (!holding) return;
+        holding = false;
+        if (car != null) car.arrivalHold(0);
+    }
+
+    /**
+     * In the car navigation: its compass frame (updateTBTInfo type 8) while our arrival screen
+     * holds (until holdUntilMs) becomes the arrival frame, so the cluster keeps that screen.
+     * Anything else goes through. True if the frame was changed.
+     */
+    static boolean holdCompass(Object[] args, long nowMs, long holdUntilMs) {
+        if (nowMs >= holdUntilMs || args == null || args.length != ARRIVED_FRAME.length
+                || !(args[0] instanceof Integer) || (Integer) args[0] != TYPE_COMPASS) return false;
+        System.arraycopy(ARRIVED_FRAME, 0, args, 0, ARRIVED_FRAME.length);
+        return true;
     }
 
     // ---- protobuf, just enough for these two messages

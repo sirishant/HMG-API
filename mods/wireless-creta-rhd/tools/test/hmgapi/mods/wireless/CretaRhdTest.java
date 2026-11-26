@@ -23,6 +23,10 @@ public final class CretaRhdTest {
     static Handler h;
     static AaTurns t;
     static List<Integer> traps;
+    /** the car's speed the display reads (NaN: none), the hold messages to the car navigation, the log */
+    static float speed = Float.NaN;
+    static List<Long> holds;
+    static List<String> logs;
 
     static void check(boolean ok, String what) {
         checks++;
@@ -104,18 +108,393 @@ public final class CretaRhdTest {
         c = new Cluster();
         h = new Handler();
         traps = new ArrayList<Integer>();
+        holds = new ArrayList<Long>();
+        logs = new ArrayList<String>();
         t = new AaTurns(new android.content.Context(), c, h);
         java.lang.reflect.Constructor<?> k = Class.forName("hmgapi.mods.creta.CretaRhd").getDeclaredConstructors()[0];
         k.setAccessible(true);
-        Class<?> trapType = Class.forName("hmgapi.mods.creta.CretaRhd$TrapFrame");
-        Object trap = java.lang.reflect.Proxy.newProxyInstance(trapType.getClassLoader(), new Class<?>[] {trapType},
+        Class<?> sideType = Class.forName("hmgapi.mods.creta.CretaRhd$CarSide");
+        Object trap = java.lang.reflect.Proxy.newProxyInstance(sideType.getClassLoader(), new Class<?>[] {sideType},
                 (p, m, a) -> {
                     if ("bar".equals(m.getName())) traps.add((Integer) a[0]);
-                    return null;
+                    if ("arrivalHold".equals(m.getName())) holds.add((Long) a[0]);
+                    if ("log".equals(m.getName())) logs.add((String) a[0]);
+                    return "speedKmh".equals(m.getName()) ? (Object) speed : null;
                 });
         t.display = (TurnDisplay) k.newInstance(new android.content.Context(), c, h, trap);
         t.status(1);
         c.calls.clear();
+    }
+
+    // ---- logged drives (log173: 24 Nov; log138: 20 Nov), numbers only
+
+    /** RACE: 24 Nov 19:37:10-25, log173: a roundabout's last metres, then a slight left whose S came 10 ms before its P (speeds 0-21 km/h) */
+    static final String RACE =
+        "0 V 5; 180 S 33 2 270 1; 190 P 9 10 1 1 2532; 800 V 0; 1250 S 33 2 270 1; 1250 P 8 10 1 1 2531;"
+        +
+        "2230 S 33 2 270 1; 2230 P 8 10 1 1 2531; 3250 S 33 2 270 1; 3250 P 8 10 1 0 2531; 3760 V 5; 4270 S 33 2 270 1;"
+        +
+        "4280 P 6 10 1 0 2529; 4440 V 7; 5120 V 9; 5300 S 33 2 270 1; 5300 P 5 10 1 0 2528; 6120 V 11;"
+        +
+        "6270 S 33 2 270 1; 6270 P 1 0 1 0 2524; 7200 V 9; 7200 S 33 2 270 1; 7200 P 1 0 1 0 2521; 8300 S 5 0 -1 2;"
+        +
+        "8310 P 317 300 1 42 2518; 9240 S 5 0 -1 2; 9240 P 317 300 1 42 2518; 9960 V 11; 10240 S 5 0 -1 2; 10240 P 302 300 1 38 2503;"
+        +
+        "10440 V 12; 11240 V 14; 11290 S 5 0 -1 2; 11290 P 301 300 1 38 2502; 11720 V 15; 12280 S 5 0 -1 2;"
+        +
+        "12280 P 293 290 1 36 2494; 12320 V 16; 13000 V 18; 13240 S 5 0 -1 2; 13240 P 287 290 1 35 2488; 13600 V 19;"
+        +
+        "14230 S 5 0 -1 2; 14230 P 280 280 1 33 2481; 14280 V 21";
+    /** HIGHWAY: 20 Nov, log138: keep right from 1.2 km (speeds 138-156 km/h) */
+    static final String HIGHWAY =
+        "0 S 4 0 -1 1; 0 P 1202 1.2 3 51 145289; 970 S 4 0 -1 1; 970 P 1161 1.2 3 50 145248; 1370 V 152; 1980 S 4 0 -1 1;"
+        +
+        "1980 P 1117 1.1 3 48 145204; 2980 S 4 0 -1 1; 2980 P 1074 1.1 3 46 145161; 3130 V 153; 3330 V 152; 3530 V 153;"
+        +
+        "3980 S 4 0 -1 1; 3990 P 1031 1.0 3 44 145118; 4750 V 155; 5160 S 4 0 -1 1; 5160 P 982 1.0 3 42 145069; 5890 V 156;"
+        +
+        "6140 S 4 0 -1 1; 6150 P 936 950 1 40 145023; 6290 V 155; 6490 V 156; 7190 S 4 0 -1 1; 7200 P 892 900 1 38 144979;"
+        +
+        "8230 S 4 0 -1 1; 8230 P 847 850 1 36 144934; 9250 S 4 0 -1 1; 9260 P 802 800 1 35 144889; 9530 V 155; 10190 S 4 0 -1 1;"
+        +
+        "10200 P 757 750 1 33 144844; 10330 V 153; 11010 V 152; 11350 S 4 0 -1 1; 11350 P 714 700 1 31 144801; 12190 S 4 0 -1 1;"
+        +
+        "12190 P 670 650 1 29 144757; 13170 S 4 0 -1 1; 13170 P 627 650 1 27 144714; 13170 V 150; 14170 S 4 0 -1 1; 14170 P 584 600 1 25 144671;"
+        +
+        "14850 V 149; 15050 V 150; 15190 S 4 0 -1 1; 15190 P 541 550 1 23 144628; 15450 V 149; 16150 S 4 0 -1 1;"
+        +
+        "16160 P 498 500 1 22 144585; 16730 V 148; 16930 V 149; 17210 S 4 0 -1 1; 17230 P 454 450 1 20 144541; 17410 V 148;"
+        +
+        "18150 S 4 0 -1 1; 18160 P 413 400 1 18 144500; 19170 S 4 0 -1 1; 19170 P 370 350 1 16 144457; 19490 V 146; 20170 S 4 0 -1 1;"
+        +
+        "20170 P 327 350 1 14 144414; 21160 S 4 0 -1 1; 21160 P 285 290 1 12 144372; 21460 V 145; 22150 S 4 0 -1 1; 22150 P 243 240 1 11 144330;"
+        +
+        "22540 V 143; 23170 S 4 0 -1 1; 23170 P 201 200 1 9 144288; 23420 V 142; 23620 V 143; 23820 V 142;"
+        +
+        "24150 S 4 0 -1 1; 24150 P 161 160 1 7 144248; 24420 V 141; 24620 V 142; 24900 V 141; 25170 S 4 0 -1 1;"
+        +
+        "25170 P 119 120 1 5 144206; 25900 V 139; 26200 S 4 0 -1 1; 26200 P 80 80 1 3 144167; 27210 S 4 0 -1 1; 27220 P 40 40 1 1 144127;"
+        +
+        "27270 V 138; 27670 V 139; 27980 V 138; 28070 V 139; 28230 S 4 0 -1 1; 28240 P 0 0 1 0 144087;"
+        +
+        "28470 V 138; 28540 V 139; 28740 V 138; 29260 S 4 0 -1 1; 29270 P 14615 15 2 687 144046; 30270 S 4 0 -1 1;"
+        +
+        "30280 P 14577 15 2 685 144008";
+    /** TOWN: 24 Nov, log173: a left turn from 450 m (speeds 8-26 km/h) */
+    static final String TOWN =
+        "0 V 26; 600 V 25; 640 S 7 0 -1 1; 640 P 434 450 1 70 5916; 1650 S 7 0 -1 1; 1660 P 427 450 1 68 5909;"
+        +
+        "2660 S 7 0 -1 1; 2680 P 420 400 1 67 5902; 2750 V 23; 3630 S 7 0 -1 1; 3630 P 413 400 1 66 5895; 3630 V 22;"
+        +
+        "4670 S 7 0 -1 1; 4680 P 407 400 1 65 5889; 4910 V 21; 5670 S 7 0 -1 1; 5670 P 401 400 1 64 5883; 5720 V 19;"
+        +
+        "6190 V 18; 6650 S 7 0 -1 1; 6650 P 395 400 1 63 5877; 6800 V 16; 7270 V 15; 7700 S 7 0 -1 1;"
+        +
+        "7710 P 390 400 1 62 5872; 8470 V 14; 8660 S 7 0 -1 1; 8660 P 384 400 1 61 5866; 8750 V 12; 9630 S 7 0 -1 1;"
+        +
+        "9630 P 381 400 1 60 5863; 9750 V 11; 10030 V 9; 10710 S 7 0 -1 1; 10710 P 377 400 1 59 5859; 11110 V 11;"
+        +
+        "11510 V 12; 11690 S 7 0 -1 1; 11690 P 374 350 1 59 5856; 11710 V 14; 12120 V 15; 12680 S 7 0 -1 1;"
+        +
+        "12690 P 370 350 1 58 5852; 12800 V 16; 13190 V 18; 13600 V 19; 13690 S 7 0 -1 1; 13690 P 366 350 1 57 5848;"
+        +
+        "14080 V 21; 14690 S 7 0 -1 1; 14690 P 359 350 1 56 5841; 14870 V 22; 15670 S 7 0 -1 1; 15670 P 353 350 1 55 5835;"
+        +
+        "16630 V 23; 16680 S 7 0 -1 1; 16680 P 347 350 1 54 5829; 17620 S 7 0 -1 1; 17630 P 339 350 1 53 5821; 17710 V 25;"
+        +
+        "18610 S 7 0 -1 1; 18620 P 333 350 1 52 5815; 19000 V 23; 19710 S 7 0 -1 1; 19710 P 325 350 1 51 5807; 20700 S 7 0 -1 1;"
+        +
+        "20710 P 319 300 1 50 5801; 21550 V 25; 21740 S 7 0 -1 1; 21740 P 313 300 1 49 5795; 22690 S 7 0 -1 1; 22700 P 305 300 1 48 5787;"
+        +
+        "23700 S 7 0 -1 1; 23700 P 304 300 1 45 5786; 24700 S 7 0 -1 1; 24700 P 291 290 1 44 5773; 25110 V 23; 25650 S 7 0 -1 1;"
+        +
+        "25650 P 285 290 1 43 5767; 26710 S 7 0 -1 1; 26720 P 278 280 1 42 5760; 27650 S 7 0 -1 1; 27650 P 271 270 1 41 5753; 27670 V 22;"
+        +
+        "28610 S 7 0 -1 1; 28620 P 264 260 1 40 5746; 29680 S 7 0 -1 1; 29680 P 257 260 1 39 5739; 30650 S 7 0 -1 1; 30650 P 250 250 1 38 5732;"
+        +
+        "31680 S 7 0 -1 1; 31680 P 244 240 1 37 5726; 32690 S 7 0 -1 1; 32690 P 236 240 1 36 5718; 33470 V 21; 33680 S 7 0 -1 1;"
+        +
+        "33680 P 230 230 1 35 5712; 34680 S 7 0 -1 1; 34680 P 223 220 1 34 5705; 34750 V 19; 35640 V 18; 35680 S 7 0 -1 1;"
+        +
+        "35680 P 217 220 1 33 5699; 36440 V 16; 36650 S 7 0 -1 1; 36650 P 212 210 1 32 5694; 37110 V 15; 37660 S 7 0 -1 1;"
+        +
+        "37660 P 207 210 1 32 5689; 38600 V 16; 38650 S 7 0 -1 1; 38650 P 202 200 1 31 5684; 39200 V 18; 39670 S 7 0 -1 1;"
+        +
+        "39670 P 197 200 1 30 5679; 39670 V 19; 40680 S 7 0 -1 1; 40680 P 192 190 1 29 5674; 41170 V 18; 41630 S 7 0 -1 1;"
+        +
+        "41630 P 187 190 1 28 5669; 41770 V 16; 42730 S 7 0 -1 1; 42730 P 181 180 1 27 5663; 43050 V 15; 43330 V 14;"
+        +
+        "43640 S 7 0 -1 1; 43710 P 177 180 1 27 5659; 43930 V 12; 44330 V 11; 44590 S 7 0 -1 1; 44590 P 174 170 1 26 5656;"
+        +
+        "44610 V 12; 45020 V 14; 45220 V 15; 45610 V 16; 45680 S 7 0 -1 1; 45680 P 170 170 1 26 5652;"
+        +
+        "45890 V 18; 46290 V 19; 46630 S 7 0 -1 1; 46630 P 165 170 1 25 5647; 46690 V 21; 47170 V 22;"
+        +
+        "47580 S 7 0 -1 1; 47580 P 159 160 1 24 5641; 47770 V 23; 48640 S 7 0 -1 1; 48640 P 152 150 1 23 5634; 49680 S 7 0 -1 1;"
+        +
+        "49690 P 146 150 1 22 5628; 50710 S 7 0 -1 1; 50710 P 139 140 1 21 5621; 51690 S 7 0 -1 1; 51700 P 132 130 1 20 5614; 52680 S 7 0 -1 1;"
+        +
+        "52680 P 124 120 1 19 5606; 52690 V 25; 53650 S 7 0 -1 1; 53660 P 117 120 1 18 5599; 54620 S 7 0 -1 1; 54620 P 110 110 1 17 5592;"
+        +
+        "54850 V 23; 55650 S 7 0 -1 1; 55650 P 105 110 1 16 5587; 56130 V 22; 56610 S 7 0 -1 1; 56610 P 96 100 1 14 5578;"
+        +
+        "57660 S 7 0 -1 1; 57670 P 90 90 1 13 5572; 58630 S 7 0 -1 1; 58630 P 83 80 1 12 5565; 59600 S 7 0 -1 1; 59600 P 76 80 1 11 5558;"
+        +
+        "59970 V 21; 60690 S 7 0 -1 1; 60690 P 71 70 1 11 5553; 61650 V 19; 61670 S 7 0 -1 1; 61670 P 64 60 1 9 5546;"
+        +
+        "62530 V 18; 62610 S 7 0 -1 1; 62610 P 57 60 1 8 5539; 63330 V 16; 63620 S 7 0 -1 1; 63620 P 52 50 1 8 5534;"
+        +
+        "64410 V 15; 64640 S 7 0 -1 1; 64640 P 47 50 1 7 5529; 64890 V 16; 65630 S 7 0 -1 1; 65640 P 42 40 1 6 5524;"
+        +
+        "65890 V 15; 66640 S 7 0 -1 1; 66640 P 38 40 1 5 5520; 67670 S 7 0 -1 1; 67680 P 33 30 1 5 5515; 68620 S 7 0 -1 1;"
+        +
+        "68620 P 28 30 1 4 5510; 68730 V 14; 69620 S 7 0 -1 1; 69620 P 24 20 1 3 5506; 69930 V 11; 70420 V 9;"
+        +
+        "70660 S 7 0 -1 1; 70660 P 20 20 1 3 5502; 71010 V 8; 71660 S 7 0 -1 1; 71670 P 18 20 1 2 5500; 71890 V 9;"
+        +
+        "72650 S 7 0 -1 1; 72650 P 15 20 1 2 5497; 73170 V 11; 73650 S 7 0 -1 1; 73650 P 11 10 1 1 5493; 74670 S 7 0 -1 1;"
+        +
+        "74680 P 6 10 1 1 5488; 74850 V 12; 75610 S 7 0 -1 1; 75610 P 1 0 1 0 5483; 76130 V 14; 76620 S 7 0 -1 1;"
+        +
+        "76620 P 1 0 1 0 5477; 77660 S 7 0 -1 2; 77660 P 376 400 1 65 5473";
+    /** ROUNDABOUT: 24 Nov, log173: a roundabout from 440 m (speeds 9-63 km/h) */
+    static final String ROUNDABOUT =
+        "0 V 59; 200 V 60; 400 V 62; 450 S 33 1 90 1; 450 P 366 350 1 50 1970; 600 V 63;"
+        +
+        "1460 S 33 1 90 1; 1460 P 352 350 1 48 1956; 1680 V 62; 2160 V 60; 2440 S 33 1 90 1; 2440 P 334 350 1 46 1938;"
+        +
+        "2570 V 59; 2970 V 57; 3170 V 56; 3240 V 54; 3450 S 33 1 90 1; 3450 P 317 300 1 43 1921;"
+        +
+        "3640 V 52; 3840 V 50; 4040 V 47; 4240 V 46; 4440 S 33 1 90 1; 4440 P 302 300 1 41 1906;"
+        +
+        "4440 V 45; 4520 V 43; 4720 V 42; 4920 V 40; 5120 V 39; 5320 V 38;"
+        +
+        "5480 S 33 1 90 1; 5480 P 286 290 1 39 1890; 5520 V 36; 5720 V 35; 6400 V 33; 6550 S 33 1 90 1;"
+        +
+        "6550 P 279 280 1 38 1883; 7470 S 33 1 90 1; 7470 P 267 270 1 36 1871; 8540 S 33 1 90 1; 8540 P 257 260 1 35 1861; 9470 S 33 1 90 1;"
+        +
+        "9470 P 248 250 1 34 1852; 9640 V 32; 9840 V 33; 10040 V 32; 10470 S 33 1 90 1; 10470 P 239 240 1 32 1843;"
+        +
+        "11320 V 31; 11470 S 33 1 90 1; 11470 P 231 230 1 31 1835; 11720 V 29; 12120 V 28; 12400 V 25;"
+        +
+        "12480 S 33 1 90 1; 12480 P 221 220 1 30 1825; 12800 V 23; 13200 V 22; 13400 V 21; 13490 S 33 1 90 1;"
+        +
+        "13490 P 216 220 1 29 1820; 13680 V 19; 13910 V 18; 14080 V 16; 14280 V 15; 14490 S 33 1 90 1;"
+        +
+        "14500 P 210 210 1 28 1814; 14680 V 14; 15170 V 12; 15490 S 33 1 90 1; 15490 P 205 210 1 28 1809; 15560 V 11;"
+        +
+        "16040 V 9; 16440 V 11; 16550 S 33 1 90 1; 16560 P 202 200 1 27 1806; 17240 V 12; 17490 S 33 1 90 1;"
+        +
+        "17490 P 199 200 1 27 1803; 17720 V 14; 17920 V 16; 18120 V 18; 18490 S 33 1 90 1; 18500 P 194 190 1 26 1798;"
+        +
+        "18520 V 19; 19000 V 21; 19540 S 33 1 90 1; 19540 P 189 190 1 25 1793; 19600 V 22; 19800 V 23;"
+        +
+        "20480 V 25; 20490 S 33 1 90 1; 20490 P 182 180 1 25 1786; 21370 V 23; 21530 S 33 1 90 1; 21530 P 176 180 1 24 1780;"
+        +
+        "21570 V 25; 22500 S 33 1 90 1; 22500 P 168 170 1 23 1772; 22640 V 23; 23510 S 33 1 90 1; 23510 P 161 160 1 22 1765;"
+        +
+        "24120 V 22; 24510 S 33 1 90 1; 24520 P 154 150 1 21 1758; 24520 V 21; 25510 S 33 1 90 1; 25520 P 149 150 1 20 1753;"
+        +
+        "25800 V 19; 26280 V 18; 26470 S 33 1 90 1; 26480 P 143 140 1 19 1747; 27080 V 16; 27480 S 33 1 90 1;"
+        +
+        "27480 P 138 140 1 18 1742; 27770 V 15; 28170 V 16; 28500 S 33 1 90 1; 28510 P 134 130 1 18 1738; 28840 V 18;"
+        +
+        "29520 S 33 1 90 1; 29520 P 129 130 1 17 1733; 29840 V 19; 30510 S 33 1 90 1; 30510 P 123 120 1 16 1727; 30520 V 21;"
+        +
+        "31480 S 33 1 90 1; 31490 P 117 120 1 16 1721; 31600 V 22; 32470 S 33 1 90 1; 32470 P 110 110 1 15 1714; 32690 V 23;"
+        +
+        "32880 V 25; 33080 V 26; 33280 V 28; 33480 V 29; 33490 S 33 1 90 1; 33490 P 102 100 1 14 1706;"
+        +
+        "33680 V 31; 33980 V 32; 34180 V 33; 34520 S 33 1 90 1; 34520 P 94 90 1 12 1698; 34580 V 35;"
+        +
+        "34780 V 36; 35180 V 38; 35460 V 39; 35510 S 33 1 90 1; 35510 P 84 80 1 11 1688; 36060 V 40;"
+        +
+        "36460 V 42; 36510 S 33 1 90 1; 36510 P 73 70 1 9 1677; 37510 S 33 1 90 1; 37510 P 61 60 1 8 1665; 37740 V 43;"
+        +
+        "37820 V 42; 38020 V 43; 38420 V 42; 38540 S 33 1 90 1; 38540 P 49 50 1 6 1653; 39020 V 40;"
+        +
+        "39300 V 39; 39450 S 33 1 90 1; 39450 P 37 40 1 5 1641; 39700 V 38; 39900 V 36; 40100 V 35;"
+        +
+        "40480 S 33 1 90 1; 40480 P 23 20 1 3 1627; 40580 V 33; 41180 V 32; 41380 V 33; 41510 S 33 1 90 1;"
+        +
+        "41510 P 16 20 1 2 1620; 42060 V 35; 42490 S 33 1 90 1; 42490 P 5 10 1 0 1609; 42860 V 36; 43520 S 9 0 -1 2;"
+        +
+        "43530 P 251 250 1 31 1597";
+    // ---- replays: "ms S type side angle road" (Maps' step; the road a number, names stay out of the
+    // repository), "ms P meters shown unit seconds dest" (Maps' distance), "ms V km/h" (the car's speed)
+
+    /** one tbt frame as it went out: ms, type, distance, bar, bar err, Maps' step (counted from 1), unit */
+    static List<float[]> sent;
+    static int stepNo;
+
+    static int[] evSide(int mapsType) {
+        switch (mapsType) {
+            case 3: case 5: return new int[] {SLIGHT, LEFT};
+            case 4: case 6: return new int[] {SLIGHT, RIGHT};
+            case 7: return new int[] {TURN, LEFT};
+            case 8: return new int[] {TURN, RIGHT};
+            case 9: return new int[] {SHARP, LEFT};
+            case 10: return new int[] {SHARP, RIGHT};
+            case 12: return new int[] {U_TURN, RIGHT};
+            case 33: return new int[] {RAB, UNSPEC};
+            default: return new int[] {12, UNSPEC};
+        }
+    }
+
+    static void replay(String data) throws Exception {
+        newRoute();
+        sent = new ArrayList<float[]>();
+        speed = Float.NaN;
+        stepNo = 0;
+        long base = 5000000;
+        android.os.SystemClock.virtual = base;
+        String lastStep = null;
+        for (String ev : data.split(";")) {
+            String[] f = ev.trim().split(" ");
+            long ms = base + Long.parseLong(f[0]);
+            for (long d = h.nextDue(); d <= ms; d = h.nextDue()) {
+                h.runTo(d);
+                collect(d - base);
+            }
+            h.runTo(ms);
+            if (f[1].equals("V")) {
+                speed = Float.parseFloat(f[2]);
+            } else if (f[1].equals("S")) {
+                int type = Integer.parseInt(f[2]), side = Integer.parseInt(f[3]), angle = Integer.parseInt(f[4]);
+                String man = vf(1, type) + (side != 0 ? vf(2, side) : "") + (angle >= 0 ? vf(3, angle) : "");
+                String s = ld(1, ld(1, man) + ld(2, text("R" + f[5])));
+                t.nextTurn("S " + (s.length() / 2) + " " + s, 0, 33, 0, 0);
+                String key = type + " " + side + " " + angle + " " + f[5];
+                if (!key.equals(lastStep)) {   // the library's turn callback comes on a new step only (1 frame a second)
+                    stepNo++;
+                    int[] es = evSide(type);
+                    t.nextTurn("R" + f[5], es[1], es[0], Math.max(angle, 0), 0);
+                    lastStep = key;
+                }
+            } else {
+                int m = Integer.parseInt(f[2]), unit = Integer.parseInt(f[4]), dest = Integer.parseInt(f[6]);
+                String p = ld(1, ld(1, dist(m, f[3], unit)) + vf(2, Integer.parseInt(f[5])))
+                        + (dest >= 0 ? ld(2, ld(1, dist(dest, "" + dest, METERS))) : "");
+                t.nextTurn("P " + (p.length() / 2) + " " + p, 0, 33, 0, 0);
+                t.nextTurnDistance(m, Integer.parseInt(f[5]), Math.round(Float.parseFloat(f[3]) * 1000), unit);
+            }
+            collect(ms - base);
+        }
+        long end = android.os.SystemClock.virtual + 2000;
+        for (long d = h.nextDue(); d <= end; d = h.nextDue()) {
+            h.runTo(d);
+            collect(d - base);
+        }
+        android.os.SystemClock.virtual = -1;
+    }
+
+    static void collect(long ms) {
+        for (String l : c.calls) {
+            if (!l.startsWith("tbt ")) continue;
+            String[] p = l.split(" ");
+            sent.add(new float[] {ms, Integer.parseInt(p[1]), Float.parseFloat(p[4]), Integer.parseInt(p[8]), Integer.parseInt(p[9]), stepNo,
+                    Integer.parseInt(p[7])});
+        }
+        c.calls.clear();
+    }
+
+    /** the frames from ms on, up to (not with) the first of another maneuver's type, or all */
+    static List<float[]> from(long ms) {
+        List<float[]> o = new ArrayList<float[]>();
+        for (float[] f : sent) if (f[0] >= ms) o.add(f);
+        return o;
+    }
+
+    /** A near scene, once on, stays on with a bar that only goes down, never 0, at most 4 frames in any second. */
+    static void approach(String what, List<float[]> all, int nearType, int startM) {
+        int first = -1;
+        for (int i = 0; i < all.size(); i++) if (all.get(i)[1] == nearType) { first = i; break; }
+        check(first >= 0, what + ": a near scene");
+        if (first < 0) return;
+        // its step's frames only, up to Maps' next maneuver (the same step again on a highway: km, or up by 100 m)
+        List<float[]> fs = new ArrayList<float[]>();
+        float prev = 1e9f;
+        boolean on = false;
+        for (float[] f : all) {
+            if (f[5] != all.get(first)[5]) continue;
+            on |= f == all.get(first);
+            if (on && (f[6] != 0 || f[2] > prev + 100)) break;
+            fs.add(f);
+            prev = f[2];
+        }
+        for (int i = 0; i < fs.size(); i++) if (fs.get(i)[1] == nearType) { first = i; break; }
+        eq(Math.round(fs.get(first)[2]), startM, what + ": where it starts");
+        eq(Math.round(fs.get(first)[3]), 100, what + ": its bar starts full");
+        float lastBar = 101, lastM = 1e9f;
+        boolean stays = true, down = true, never0 = true, distDown = true;
+        for (int i = first; i < fs.size(); i++) {
+            float[] f = fs.get(i);
+            stays &= f[1] == nearType;
+            down &= f[3] <= lastBar;
+            never0 &= f[3] >= 10 && f[4] == 0;
+            distDown &= f[2] <= lastM && f[2] >= 0;
+            lastBar = f[3];
+            lastM = f[2];
+        }
+        check(stays, what + ": the scene stays on to the turn (no card in between)");
+        check(down, what + ": the bar only goes down");
+        check(never0, what + ": the bar is never off or empty");
+        check(distDown, what + ": the shown distance never goes back up, never below 0");
+        check(lastBar == 10, what + ": the last segment at the turn (" + lastBar + ")");
+        int maxPerSecond = 0;
+        for (float[] a : fs.subList(first, fs.size())) {
+            int n = 0;
+            for (float[] b : fs.subList(first, fs.size())) n += b[0] >= a[0] && b[0] < a[0] + 1000 ? 1 : 0;
+            maxPerSecond = Math.max(maxPerSecond, n);
+        }
+        check(maxPerSecond <= 5, what + ": at most Maps' frame and 4 glided ones in a second (" + maxPerSecond + ")");
+    }
+
+    static void replayChecks() throws Exception {
+        // the step race of 24 Nov 19:37:18 (1.3.9 sent the new step's far card at 0 m for 30 ms)
+        replay(RACE);
+        boolean none = true, zeroCard = false;
+        for (float[] f : sent) {
+            none &= !(f[0] >= 8300 && f[0] < 8310);
+            zeroCard |= f[0] >= 8300 && f[1] >= 0x40 && f[2] == 0f;
+        }
+        check(none, "race: nothing between the new step and its distance");
+        check(!zeroCard, "race: no card at 0 m");
+        List<float[]> after = from(8310);
+        check(!after.isEmpty() && after.get(0)[1] == 0x47 && after.get(0)[2] == 300f,
+                "race: its distance, its card: slight left at 300 m (11 km/h: the scene from 150 m) " + (after.isEmpty() ? "" : after.get(0)[1] + " " + after.get(0)[2]));
+        boolean rabNear = false;
+        for (float[] f : sent) rabNear |= f[0] < 8300 && f[1] == 0x21;
+        check(rabNear, "race: the roundabout before it in its scene to the end");
+        // the highway: from 600 m at 150 km/h (1.3.9: 300 m, 7 s before)
+        replay(HIGHWAY);
+        approach("highway, keep right at 150 km/h", sent, 0x0d, 600);
+        int frames = 0;
+        for (float[] f : sent) frames += f[1] == 0x0d ? 1 : 0;
+        check(frames >= 2 * 13, "highway: glided frames between Maps' 13 messages (" + frames + " scene frames)");
+        // town: a left turn at 8-26 km/h, slowing and stopping on the way (unlatched it would flip)
+        replay(TOWN);
+        approach("town, left at 8-26 km/h", sent, 0x0d, 150);
+        // a roundabout, braking from 63 to 9 km/h and on again
+        replay(ROUNDABOUT);
+        List<float[]> rab = new ArrayList<float[]>();
+        for (float[] f : sent) if (f[1] == 0x21 || f[1] >= 0xc0) rab.add(f);
+        approach("roundabout at 9-63 km/h", rab, 0x21, rabStart(ROUNDABOUT));
+    }
+
+    /** where the roundabout's scene must start in this replay: the first Maps distance within its span at the speed then */
+    static int rabStart(String data) {
+        float v = Float.NaN;
+        for (String ev : data.split(";")) {
+            String[] f = ev.trim().split(" ");
+            if (f[1].equals("V")) v = Float.parseFloat(f[2]);
+            if (f[1].equals("P") && f[4].equals("1")) {
+                int m = Math.round(Float.parseFloat(f[3]));
+                int s = Float.isNaN(v) ? 400 : Math.max(200, Math.min(800, Math.round(v / 3.6f * 20f)));
+                if (m <= s) return m;
+            }
+        }
+        return -1;
     }
 
     public static void main(String[] a) throws Exception {
@@ -374,7 +753,8 @@ public final class CretaRhdTest {
         step(8);
         t.nextTurn("Next", RIGHT, TURN, 0, 0);
         String f0 = tbt();
-        check(f0 != null && !f0.startsWith("tbt 13 "), "new step, its distance not here yet: no near scene (" + f0 + ")");
+        // 1.4.0: no frame at all until its distance (1.3.9 sent the far card, at 0 m once: 24 Nov 19:37:18)
+        check(f0 == null, "new step, its distance not here yet: no frame, neither near scene nor 0 m card (" + f0 + ")");
         second(TURN, RIGHT, 0, "Next", 250, "250", METERS, 5000);
         check(tbt().startsWith("tbt 13 "), "its distance arrives (250 m): near scene");
         step(8);
@@ -491,6 +871,197 @@ public final class CretaRhdTest {
         check((Boolean) ae.invoke(null, true, 100, 0L) && !(Boolean) ae.invoke(null, true, 101, 0L), "100 m is the limit");
         check(!(Boolean) ae.invoke(null, true, 50, 10001L), "a stale distance doesn't count");
         check(!(Boolean) ae.invoke(null, false, 50, 0L) && !(Boolean) ae.invoke(null, true, -1, 0L), "not to the destination, or no distance: no");
+
+
+        // ---- 1.4.0: where the near scene starts follows the car's speed
+        java.lang.reflect.Method span = Class.forName("hmgapi.mods.creta.CretaRhd").getDeclaredMethod("nearSpan", boolean.class, float.class);
+        span.setAccessible(true);
+        int[][] spans = {
+            // km/h x10, turn, roundabout: 15 s / 20 s ahead, 150-600 m / 200-800 m; the car's own 300/400 at 72 km/h
+            {0, 150, 200}, {200, 150, 200}, {360, 150, 200}, {500, 208, 278}, {720, 300, 400}, {1000, 417, 556},
+            {1440, 600, 800}, {2000, 600, 800}};
+        for (int[] s : spans) {
+            eq(span.invoke(null, false, s[0] / 10f), s[1], "turn's near scene at " + s[0] / 10 + " km/h");
+            eq(span.invoke(null, true, s[0] / 10f), s[2], "roundabout's near scene at " + s[0] / 10 + " km/h");
+        }
+        eq(span.invoke(null, false, Float.NaN), 300, "no speed: the car's own 300 m");
+        eq(span.invoke(null, true, Float.NaN), 400, "no speed: the car's own 400 m for a roundabout");
+        eq(span.invoke(null, false, -1f), 300, "a negative speed is no speed");
+        eq(span.invoke(null, false, 300f), 300, "an impossible speed is no speed");
+        java.lang.reflect.Method shownM = Class.forName("hmgapi.mods.creta.CretaRhd").getDeclaredMethod("mapsShown", int.class);
+        shownM.setAccessible(true);
+        int[][] rounding = {{0, 0}, {4, 0}, {5, 10}, {294, 290}, {295, 300}, {324, 300}, {325, 350}, {627, 650}, {974, 950}};
+        for (int[] r : rounding) eq(shownM.invoke(null, r[0]), r[1], "Maps' rounding of " + r[0] + " m");
+
+        // on the highway it starts earlier, its bar over the distance it started at
+        newRoute();
+        speed = 100f;   // 417 m
+        second(TURN, LEFT, 0, "Main", 450, "450", METERS, 5000);
+        frame("left at 450, 100 km/h: still the card", 0x46, 65535, 270, 0, -1);
+        second(TURN, LEFT, 0, "Main", 400, "400", METERS, 5000);
+        frame("left at 400, 100 km/h: the scene (1.3.9: the card until 300)", 0x0d, 0, 270, 100, 0);
+        check(logs.toString().contains("near scene from 400 m (100 km/h: starts at 417 m)"), "the start is logged with the speed " + logs);
+        second(TURN, LEFT, 0, "Main", 210, "210", METERS, 5000);
+        frame("left at 210 of 417: the table's 201 m, bar 60", 0x0d, 0, 270, 60, 0);
+        // the car slows down for the turn: the scene stays (a 20 km/h start would be 150 m)
+        speed = 20f;
+        Thread.sleep(510);
+        second(TURN, LEFT, 0, "Main", 200, "200", METERS, 5000);
+        frame("slowed to 20 km/h at 200 m: the scene stays on", 0x0d, 0, 270, 50, 0);
+        second(TURN, LEFT, 0, "Main", 10, "10", METERS, 5000);
+        frame("at the turn: the last segment", 0x0d, 0, 270, 10, 0);
+        // Maps' distance jumps up (the next maneuver of the same step, a missed turn): card again
+        second(TURN, LEFT, 0, "Main", 450, "450", METERS, 5000);
+        frame("same step, up to 450 (within 50 m of 417): the scene stays", 0x0d, 0, 270, 100, 0);
+        second(TURN, LEFT, 0, "Main", 500, "500", METERS, 5000);
+        frame("same step, distance up to 500 at 20 km/h: the card", 0x46, 65535, 270, 0, -1);
+        // in town it starts later
+        newRoute();
+        speed = 30f;   // 150 m
+        second(TURN, RIGHT, 0, "Main", 300, "300", METERS, 5000);
+        frame("right at 300, 30 km/h: the card (1.3.9: the scene)", 0x43, 65535, 90, 0, -1);
+        second(TURN, RIGHT, 0, "Main", 160, "160", METERS, 5000);
+        frame("right at 160, 30 km/h: still the card", 0x43, 65535, 90, 0, -1);
+        second(TURN, RIGHT, 0, "Main", 150, "150", METERS, 5000);
+        frame("right at 150, 30 km/h: the scene, full bar", 0x0d, 0, 90, 100, 0);
+        second(TURN, RIGHT, 0, "Main", 30, "30", METERS, 5000);
+        frame("right at 30 of 150: the table's 80 m, bar 20", 0x0d, 0, 90, 20, 0);
+        second(RAB, UNSPEC, 90, "Main", 200, "200", METERS, 5000);
+        frame("roundabout at 200, 30 km/h: the scene (20 s ahead, at least 200 m)", 0x21, 0, 270, 100, 0);
+        newRoute();
+        speed = 144f;
+        second(RAB, UNSPEC, 90, "Main", 850, "850", METERS, 5000);
+        frame("roundabout at 850, 144 km/h: the card", 0xc9, 0, 270, 0, -1);
+        second(RAB, UNSPEC, 90, "Main", 800, "800", METERS, 5000);
+        frame("roundabout at 800, 144 km/h: the scene, at most 800 m", 0x21, 0, 270, 100, 0);
+        newRoute();
+        speed = Float.NaN;
+        second(TURN, LEFT, 0, "Main", 300, "300", METERS, 5000);
+        frame("no speed: the car's own 300 m and bar", 0x0d, 0, 270, 80, 0);
+        check(logs.toString().contains("no speed: the car's own 300 m") && logs.toString().contains("no car speed"), "no speed is logged " + logs);
+
+        // ---- between Maps' messages the distance glides with the speed (test clock)
+        android.os.SystemClock.virtual = 1000000;
+        newRoute();
+        speed = 36f;   // 10 m/s
+        step(7);
+        second(TURN, LEFT, 0, "Main", 140, "140", METERS, 5000);
+        c.calls.clear();
+        h.runTo(1000250);
+        h.runTo(1000500);
+        check(tbt() == null, "140 m, 10 m/s: 138 and 135 still show 140, nothing sent");
+        h.runTo(1000750);
+        List<String> glide = new ArrayList<String>(c.calls);
+        String g = tbt();
+        check(g != null && g.startsWith("tbt 13 0 270.0 130.0 0 0 0 90 0"), "after 0.75 s: 130 m, bar 90, the scene's frame (" + g + ")");
+        check(glide.contains("2c 0 0 130 0 0 0 0 0 0"), "with the HUD distance beside it, as the car sends them " + glide);
+        check(traps.get(traps.size() - 1) == 90, "and the bar's trap frame " + traps);
+        h.runTo(1001500);
+        check(tbt() == null, "1.0-1.5 s: 130 still");
+        h.runTo(1003000);
+        eq(h.pending(), 0, "1.5 s after Maps' last distance: no more glide");
+        check(tbt() == null, "no frame past 1.5 s");
+        // Maps' next distance resets it; one step back up is held
+        android.os.SystemClock.virtual = 1003100;
+        step(7);
+        second(TURN, LEFT, 0, "Main", 138, "140", METERS, 5000);
+        check(tbt().startsWith("tbt 13 0 270.0 130.0 "), "Maps says 140 after 130 was shown: 130 held");
+        android.os.SystemClock.virtual = 1004100;
+        step(7);
+        second(TURN, LEFT, 0, "Main", 121, "120", METERS, 5000);
+        check(tbt().startsWith("tbt 13 0 270.0 120.0 "), "Maps' next distance is shown as it is");
+        // never below 0 (20 m/s, 4 m to go)
+        speed = 72f;
+        android.os.SystemClock.virtual = 1005100;
+        step(7);
+        second(TURN, LEFT, 0, "Main", 4, "0", METERS, 5000);
+        c.calls.clear();
+        h.runTo(1006600);
+        int zeroes = 0;
+        for (String l : c.calls) {
+            if (!l.startsWith("tbt ")) continue;
+            check(Float.parseFloat(l.split(" ")[4]) >= 0f, "never below 0: " + l);
+            zeroes++;
+        }
+        check(zeroes == 0, "at 0 m nothing more to glide (" + zeroes + ")");
+        // a new step stops it at once: no frame until its distance, none glided
+        android.os.SystemClock.virtual = 1007000;
+        step(7);
+        second(TURN, LEFT, 0, "Main", 200, "200", METERS, 5000);
+        c.calls.clear();
+        step(8);
+        h.runTo(1007900);
+        check(tbt() == null, "new step: nothing glided across it");
+        second(TURN, RIGHT, 0, "Next", 140, "140", METERS, 5000);
+        check(tbt().startsWith("tbt 13 0 90.0 140.0 "), "its distance: its scene");
+        // the step's distance never comes: after 1 s its card goes out anyway
+        step(9);
+        t.nextTurn("Third", LEFT, TURN, 0, 0);
+        check(tbt() == null, "a step without its distance: held");
+        h.runTo(1009500);
+        String late = tbt();
+        check(late != null && late.startsWith("tbt 70 "), "after 1 s: its card (" + late + ")");
+        check(logs.toString().contains("didn't come within 1000 ms"), "and the log says so");
+        // a route's first step waits for its distance as well
+        newRoute();
+        step(7);
+        t.nextTurn("First", LEFT, TURN, 0, 0);
+        check(tbt() == null, "first step, no distance yet: nothing (the library's 0 m)");
+        second(TURN, LEFT, 0, "First", 900, "900", METERS, 5000);
+        check(tbt().startsWith("tbt 70 65535 270.0 900.0 "), "its distance: its card at 900 m");
+        // no speed, no glide; far, no glide
+        newRoute();
+        speed = Float.NaN;
+        second(TURN, LEFT, 0, "Main", 250, "250", METERS, 5000);
+        eq(h.pending(), 0, "no speed: no glide");
+        speed = 50f;
+        second(TURN, LEFT, 0, "Main", 900, "900", METERS, 5000);
+        eq(h.pending(), 0, "far: no glide");
+        // CarPlay gives no exact meters: no glide
+        t.display.position(200, 900);
+        t.display.send(0x43, 90f, 200f, 0, 32, 0);
+        eq(h.pending(), 0, "CarPlay: no glide");
+        android.os.SystemClock.virtual = -1;
+
+        // ---- the arrival screen: the car navigation's compass is held back for its 8 s
+        newRoute();
+        step(41);
+        second(DEST, UNSPEC, 0, "", 50, "50", METERS, 50);
+        c.calls.clear();
+        t.status(2);
+        eq(holds.toString(), "[9000]", "arrival screen: the car navigation holds its compass 8 s (and 1 s to spare)");
+        for (int k = 0; k < 8; k++) {
+            Runnable r = h.delayed;
+            h.delayed = null;
+            r.run();
+        }
+        eq(holds.toString(), "[9000, 8000, 7000, 6000, 5000, 4000, 3000, 2000, 0]", "renewed each second, ended with the screen");
+        check(logs.toString().contains("arrival screen for 8 s"), "logged");
+        newRoute();
+        step(41);
+        second(DEST, UNSPEC, 0, "", 50, "50", METERS, 50);
+        t.status(2);
+        t.status(1);
+        second(TURN, LEFT, 0, "Main", 900, "900", METERS, 5000);
+        eq(holds.toString(), "[9000, 0]", "a new route during the screen ends the hold at once");
+        newRoute();
+        second(TURN, LEFT, 0, "Main", 80, "80", METERS, 5000);
+        t.status(2);
+        eq(holds.size(), 0, "no arrival screen: no hold");
+        java.lang.reflect.Method hc = Class.forName("hmgapi.mods.creta.CretaRhd").getDeclaredMethod("holdCompass", Object[].class, long.class, long.class);
+        hc.setAccessible(true);
+        Object[] compassArgs = {8, 0, 247.5f, 0f, 0, 0, 0, 0, -1};
+        check((Boolean) hc.invoke(null, compassArgs, 100L, 200L), "the navigation's compass during the hold: changed");
+        eq(java.util.Arrays.toString(compassArgs), "[3, 65535, 0.0, 0.0, -3, 0, 15, 0, -1]", "into the car's arrival frame");
+        Object[] afterHold = {8, 0, 247.5f, 0f, 0, 0, 0, 0, -1};
+        check(!(Boolean) hc.invoke(null, afterHold, 200L, 200L) && afterHold[0].equals(8), "after the hold: its compass goes through");
+        Object[] turnArgs = {13, 0, 90f, 120f, 0, 0, 0, 30, 0};
+        check(!(Boolean) hc.invoke(null, turnArgs, 100L, 200L) && turnArgs[0].equals(13), "its other frames go through (its own route)");
+        check(!(Boolean) hc.invoke(null, new Object[] {8, 0}, 100L, 200L) && !(Boolean) hc.invoke(null, null, 100L, 200L), "odd calls go through");
+
+        // ---- replays of logged drives: Maps' messages and the car's speed, as they came
+        replayChecks();
+        speed = Float.NaN;
 
         System.out.println(fail == 0 ? "ok    Creta display: " + checks + " checks" : "FAILED");
         if (fail != 0) throw new AssertionError("failed");

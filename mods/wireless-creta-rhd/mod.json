@@ -1,14 +1,14 @@
 {
   "id": "wireless-creta-rhd",
   "name": "Creta cluster display (RHD)",
-  "version": "1.3.9",
+  "version": "1.4.0",
   "hmgapi": ">=1.0.0",
   "authors": [
     "sirishant"
   ],
   "repo": "https://github.com/sirishant/HMG-API",
   "license": "AGPL-3.0",
-  "description": "Creta Electric India only. Android Auto and CarPlay turns on the cluster: near scenes, bar, roundabouts.",
+  "description": "Creta Electric India only. Android Auto and CarPlay turns on the cluster: near scenes timed by speed, bar, roundabouts, arrival.",
   "system": {
     "model": [
       "SU2IEV"
@@ -31,6 +31,7 @@
     "jar": "hooks.jar",
     "entry": "hmgapi.mods.creta.CretaMod",
     "points": {
+      "framework.navigation_cluster.update_tbt_info": "change",
       "framework.navigation_cluster.update_tbt_trap_info": "observe",
       "framework.navigation_cluster.update_tbt_trap_info_new": "observe"
     }
