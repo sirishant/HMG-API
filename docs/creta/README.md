@@ -80,8 +80,13 @@ Keep USB drives out of the port unless you're logging.
 Use a drive without the install files: with `NEMESIS.data` on it, NEMESIS opens the Package Store
 at every start.
 
-- **Drive log:** make a folder `creta-drive-logs` on a drive and leave it plugged in. A log starts at
-  every car start. Turn the car off before removing the drive.
+- **Drive log:** make a folder `creta-drive-logs` on a drive and leave it plugged in. A log starts
+  at every car start. Turn the car off before removing the drive. With no such drive, it logs to the
+  head unit instead (at most 40 MB, the oldest part deleted first, and only while the unit has 300
+  MB free); the next time the drive is in, those logs move to it as the next `logN` folders, each
+  with a `FROM-SYSTEM.txt`, and each file is deleted from the unit only once its copy on the drive
+  has the same size and bytes (md5, or a byte compare). With the ignition off for 2 minutes
+  (charging with the screen on), the cluster frames aren't logged until it's on again.
 - **EV log:** make a folder `egmp-aa-ev-logs` on a drive. Logs copy over whenever it's plugged in.
 
 ## Updating
