@@ -39,9 +39,10 @@ final class ReopenRules {
         return acc != ACC_ON;
     }
 
-    /** the car's home screen (Launcher_WP3; DiPO's own check also accepts launcher2) */
+    /** the car's home screen (Launcher_WP3; DiPO's own check also accepts launcher2; ccNC Home when the owner chose it as Home) */
     static boolean home(String top) {
-        return top != null && (top.startsWith("com.android.launcher3.") || top.startsWith("com.android.launcher2."));
+        return top != null && (top.startsWith("com.android.launcher3.") || top.startsWith("com.android.launcher2.")
+                || top.equals("dev.ccnc.home.HomeActivity"));
     }
 
     private boolean off, wasOn, pending, onScreen;

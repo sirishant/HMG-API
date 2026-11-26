@@ -159,6 +159,8 @@ public final class ReopenRulesTest {
         check(ReopenRules.home(HOME), "launcher3 is home");
         check(ReopenRules.home("com.android.launcher2.view.Launcher"), "launcher2 is home");
         check(!ReopenRules.home("com.android.launcher3x.Other") && !ReopenRules.home(null), "others aren't");
+        check(ReopenRules.home("dev.ccnc.home.HomeActivity"), "ccNC Home is home");
+        check(!ReopenRules.home("dev.ccnc.home.Other") && !ReopenRules.home("dev.ccnc.settings.MainActivity"), "other ccNC screens aren't");
 
         System.out.println((fail == 0 ? "ok    " : "FAIL  ") + "reopen at car on rules: " + (checks - fail) + "/" + checks + " checks");
         if (fail != 0) System.exit(1);
