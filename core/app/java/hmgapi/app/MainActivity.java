@@ -176,7 +176,7 @@ public class MainActivity extends Activity {
         try {
             JSONObject s = new JSONObject(HmgApiStatus.json);
             JSONObject map = s.optJSONObject("map");
-            return s.optString("hmgapi") + (map != null && map.has("car") ? "  ·  " + map.optString("car") : "");
+            return s.optString("hmgapi") + (s.has("label") ? " (" + s.optString("label") + ")" : "") + (map != null && map.has("car") ? "  ·  " + map.optString("car") : "");
         } catch (Exception e) {
             return "hooks not running";
         }

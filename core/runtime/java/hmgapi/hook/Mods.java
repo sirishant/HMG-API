@@ -406,6 +406,7 @@ final class Mods {
         try {
             JSONObject s = new JSONObject();
             s.put("hmgapi", VERSION);
+            s.put("label", hmgapi.engine.Engine.HMGAPI_LABEL);
             s.put("updates", updates);
             if (Points.map != null) {
                 JSONObject m = new JSONObject();

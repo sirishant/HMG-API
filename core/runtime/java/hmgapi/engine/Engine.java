@@ -59,13 +59,15 @@ import java.util.TreeMap;
  * names the lpatch binary.
  */
 public final class Engine {
-    public static final String HMGAPI_VERSION = "1.1.4";
+    public static final String HMGAPI_VERSION = "1.1.0-rc.10";
     /**
      * The release a pre-release leads to (1.1.0 for 1.1.0-rc.1): what a mod's "hmgapi"
      * range of final versions is checked against (Version.meetsHmgapi). Updates compare
      * the full version: 1.1.0 is newer than 1.1.0-rc.1.
      */
     public static final String HMGAPI_API = HMGAPI_VERSION.replaceFirst("-.*$", "");
+    /** Which build this is, beside the version: the Creta fork keeps upstream's version line. */
+    public static final String HMGAPI_LABEL = "Creta fork";
     final String root = env("HMGAPI_ROOT", "");
     final boolean host = "1".equals(env("HMGAPI_HOST", ""));
     final String lpatch = env("HMGAPI_LPATCH", "/system/bin/lpatch");

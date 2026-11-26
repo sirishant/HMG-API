@@ -343,7 +343,8 @@ final class SettingsTab {
     void about() {
         String v;
         try {
-            v = new JSONObject(HmgApiStatus.json).optString("hmgapi");
+            JSONObject s = new JSONObject(HmgApiStatus.json);
+            v = s.optString("hmgapi") + (s.has("label") ? " (" + s.optString("label") + ")" : "");
         } catch (Exception e) {
             v = "?";
         }

@@ -43,6 +43,7 @@ final class Report {
         r.put("report", "hmgapi car report 1");
         r.put("date", stamp);
         r.put("hmgapi", Engine.HMGAPI_VERSION);
+        r.put("label", Engine.HMGAPI_LABEL);
         r.put("build", installedBuild(e));   // test builds share a version: which commit this is
         Map<String, Object> unit = new LinkedHashMap<String, Object>();
         for (String k : new String[] {"product", "make", "name", "model", "region", "firmware", "platform", "android", "onebin"}) {
