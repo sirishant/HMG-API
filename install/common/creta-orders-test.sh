@@ -7,6 +7,9 @@
 # and "uninstall" are this tree's scripts (1.1.4; "Check USB updates" runs the same install.sh), and
 # "uninstall" always runs the uninstall.sh the last install saved. No build.
 cd "$(dirname "$0")/../.."
+# test-all.sh exports HMGAPI_TEST_ENGINE as the compiled engine classes (a folder); install.sh would
+# take it for its test engine command and refuse a firmware-reset install that should go on
+unset HMGAPI_TEST_ENGINE
 fail=0
 has() { case "$3" in *"$2"*) echo "ok    $1" ;; *) echo "FAIL  $1: wanted [$2] in [$3]"; fail=1 ;; esac; }
 F=5601b29   # core 1.1.3 as installed on the car (install/common unchanged since the 1.1.3 merge)
