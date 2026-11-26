@@ -33,6 +33,12 @@ package hmgapi.mods.climate;
  * not the owner: Sync is pressed again, once per drive (a second drop goes the normal way).
  * Seen on a US EV6 by Tilepad's author (leaving Driver Only showed Sync and dropped it 50 ms
  * later); not seen on the Creta yet, so an educated guess that it does the same.
+ *
+ * ccNC Climate's presses are the owner's: it writes the time of each press it sends
+ * (Main reads it into Car.ownerAt). Sync dropping within OWNER_PRESS_MS of such a press is left
+ * off (no settle retry, no passenger follow), a press during catching up ends it, and the
+ * settle rule doesn't apply to a drop after an owner press. The Driver Only stages don't look
+ * at it: a press in between is the owner's either way.
  */
 final class Policy {
     interface Log {
@@ -43,6 +49,8 @@ final class Policy {
     static final class Car {
         int ignition = -1, belt = -1, rearLeft = -1, rearCentre = -1, rearRight = -1, on = -1, sync = -1, driverOnly = -1;
         float driver = Float.NaN, passenger = Float.NaN, speed = Float.NaN;
+        /** when ccNC Climate last sent a press (elapsedRealtime ms), -1 none known */
+        long ownerAt = -1;
 
         /** 1 someone buckled (front or rear), 0 nobody, -1 can't tell (the front passenger's belt unknown) */
         int aboard() {
@@ -53,6 +61,8 @@ final class Policy {
 
     static final int NEW = 0, DRIVER_ONLY = 1, DONE = 2;
     static final long STEP_MS = 1000, STILL_MS = 1500, OWNER_MS = 500, SETTLE_MS = 1000, DROP_MS = 3000, RETRY_MS = 1500;
+    /** a ccNC Climate press counts as the owner's for this long */
+    static final long OWNER_PRESS_MS = 3000;
     static final float STOPPED_KMH = 3f;
     static final int MAX_STEPS = 40;
 
@@ -72,7 +82,7 @@ final class Policy {
     // keeping Sync
     private boolean paused, catching;
     private float target;
-    private long passengerAt, dropAt = -1, offAt = -STEP_MS;
+    private long passengerAt, dropAt = -1, offAt = -STEP_MS, catchStartedAt = -1;
     // our last Driver Only off or Sync press (the car settling after it), our last Driver Only on
     private long syncPressAt = -SETTLE_MS, onAt = -SETTLE_MS;
     // our Sync press after catching up, until the car shows Sync: a knob turned meanwhile is
@@ -98,6 +108,11 @@ final class Policy {
         catching = false;
         inFlight = null;
         dropAt = -1;
+    }
+
+    /** the owner pressed something in ccNC Climate within OWNER_PRESS_MS */
+    static boolean owner(Car c, long now) {
+        return c.ownerAt >= 0 && now - c.ownerAt < OWNER_PRESS_MS;
     }
 
     static boolean same(float a, float b) {
@@ -206,10 +221,26 @@ final class Policy {
             stopCatching();
             return null;
         }
+        // Sync turned off in ccNC Climate: the owner's choice, neither the car settling nor the passenger's knob
+        if (p.sync == 1 && c.sync == 0 && owner(c, now)) {
+            stopCatching();
+            dropAt = -1;
+            paused = true;
+            log.line("Climate: Sync turned off in ccNC Climate; not following until it's on again");
+            return null;
+        }
+        // a ccNC Climate press while catching up or waiting for our Sync: the owner is choosing temperatures
+        if ((catching || awaitingSync) && owner(c, now) && c.ownerAt > catchStartedAt) {
+            stopCatching();
+            awaitingSync = false;
+            paused = c.sync == 0;
+            log.line("Climate: a press in ccNC Climate while following the passenger; left to the owner until Sync is on again");
+            return null;
+        }
         // the car settling: Sync shown and dropped with nobody touching a temperature (a knob
-        // turned within the second is the passenger, 10 Nov 18:18:56)
+        // turned within the second is the passenger, 10 Nov 18:18:56), and no owner press after ours
         if (p.sync == 1 && !paused && now - syncPressAt < SETTLE_MS && !settled && !passengerMoved
-                && same(c.driver, c.passenger)) {
+                && same(c.driver, c.passenger) && !(c.ownerAt >= 0 && c.ownerAt > syncPressAt)) {
             settled = true;
             syncWanted = true;
             stopCatching();
@@ -282,6 +313,7 @@ final class Policy {
 
     private void startCatching(Car c, long now) {
         catching = true;
+        catchStartedAt = now;
         dropAt = -1;
         target = c.passenger;
         passengerAt = now;

@@ -16,6 +16,7 @@ public final class PolicyTest {
         private boolean onNext;
         private boolean dropNext;
         String refuse;   // HMG-API refuses presses with this
+        long ownerAt = -1;   // ccNC Climate's last press (its owner_press file), -1 none
         final List<String> presses = new ArrayList<String>();
 
         Policy.Car look() {
@@ -31,6 +32,7 @@ public final class PolicyTest {
             c.driverOnly = driverOnly;
             c.driver = driver;
             c.passenger = passenger;
+            c.ownerAt = ownerAt;
             if (dropNext) {
                 dropNext = false;
                 sync = 0;
@@ -520,6 +522,82 @@ public final class PolicyTest {
         s.knob(26f);
         run(p, s, 10);
         check("climate off: nothing", "", presses(s));
+
+        // ccNC Climate's presses are the owner's (its owner_press file read into ownerAt)
+        // (a) Sync off pressed there, then its driver + a report later: left off, nothing followed
+        s = new Sim();
+        s.belt = 1;
+        p = policy();
+        run(p, s, 3);
+        presses(s);
+        s.sync = 0;
+        s.ownerAt = now - 200;
+        run(p, s, 1);
+        s.driver = 22.5f;
+        s.ownerAt = now - 100;
+        run(p, s, 30);
+        check("(a) Sync off in ccNC Climate, then its driver +: no Sync on, no steps", "", presses(s));
+        check("(a) ... paused, said", "true", String.valueOf(logged("Sync turned off in ccNC Climate")));
+        s.passenger = 25f;
+        run(p, s, 20);
+        check("(a) ... the passenger's knob while it's off: not followed", "", presses(s));
+        check("(a) ... Sync still off", "0", String.valueOf(s.sync));
+
+        // (b) Sync off in ccNC Climate within SETTLE_MS of our own Sync press: not the car settling
+        s = new Sim();
+        s.belt = 1;
+        p = policy();
+        run(p, s, 3);
+        s.knob(22.5f);
+        for (int i = 0; i < 40 && !s.presses.contains("sync on"); i++) run(p, s, 1);
+        check("(b) knob followed, our Sync", "driver_temp up | sync on", presses(s));
+        run(p, s, 2);   // 0.45 s after our press
+        s.sync = 0;
+        s.ownerAt = now - 100;
+        run(p, s, 20);
+        check("(b) ... Sync off in ccNC Climate 0.45 s after our press: not pressed again", "", presses(s));
+        check("(b) ... not called the car settling", "false", String.valueOf(logged("the car settling")));
+        check("(b) ... Sync still off", "0", String.valueOf(s.sync));
+
+        // (c) catching up, then a press in ccNC Climate: catching up stops
+        s = new Sim();
+        s.belt = 1;
+        p = policy();
+        run(p, s, 3);
+        s.knob(26f);
+        run(p, s, 3);
+        check("(c) catching up", "driver_temp up | driver_temp up | driver_temp up", presses(s));
+        s.ownerAt = now - 100;
+        run(p, s, 30);
+        check("(c) ... a ccNC Climate press: no more steps, no Sync", "", presses(s));
+        check("(c) ... said", "true", String.valueOf(logged("a press in ccNC Climate while following")));
+
+        // (d) a ccNC Climate press older than 3 s: today's behaviour
+        s = new Sim();
+        s.belt = 1;
+        p = policy();
+        run(p, s, 3);
+        s.knob(22.5f);
+        for (int i = 0; i < 40 && !s.presses.contains("sync on"); i++) run(p, s, 1);
+        presses(s);
+        run(p, s, 2);
+        s.sync = 0;
+        s.ownerAt = now - Policy.OWNER_PRESS_MS - 100;
+        run(p, s, 20);
+        check("(d) old ccNC press, Sync drops 0.45 s after ours: the car settling, Sync again", "sync on", presses(s));
+        check("(d) ... said", "true", String.valueOf(logged("the car settling")));
+        s = new Sim();
+        s.belt = 1;
+        p = policy();
+        run(p, s, 3);
+        presses(s);
+        s.sync = 0;
+        s.ownerAt = now - Policy.OWNER_PRESS_MS - 200;
+        run(p, s, 1);
+        s.driver = 22.5f;
+        run(p, s, 10);
+        check("(d) old ccNC press, Sync drops then the driver moves: the driver chose, Sync", "sync on", presses(s));
+        check("(d) ... not taken for a ccNC Sync off", "false", String.valueOf(logged("ccNC Climate")));
         System.exit(fail);
     }
 }

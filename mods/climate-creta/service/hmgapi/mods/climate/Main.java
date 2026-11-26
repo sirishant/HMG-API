@@ -18,6 +18,10 @@ import java.util.Map;
  *
  * The drive's stage (Driver Only set, or done) is kept in the service's folder with the
  * head unit's boot id: a restart of the service in the same boot carries on where it was.
+ *
+ * ccNC Climate (when installed) writes OWNER_PRESS before each press it sends, one line
+ * "<elapsedRealtime ms> <control> <value>": read each loop into Car.ownerAt, so Policy leaves the
+ * owner's choices there alone. Missing: no ccNC, nothing changes; unreadable: logged once.
  */
 public final class Main {
     static final String TAG = "HMG-API";
@@ -27,6 +31,8 @@ public final class Main {
     static final String QUIET = "speed";
     static final long ON_MS = 150, OFF_MS = 1000, AWAY_MS = 2000, PRESS_GAP_MS = 350;
     static long lastPress = -PRESS_GAP_MS;
+    static final File OWNER_PRESS = new File("/data/data/dev.ccnc.climate/files/owner_press");
+    static boolean ownerUnreadable;
 
     private Main() {}
 
@@ -68,6 +74,7 @@ public final class Main {
                 c.driverOnly = num(v.get("climate.driver_only"));
                 c.driver = dec(v.get("climate.driver_temp"));
                 c.passenger = dec(v.get("climate.passenger_temp"));
+                c.ownerAt = ownerAt(OWNER_PRESS);
                 long now = android.os.SystemClock.elapsedRealtime();
                 String press = p.next(c, now);
                 if (press != null) {
@@ -115,6 +122,25 @@ public final class Main {
             return s == null ? Float.NaN : Float.parseFloat(s.trim());
         } catch (NumberFormatException e) {
             return Float.NaN;
+        }
+    }
+
+    /** when ccNC Climate last sent a press (its elapsedRealtime ms, the same clock as ours), or -1 */
+    static long ownerAt(File f) {
+        if (!f.exists()) return -1;   // no ccNC Climate (or its folder can't be looked into)
+        String line;
+        try {
+            line = read(f);
+        } catch (Exception e) {
+            if (!ownerUnreadable) say("Climate: can't read ccNC Climate's presses (" + e + "); its Sync off may be undone");
+            ownerUnreadable = true;
+            return -1;
+        }
+        int sp = line.indexOf(' ');
+        try {
+            return Long.parseLong(sp < 0 ? line : line.substring(0, sp));
+        } catch (NumberFormatException e) {
+            return -1;   // caught mid-write: the next look reads it
         }
     }
 
