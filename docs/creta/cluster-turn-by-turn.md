@@ -7,7 +7,7 @@ cluster. The code is in this repository (AGPL-3.0):
 - [`CretaRhd.java`](../../mods/wireless-creta-rhd/src/hmgapi/mods/creta/CretaRhd.java):
   everything below, with its host test
   ([`CretaRhdTest.java`](../../mods/wireless-creta-rhd/tools/test/hmgapi/mods/wireless/CretaRhdTest.java),
-  180 checks).
+  402 checks, replays of logged drives, and must-fail mutants in `tools/mutants.sh`).
 - [`TurnDisplay.java`](../../mods/wireless-carplay-aa/src/hmgapi/mods/wireless/api/TurnDisplay.java):
   the hook a car-specific display plugs into;
   [`AaTurns.java`](../../mods/wireless-carplay-aa/src/hmgapi/mods/wireless/AaTurns.java) and
@@ -34,7 +34,8 @@ first part takes about 20 minutes parked.
 | Only near views have a bar | The countdown bar shows on near views only (0x0d, 0x21, 0x11-0x14 seen). |
 | The bar follows the trap frame | The bar level is the trap frame's (`update_tbt_trap_info`), not the turn frame's bar field. The car's own navigation keeps sending trap frames with level 0, which empties the bar; re-sending ours every 2 s keeps it. The trap frame also carries the speed-limit sign, so the car's limit and cameras can be passed along with the bar. |
 | Bar table | Level by distance, read from the car's own frames: ≤60 m 10%, ≤100 m 20%, ≤130 m 30%, ≤170 m 40%, ≤200 m 50%, ≤240 m 60%, ≤270 m 70%, ≤300 m 80%, ≤350 m 90%, ≤400 m 100%. |
-| Near-view distances | The car's navigation switches from the card to the near view at 300 m for a turn and up to 400 m for a roundabout. |
+| Near-view distances | The car's navigation switches from the card to the near view at a fixed 300 m for a turn and 400 m for a roundabout (some turns too), whatever the speed: 23-120 s ahead in town, 10 s at 100 km/h. Its frames come once a second, with 10 m steps (50 m above 300 m). |
+| Our near view (rhd 1.4.0) | Starts 15 s ahead of a turn and 20 s ahead of a roundabout at the car's speed (telematics CAN service), within 150-600 m and 200-800 m: the car's own 300/400 m at 72 km/h. Once on, it stays on for that step (the car slows down for the turn). Its bar runs the car's table over the distance it started at. Between Maps' distance messages (one a second) the distance glides with the speed, at most 4 frames a second, only on a change. Speed unknown: the car's own distances and table. |
 | Angles | Near arrows (0x0d) and near roundabouts (0x21) draw only on exact 22.5° steps; anything between shows no arrow. 0x0d doesn't draw at 180°. Slight turns: 45°/315°; the near U-turn: 90°. |
 | No-direction step | Maps' "no direction" type 64 (0x40), e.g. straight out of a roundabout, draws the cluster's loading spinner, in the turn frame and as the far card from the list. Send straight (0x41) in both. Inside a roundabout (Maps' exit step with no side), keep the roundabout's own exit icon until the next maneuver, as upstream's wireless mod now does. |
 | Other useful codes | 0x02 head-for-route arrow (the car's own start of a route and reroute), 0x08 compass (with the car's heading when not navigating), 0x09 "Calculating…", 0x0a "Recalculating…". |

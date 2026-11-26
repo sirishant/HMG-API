@@ -9,6 +9,7 @@ import android.content.IntentFilter;
 import android.os.Handler;
 import android.os.Parcel;
 import android.os.Parcelable;
+import android.os.SystemClock;
 
 import hmgapi.hook.Cluster;
 import hmgapi.hook.LoadedApp;
@@ -32,6 +33,14 @@ public final class CretaMod extends ModEntry {
     static final String TRAP_NEW_POINT = "framework.navigation_cluster.update_tbt_trap_info_new";
     /** the car navigation's latest trap frame, from its process to Android Auto's */
     static final String ACTION_NAVI_TRAP = "hmgapi.creta.NAVI_TRAP";
+    /** the car navigation's turn frame: its compass is held back while our arrival screen shows */
+    static final String TBT_POINT = "framework.navigation_cluster.update_tbt_info";
+    /** from Android Auto's app (or DiPO) to the car navigation: hold its compass for "ms" (0: no longer) */
+    static final String ACTION_ARRIVAL_HOLD = "hmgapi.creta.ARRIVAL_HOLD";
+    static final long ARRIVAL_HOLD_MAX_MS = 10000;
+    /** the car's speed: the telematics CAN service, as HMG-API's vehicle service reads it */
+    static final String HCAN_JAR = "/system/framework/com.hkmc.ext.hcan.jar";
+    static final long SPEED_RETRY_MS = 30000;
     static final int[] TRAP_CLEAR = CretaRhd.TRAP_CLEAR;
 
     @Override
@@ -50,7 +59,7 @@ public final class CretaMod extends ModEntry {
             @Override
             public TurnDisplay create(Context context, Cluster cluster, Handler handler) {
                 mod.log("Creta cluster display for this connection");
-                return new CretaRhd(context, cluster, handler, trapFrame(mod, context));
+                return new CretaRhd(context, cluster, handler, carSide(mod, context));
             }
         });
     }
@@ -87,7 +96,52 @@ public final class CretaMod extends ModEntry {
                 }
             }
         });
+        mod.hook(null, TBT_POINT, new MethodHook() {
+            @Override
+            protected void beforeHookedMethod(Param p) {
+                try {
+                    if (!holdListening) listenHold(mod, app.context);
+                    long until = holdUntil;
+                    if (until != 0 && CretaRhd.holdCompass(p.args, SystemClock.elapsedRealtime(), until) && !holdLogged) {
+                        holdLogged = true;
+                        mod.log("Creta cluster display: the car navigation's compass kept off the arrival screen");
+                    }
+                } catch (Throwable t) {
+                    mod.error("navigation compass during the arrival screen", t);
+                }
+            }
+        });
+        listenHold(mod, app.context);
         mod.log("Creta: the navigation's speed limit and cameras go along with the bar");
+    }
+
+    /** until when (elapsedRealtime) the car navigation's compass gives way to our arrival screen; 0: not */
+    static volatile long holdUntil;
+    private static volatile boolean holdLogged;
+    private static volatile boolean holdListening;
+
+    /** once per navigation process: the arrival screen's hold, from Android Auto's app or DiPO */
+    private static synchronized void listenHold(final ModContext mod, Context context) {
+        if (holdListening || context == null) return;
+        try {
+            Context c = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+            c.registerReceiver(new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context x, Intent i) {
+                    long ms = Math.min(ARRIVAL_HOLD_MAX_MS, i.getLongExtra("ms", 0L));
+                    long n = SystemClock.elapsedRealtime();
+                    if (ms <= 0) {
+                        holdUntil = 0;
+                    } else {
+                        if (holdUntil == 0 || n >= holdUntil) holdLogged = false;
+                        holdUntil = n + ms;
+                    }
+                }
+            }, new IntentFilter(ACTION_ARRIVAL_HOLD));
+            holdListening = true;
+        } catch (Throwable t) {
+            mod.error("arrival screen hold", t);
+        }
     }
 
     static volatile int[] naviTrap;
@@ -133,11 +187,14 @@ public final class CretaMod extends ModEntry {
     }
 
     /**
-     * The car's bar moves with the trap frame: the navigation's latest frame (or stock GPM's
-     * clear before it sent one) with the level in place. HMG-API's Cluster has no call for
-     * it, so it goes to the car's own NavigationCluster.
+     * The car's side of the display. The bar moves with the trap frame: the navigation's latest
+     * frame (or stock GPM's clear before it sent one) with the level in place. HMG-API's Cluster
+     * has no call for it, so it goes to the car's own NavigationCluster. The speed is the car's
+     * (telematics CAN service, km/h), read through the hook map's points as HMG-API's vehicle
+     * service does; the EV routing mod's GPM code reads the same service from this app. The
+     * arrival screen's hold goes to the car navigation.
      */
-    private static CretaRhd.TrapFrame trapFrame(final ModContext mod, Context context) {
+    private static CretaRhd.CarSide carSide(final ModContext mod, final Context context) {
         Method m = null;
         Object nc = null;
         try {
@@ -161,7 +218,8 @@ public final class CretaMod extends ModEntry {
         final Method method = m, methodNew = mNew;
         final Object cluster = nc;
         listenNaviTrap(mod, context);
-        return new CretaRhd.TrapFrame() {
+        final Speed speed = new Speed(mod);
+        return new CretaRhd.CarSide() {
             @Override
             public void bar(int level) {
                 if (method == null) return;
@@ -179,6 +237,65 @@ public final class CretaMod extends ModEntry {
                     mod.error("trap frame", t);
                 }
             }
+
+            @Override
+            public float speedKmh() {
+                return speed.read();
+            }
+
+            @Override
+            public void arrivalHold(long ms) {
+                try {
+                    context.sendBroadcast(new Intent(ACTION_ARRIVAL_HOLD).setPackage(NAVIGATION).putExtra("ms", ms));
+                } catch (Throwable t) {
+                    mod.error("arrival screen hold", t);
+                }
+            }
+
+            @Override
+            public void log(String line) {
+                mod.log(line);
+            }
         };
+    }
+
+    /** The car's speed in km/h (getCarSpeed(0)), NaN when the service can't be had; tried again every 30 s. */
+    static final class Speed {
+        private final ModContext mod;
+        private Object service;
+        private ClassLoader hcan;
+        private long retryAt;
+        private boolean told;
+
+        Speed(ModContext mod) {
+            this.mod = mod;
+        }
+
+        float read() {
+            long n = SystemClock.elapsedRealtime();
+            try {
+                if (service == null) {
+                    if (n < retryAt) return Float.NaN;
+                    if (hcan == null) hcan = new dalvik.system.PathClassLoader(HCAN_JAR, CretaMod.class.getClassLoader());
+                    String name = (String) Points.get(hcan, "framework.hscan_adapter.service_name", null);
+                    Object b = Points.call(null, "framework.service_manager.get_service", null, name);
+                    if (b != null) service = Points.call(hcan, "framework.hscan_service_stub.as_interface", null, b);
+                    if (service == null) {
+                        retryAt = n + SPEED_RETRY_MS;
+                        if (!told) mod.log("Creta cluster display: no telematics CAN service for the speed yet");
+                        told = true;
+                        return Float.NaN;
+                    }
+                }
+                Object v = Points.call(service.getClass().getClassLoader(), "framework.hscan_service.car_speed", service, (byte) 0);
+                return v instanceof Number ? ((Number) v).floatValue() : Float.NaN;
+            } catch (Throwable t) {
+                service = null;
+                retryAt = n + SPEED_RETRY_MS;
+                if (!told) mod.error("Creta cluster display: car speed", t);
+                told = true;
+                return Float.NaN;
+            }
+        }
     }
 }

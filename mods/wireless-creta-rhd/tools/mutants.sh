@@ -1,0 +1,77 @@
+#!/bin/sh
+# Must-fail mutants: each breaks one rule of the Creta display (CretaRhd.java) on purpose, and
+# the host test (test.sh) has to catch it. Run after changing a rule or its checks:
+#   sh tools/mutants.sh            every mutant
+#   sh tools/mutants.sh latch      only the ones whose name has "latch"
+set -e
+cd "$(dirname "$0")/.."
+A=../wireless-carplay-aa
+W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+S=$(find "$A/tools/aaturns/stubs" -name '*.java' ! -path '*/android/content/Context.java' ! -path '*/android/os/Handler.java')
+ONLY=${1:-}
+python3 - "$W" "$ONLY" <<'PY'
+import sys, os
+w, only = sys.argv[1], sys.argv[2]
+src = open("src/hmgapi/mods/creta/CretaRhd.java").read()
+# name: [(old, new), ...]: every old must be in the source exactly once
+M = {
+    "start ignores the speed": [("if (!(kmh >= 0f && kmh <= SPEED_MAX_KMH)) return", "if (true) return")],
+    "no town floor": [("NEAR_TURN_MIN_M = 150", "NEAR_TURN_MIN_M = 0")],
+    "no highway ceiling": [("NEAR_ROUNDABOUT_MAX_M = 800", "NEAR_ROUNDABOUT_MAX_M = 5000")],
+    "roundabout timed as a turn": [("(roundabout ? NEAR_ROUNDABOUT_S : NEAR_TURN_S)", "NEAR_TURN_S")],
+    "no latch (flips back to the card as the car slows)": [("if (key.equals(latchKey) && m <= latchSpan + NEAR_REARM_M) return true;", "")],
+    "latch never lets go": [("m <= latchSpan + NEAR_REARM_M", "true")],
+    "bar on the car's fixed 400 m": [("latchBySpeed && latchSpan > 0 ?", "false ?")],
+    "no glide": [("handler.postDelayed(glideTick, GLIDE_TICK_MS);", "")],
+    "glide below 0": [("if (m < 0) return 0;", ""), ("mapsShown(Math.max(0, Math.round(m)))", "mapsShown(Math.round(m))")],
+    "glide past 1.5 s": [("Math.min(Math.max(0L, n - at), GLIDE_MAX_MS)", "Math.max(0L, n - at)"),
+                         ("n - at >= GLIDE_MAX_MS ||", "")],
+    "glide above Maps' value": [("return Math.min(maps, mapsShown(", "return Math.max(maps, mapsShown(")],
+    # three guards keep the glide inside a step: stopped on a new step, the tick checks the distance is
+    # this step's, and a glide frame goes out only for a near scene; the mutant drops all three
+    "glide across a step": [("                staleDistance = true;\n                stopGlide();", "                staleDistance = true;"),
+                            ("if (lastType < 0 || !fresh()) return;\n            render(now(), true);", "if (lastType < 0) return;\n            render(now(), true);"),
+                            ("if (glide && (!nr || (distance == sentDistance", "if (glide && ((distance == sentDistance")],
+    "glide sends unchanged frames": [("(distance == sentDistance && level == sentLevel)", "false")],
+    "no hold against a step back up": [("return shownM >= 0 && m > shownM && m - shownM <= BACKSTEP_M ? shownM : m;", "return m;")],
+    "new step's frame before its distance (1.3.9)": [("        if (staleDistance) {\n            // the new step", "        if (false) {\n            // the new step")],
+    "a route's first step doesn't wait": [("if (!key.equals(stepKey) || e3Value < 0) {", "if (!key.equals(stepKey)) {"),
+                                          ("if (stepKey != null || e3Value < 0) {", "if (stepKey != null) {")],
+    "no frame when the distance never comes": [("            render(now(), false);\n        }\n    };", "        }\n    };")],
+    "no hold sent to the car navigation": [("if (car != null) car.arrivalHold(ARRIVED_HOLD_MS - shown + ARRIVED_HOLD_MARGIN_MS);", "")],
+    "hold never ended": [("        holding = false;\n        if (car != null) car.arrivalHold(0);", "        holding = false;")],
+    "hold rewrites every frame": [("|| !(args[0] instanceof Integer) || (Integer) args[0] != TYPE_COMPASS) return false;", ") return false;")],
+    "hold ignores its end": [("if (nowMs >= holdUntilMs || args == null", "if (args == null")],
+}
+n = 0
+for name, edits in M.items():
+    if only and only not in name:
+        continue
+    s = src
+    for old, new in edits:
+        if s.count(old) != 1:
+            sys.exit("mutant %r: %r found %d times" % (name, old, s.count(old)))
+        s = s.replace(old, new)
+    d = os.path.join(w, "m%02d" % n)
+    os.makedirs(d)
+    open(os.path.join(d, "CretaRhd.java"), "w").write(s)
+    open(os.path.join(d, "name"), "w").write(name)
+    n += 1
+PY
+fails=0
+for d in "$W"/m*; do
+    name=$(cat "$d/name")
+    mkdir -p "$d/src/hmgapi/mods/creta" "$d/cp"
+    cp src/hmgapi/mods/creta/*.java "$d/src/hmgapi/mods/creta/"
+    cp "$d/CretaRhd.java" "$d/src/hmgapi/mods/creta/CretaRhd.java"
+    if ! javac --release 8 -Xlint:-options -nowarn -d "$d/cp" $S $(find tools/stubs tools/test "$d/src/hmgapi/mods/creta" -name '*.java' ! -name CretaMod.java) \
+        "$A/src/hmgapi/mods/wireless/AaTurns.java" "$A/src/hmgapi/mods/wireless/api/TurnDisplay.java" 2>"$d/javac.txt"; then
+        echo "BAD   $name: doesn't compile"; sed -n 1,5p "$d/javac.txt"; fails=1; continue
+    fi
+    if java -cp "$d/cp" hmgapi.mods.wireless.CretaRhdTest >"$d/out.txt" 2>&1; then
+        echo "MISS  $name: the test passes with it"; fails=1
+    else
+        echo "ok    $name: $(grep -c '^FAIL' "$d/out.txt") checks fail"
+    fi
+done
+[ $fails = 0 ] && echo "ok    every mutant caught" || { echo "FAILED"; exit 1; }
