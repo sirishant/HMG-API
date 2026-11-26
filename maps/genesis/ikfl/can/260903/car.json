@@ -129,6 +129,18 @@
     "panel.test_page",
     "themesettings.split_item.type"
   ],
+  "missing": {
+    "dipo.carplay.disconnect": "found by an rc.5 Car Report on a car whose DiPO, GPM and iAP2 are EPP builds, not stock (#231): stock files or a Car Report from a stock car map it",
+    "dipo.carplay.restart_bonjour": "found by an rc.5 Car Report on a car whose DiPO, GPM and iAP2 are EPP builds, not stock (#231): stock files or a Car Report from a stock car map it",
+    "gpm.connection_manager": "found by an rc.5 Car Report on a car whose DiPO, GPM and iAP2 are EPP builds, not stock (#231): stock files or a Car Report from a stock car map it",
+    "gpm.connection_manager.send_byebye": "found by an rc.5 Car Report on a car whose DiPO, GPM and iAP2 are EPP builds, not stock (#231): stock files or a Car Report from a stock car map it",
+    "gpm.receiver_service.connect_wireless_session": "found by an rc.5 Car Report on a car whose DiPO, GPM and iAP2 are EPP builds, not stock (#231): stock files or a Car Report from a stock car map it",
+    "gpm.receiver_service.connection_manager": "found by an rc.5 Car Report on a car whose DiPO, GPM and iAP2 are EPP builds, not stock (#231): stock files or a Car Report from a stock car map it",
+    "gpm.receiver_service.on_create": "found by an rc.5 Car Report on a car whose DiPO, GPM and iAP2 are EPP builds, not stock (#231): stock files or a Car Report from a stock car map it",
+    "gpm.receiver_service.wireless_explorer": "found by an rc.5 Car Report on a car whose DiPO, GPM and iAP2 are EPP builds, not stock (#231): stock files or a Car Report from a stock car map it",
+    "gpm.wireless_explorer": "found by an rc.5 Car Report on a car whose DiPO, GPM and iAP2 are EPP builds, not stock (#231): stock files or a Car Report from a stock car map it",
+    "gpm.wireless_explorer.connected_device": "found by an rc.5 Car Report on a car whose DiPO, GPM and iAP2 are EPP builds, not stock (#231): stock files or a Car Report from a stock car map it"
+  },
   "names": {
     "btsettings.projection_helper": {
       "class": "com.android.settings2.bluetooth.iO"

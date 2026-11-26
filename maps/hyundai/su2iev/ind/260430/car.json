@@ -1,7 +1,7 @@
 {
   "make": "hyundai",
-  "model": "creta-electric",
-  "name": "Hyundai Creta Electric",
+  "model": "su2iev",
+  "name": "Creta Electric",
   "region": "ind",
   "firmware": "260430",
   "products": [
@@ -747,12 +747,6 @@
     },
     "gpm.main_activity.on_resume": {
       "method": "onResume",
-      "params": [],
-      "ret": "void",
-      "static": false
-    },
-    "gpm.receiver_service.on_create": {
-      "method": "onCreate",
       "params": [],
       "ret": "void",
       "static": false

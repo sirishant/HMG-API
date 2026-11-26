@@ -1,5 +1,349 @@
 # Changelog
 
+## 1.1.0-rc.10 (2026-11-25)
+
+- **No owner-facing way to force an unknown `app_process`, for now.** An empty `HMGAPI/FORCE`
+  file on the USB stick no longer forces the USB install or the NEMESIS package, and the
+  refusals no longer say how to force: an `app_process` not in `stock.txt` is refused with
+  nothing changed (install and uninstall). The refusal says HMG-API hasn't checked that build
+  yet and asks the owner to open an issue with the line, the car and its head unit software;
+  the USB installer's toast says the same in short. The build then goes into `stock.txt`. Forcing past that check is how #397's unit lost its last stock file.
+  The override stays in the scripts for maintainers (over adb), and the stick file's lines are
+  commented out, not deleted, to put back later. Tested off-car only.
+- **The stock `app_process` list names what it covers** (`install/common/stock.txt`). It held one
+  line, labelled "Kia EV6 US 260507". That one md5 is the stock `app_process` of every Gen5W
+  system image checked so far: HMC, ECOHMC, KMC and ECOKMC for the US and Canada (260206, 260507,
+  260903) and KMC and ECOHMC for Korea (260902). So cars on those builds were already taken for
+  stock; the label said otherwise. The file now says which builds were checked and which
+  weren't (Genesis, India, some Korean images, the newer Hyundai and Kia images). Nothing the
+  installer does changes.
+- **Updating over an older release installed with `HMGAPI/FORCE` on NEMESIS 1.17 no longer
+  stops Android from starting** (#397, a Korean 2020 K5). Releases before #396 refused NEMESIS
+  1.17's LivePatch script at `app_process` as an unknown build (md5
+  `f0fa894f6898c28850bfcebfb8db69d0`); forcing them kept that script as HMG-API's stock copy and
+  backup, and the stock binary stayed only in `app_process.real`. rc.9 took that for an update
+  and wrote its wrapper over `.real`: the wrapper ran NEMESIS's script, the script ran the
+  wrapper, and no zygote started, with no stock `app_process` left on the unit. Now a stock copy
+  that is NEMESIS's script means installing again from `.real` (a known stock build, or forced),
+  as a new install that keeps the engine's backups; the backup is taken again when it's the
+  script; with no stock binary in `.real` the install is refused even when forced. The install
+  checks the stock copy once more before any wrapper is written, and the uninstall never puts the
+  script or a wrapper back as stock, even forced. Tested off-car (the K5's sequence reproduced
+  with rc.9's scripts, then fixed); not on a car.
+- **The same repair when NEMESIS was uninstalled after the forced install** (#406 review).
+  NEMESIS's uninstall moves `app_process.real` back to `app_process`, so the stock binary is
+  there and the stock copy and backup are still its script. The install looked only in `.real`
+  and refused, which left the older release's own uninstall as the one way out: that asks for
+  `HMGAPI_FORCE` and then writes the script over `app_process` with NEMESIS gone. Now it installs
+  again from `app_process`.
+- **A stock `app_process` must be a binary, and a backup must be the bytes it was copied from**
+  (#406 review). The install and the uninstall share one check (`lib.sh`, `not_stock`): an HMG-API
+  wrapper, NEMESIS's script, any other script, an empty file and a missing one are all refused,
+  forced or not, so an empty `app_process.real` or another tool's script is never kept as the
+  stock copy. The backup is copied beside its name, checked and renamed, so an install that fails
+  or is cut off there no longer leaves a short file that the next install keeps and a forced
+  uninstall puts into `app_process.real`; a short one from an earlier release is taken again,
+  and the uninstall puts back the stock copy the wrapper runs instead. That check now runs before
+  anything on `/system` is written. On a unit rc.9 already broke, the uninstall no longer says to
+  install again first (the install refuses the same unit): it says no stock `app_process` is
+  left and what that takes. Tested off-car only (sh and dash); not on a car.
+- **A test that tries every order of events** (`tools/zygote-orders.py`,
+  `install/common/orders-test.sh`). It runs the real install and uninstall scripts, this tree's
+  and 1.0.2's, rc.8's and rc.9's from their tags, on a made-up head unit through every order of
+  installs, forced installs, uninstalls, restarts, NEMESIS 1.17 installed and uninstalled, firmware
+  installs and factory resets, and installs with a copy cut off, and follows what the zygote start
+  would run after each. With rc.9's scripts it finds #397's K5 three events in, and the same
+  mistake by other roads; it fails when this tree's install or uninstall is the step that leaves
+  no zygote. `ORDERS_FULL=1` goes seven events deep, for before a release.
+
+## 1.1.0-rc.9 (2026-11-24)
+
+- **The missing-stock-copy rescue works for every HMG-API version, and can't be forced
+  past** (#398 review). #399 recognised the leftover wrapper by this release's md5, which
+  rc.6 to rc.8 share; rc.5 and older ship other bytes, so their units were refused, and the
+  refusal suggested `HMGAPI/FORCE`. Forcing then took the old wrapper for an unknown stock
+  build, deleted HMG-API's stock backup as an old firmware's and kept the wrapper as the
+  "stock" copy, leaving no stock `app_process` on the unit for #397's stick. Now any HMG-API
+  wrapper (each version names `app_process.hmgapi-stock`) without its stock copy is rescued
+  from the backup the same way, before `HMGAPI_FORCE` is looked at, and refused with a
+  pointer to #397 when there's no backup. Tested off-car; not on a car.
+- **A factory reset no longer leaves HMG-API with a wrapper for a stock backup, and a forced
+  install can't keep a wrapper as the stock copy** (#400 review). A head-unit factory reset
+  wipes `/data/hmgapi` (its stock backups) while HMG-API stays on `/system`. Reinstalling then
+  took the missing backup from `app_process`, HMG-API's own wrapper, so the uninstall refused
+  ever after. With an older wrapper on `/system` the install refused it as an unknown build and
+  suggested `HMGAPI/FORCE`, and forcing copied that wrapper over the stock copy: the wrapper then
+  ran itself and Android couldn't start. Now any HMG-API wrapper with its stock copy there is an
+  update, a missing backup comes from the stock copy, a backup that is a wrapper is taken again,
+  and a stock copy that is a wrapper is refused even when forced.
+
+- **Installing puts back a missing stock copy of `app_process` instead of taking it for an
+  update** (#398 review). HMG-API's zygote wrapper is the same bytes from release to release,
+  so after an older uninstall on NEMESIS 1.17 and one restart, `app_process.real` was still
+  that wrapper with `app_process.hmgapi-stock` gone, and installing again took it for an
+  update: it never made the stock copy, said "installed", and the next restart couldn't start
+  Android. Now the install counts as an update only when the stock copy is there. Our wrapper
+  without one gets it back from `/data/hmgapi/stock` (a plain uninstall keeps it) when that's
+  a known stock build, checked by md5; with no usable backup (uninstalled with `--purge`) the
+  install refuses, changes nothing, and points to #397. The same holds without NEMESIS.
+  Tested off-car (`install-test.sh`, with the wrapper byte-identical to the installed one);
+  not on a car.
+
+- **HMG-API works under NEMESIS 1.17's LivePatch, and uninstalling no longer stops Android
+  from starting there.** NEMESIS 1.17 puts its own script at `/system/bin/app_process`
+  (its watchdog writes it again on every boot, LivePatch package or not) and runs
+  `app_process.real`, which holds the binary it found there first: stock, or HMG-API's
+  wrapper. The installer and uninstaller only knew `app_process`, so on such a unit:
+  - uninstalling put the stock binary over NEMESIS's script and deleted
+    `app_process.hmgapi-stock`. The next boot worked; then NEMESIS's script came back,
+    `.real` was still HMG-API's wrapper, its stock copy was gone, and the zygote could not
+    start on any later boot (no safe mode helps: the chain is the same). Getting out needs
+    adb and a stock `app_process`.
+  - an update wrote the new wrapper where NEMESIS overwrote it at the next boot (`.real`
+    kept the old one);
+  - with NEMESIS 1.17 there first, the install refused (`app_process` isn't a known stock
+    build).
+
+  Now both recognise NEMESIS's script (`# NEMESIS LivePatch` on its second line,
+  `lib.sh` `zygote_files`) and work on `app_process.real` instead: the wrapper goes there,
+  the stock bytes it held are the backup and `app_process.hmgapi-stock`, and the uninstall
+  puts them back there. NEMESIS's script is left alone. When an older HMG-API's update or
+  uninstall wrote over NEMESIS's script before the next boot (so `.real` still holds an
+  older wrapper), both files get the wrapper, or both the stock bytes: whatever the next
+  boot runs ends at stock. That also rescues a unit an older uninstall left this way, if
+  this release is installed before it restarts. Without NEMESIS's script nothing
+  changes. Mods can't change `app_process.real` (`Engine.HMGAPI_OWNED`). The uninstall
+  that runs is the one saved at install, so **on NEMESIS 1.17, update HMG-API to this
+  release before uninstalling it.** Tested off-car (`install/common/install-test.sh`:
+  HMG-API then NEMESIS, NEMESIS then HMG-API, an update between, NEMESIS's boot after
+  each step); not yet on a car.
+
+## 1.1.0-rc.8 (2026-11-20)
+
+- **Comes with wireless CarPlay + Android Auto 2.2.0-rc.9** (it needs this RC): #91's fix (an iPhone
+  can be picked again after an Android phone) and the projection AP from HMG-API.
+- **hmgapid takes its version from Engine.java** at build (#370): a release sets it in one place.
+- **HMG-API brings up the projection AP for mods that ask** (`"wifi": {"projection": true}`).
+  On some builds nothing starts the access point wireless Android Auto joins (apMode 2): on a
+  US Sorento PHEV (MQ4PHEV 260507, #314) Android Auto saw no AP when the phone's Bluetooth
+  came back, never sent the phone the Wi-Fi details, and didn't try again later. HMG-API's
+  Wi-Fi keeper now starts it from boot, as soon as Android's Wi-Fi service is there, once each
+  boot, with the name and key the phone is told (the rc.5 hook). It's left alone when it's
+  already up, while a Wi-Fi client is on (the car's own, or home Wi-Fi's), and after its first
+  start that boot. Bringing Wi-Fi up is HMG-API's job now, not a mod's. The keeper (`hmgapi
+  wifi`) starts from boot instead of after Android, home Wi-Fi included. The ask brings the
+  hotspot feature with it.
+  - **Back after QuickBoot:** a QuickBoot resume is the same boot, so the keeper also
+    checks the AP again when the head unit comes back from a suspend.
+  - **A mod attaching a phone asks again:** `hmgapi.hook.Wifi.projectionAp(context, who)`
+    starts the AP right then, the way the stock apps do, if the car turned it off since,
+    a plain hotspot is on, or the car's own Wi-Fi client has the radio. Only home Wi-Fi
+    keeps the radio while parked (it brings the AP back itself). The Wireless mod calls it
+    before every CarPlay attach, where it used to start the AP itself.
+  - **Fewer tries when it can't come up:** every 2 s for about a minute, then every 30 s.
+
+  Off-car only.
+
+## 1.1.0-rc.7 (2026-11-19)
+
+- **Comes with wireless CarPlay + Android Auto 2.2.0-rc.8** (it needs this RC's hook points): more
+  Kia and Hyundai builds, wireless ending when you park and leave, the "connect a phone" popup
+  fixed. No other change from rc.6.
+
+## 1.1.0-rc.6 (2026-11-19)
+
+- **"Install anyway" now covers a mod's patch sets too.** A mod's `patches.json` can list the
+  builds it has a set for (`"cars"`); on a head unit missing there, every plan was refused
+  ("doesn't support this head unit") even after the owner chose Install anyway, while the
+  mod's hooks still loaded. So the mod ran half-installed: its code without its system files
+  (seen on a US K5 with the Wireless mod: no audio converter, so CarPlay failed as soon as
+  music started). With `overrides.ignore_system` set for the mod, a missing set is now a
+  warning, and a plan whose changes need no set (props, added files, merges onto any version)
+  applies. A change made against a set's stock files still refuses the plan, and now says why
+  ("<mod> has no patch set for this head unit ... turn <mod> off, or install a version made
+  for this car") instead of blaming a NEMESIS package.
+- **Record a problem** (Logs tab; `engine problem record [--crash-dumps] [--usb] [--seconds N]`,
+  `engine problem stop`): for an owner with an issue (a crash, CarPlay with no sound) to send to
+  whoever helps them. The page says what it takes before it starts; the owner makes the problem
+  happen and stops it (30 minutes at most). The file (`problem-<car>-<stamp>.txt`, on the USB stick
+  and in `public/reports`) holds the unit, the mods and the md5 of the libraries their native
+  patches are for, HMG-API's errors, and logcat lines (main and system) from crash, CarPlay,
+  Android Auto, audio, Bluetooth connection, Wi-Fi hotspot and HMG-API tags only, every other line dropped and only
+  counted; messages are scrubbed (addresses, numbers, VIN, phone ids, GPS positions). Always in
+  it: HMG-API's state (hook switches, the boot guard, its own kernel lines from each start) and
+  each mod's added system files with whether they're there. The owner picks the rest, each off
+  by default and said what it takes: crash dumps (the newest 5 tombstones, cut to the crashed
+  process, signal, registers, backtraces and the map near the fault; no stack or memory, no log
+  lines), Android's crash reports (`/data/system/dropbox`: app and system crashes, freezes and
+  native crashes, kept across restarts, so a crash while the head unit starts is there; the
+  newest 10, cut to header and stack trace), and the kernel log. With recording off it
+  collects at once, for a problem that already happened.
+- **New hook point `framework.activity.start_activity_for_result`** (`android.app.Activity`,
+  `startActivityForResult(Intent, int, Bundle)`, which `startActivity` goes through too), in
+  the base map for every car. First user: the Wireless mod, whose wireless features make the
+  car's "connect a phone" popup (`com.mobis.system`) open an app the US/Canadian builds don't
+  have; it sends that one intent to Phone Projection's own Device Connections page.
+- **The boot guard no longer mistakes quick restarts for crashes.** It turned HMG-API's hooks
+  off after three zygote starts in a row that didn't last 120 s, so restarting the head unit
+  (or switching the car off) within two minutes of starting, three times, as during an
+  install, an apply and a restart, turned them off with nothing wrong (seen on a US K5; the
+  v1.0.1 and v1.0.2 notes describe the same). The zygote wrapper now also keeps the kernel's
+  `boot_id` with a count for that boot (`/data/hmgapi/hook/boot`): three failed starts within
+  one boot (a hook crashing the system: init starts the zygote again in the same boot) turn
+  the hooks off as before, and starts across restarts count only toward six in a row, which
+  still stops a loop of full restarts. With no `boot_id`, every start counts as before.
+- **Maps from rc.4 and rc.5 Car Reports: the newest hook points on five builds.** Ioniq 6
+  260206 (Canada and US, #354, #319: two cars, same points) and Elantra `CN7PE` USA 260507
+  (#252) now map all 391 points; Genesis G70 USA 260507 (#2) and Palisade USA 260903 (#54)
+  gain the 26 and 8 points their older reports lacked, and the points those maps had from
+  before code signatures (#233) are now confirmed. Genesis G70 Canada 260903 (#231) gains
+  the 30 framework points; its 10 newest DiPO and GPM points stay missing, since this car's
+  EPP replaces the projection apps and their stock files aren't known yet. Off-car only.
+- Add the Palisade USA 260507 hook map: 343 points checked in the November 5
+  owner Car Report and eight more resolved off-car. Keep the map marked `mapped`
+  and explicitly list the 40 newer, unresolved points as missing.
+- **A mod's settings save themselves; no more "Save settings" button.** Changing a
+  setting and pressing Apply changes without saving first lost the change. Now a switch
+  or choice saves when tapped, a text or number field when you tap Done or move on, and
+  anything still being typed is saved before Apply changes runs, before another tab or
+  mod is shown, and when you leave the app. A value that can't be saved (a number field
+  with letters) stops Apply and says why. Fast taps no longer start overlapping saves or
+  show "Changes not applied" twice. Built only: not tried on a car.
+- **Installing a mod from Updates could stop at "engine error: java.io.IOException: rename
+  …/.features/….xml.tmp"** (the wireless mod, and any mod with `"feature_flags"` or
+  `"wifi"`). Back from Updates, the app checked what would change twice at once, and both
+  runs wrote the mod's new feature file through the same temporary file. Opening HMG-API
+  again and applying worked. Now only one engine run happens at a time (`state/engine.lock`;
+  a run waits up to 15 minutes, then says which run is still busy), each run writes its own
+  temporary files, and the app checks once. A plan could also wipe the folder an install
+  or USB scan was using; the lock fixes that too.
+- **Home Wi-Fi's "Connect now" can run until you drive off.** The page has a "Turn off
+  after [30] minutes" box (the minutes and the box are remembered); unticked, home Wi-Fi
+  stays on, with wireless CarPlay and Android Auto off, until you shift out of P, tap
+  Back, or the head unit restarts. Leaving the app doesn't end it (it never did: the
+  keeper runs on its own). `hmgapid wifi now 0` is the same from a shell; minutes with a
+  leading zero (`030`) are read as decimal. The status line says "connected" instead of
+  "connected (the car is off)", since Connect now runs with the car on. Off-car only.
+
+## 1.1.0-rc.5 (2026-11-19)
+
+- **The older Hyundai models on 260903, US and Canada: a hook map from stock files**
+  (`maps/hyundai/hmc/usa/260903`, all 391 points with code signatures). One system image
+  serves 25 models in both countries: Elantra (and Hybrid), Sonata (and Hybrid), Santa Fe
+  (and Hybrid, Plug-in Hybrid), Kona, Kona Electric 2020-21, Ioniq (Electric, Hybrid,
+  Plug-in Hybrid), Venue 2020-22, Veloster N and Palisade 2020-22 (#320). Their maps for
+  260507 (US) and 260206 (Canada) stay for cars not yet updated. Waiting for a check on a car.
+- **Maps for five more cars, from Car Reports.**
+  - The Korean Avante (`CN7`, #275) has the same 18 stock files as the Korean Hyundai
+    260902 map, and a US Ioniq 6 on 260206 (#319) has the same files as the Canadian
+    Ioniq 6 260206 map: `CN7.KOR.` and `CEEV.USA.` join those maps' products. #319's
+    report also confirms the Canadian map's 9 points that were mapped before code
+    signatures, so none are unconfirmed now.
+  - New maps: the facelifted Avante in Korea (`CN7PE.KOR` 260902, all 351 rc.4
+    points, #297), the Creta Electric in India (`SU2IEV.IND` 260430, all 351, #325)
+    and the Ioniq 6 in Korea (`CEEV.KOR` 260902, 333 of 351 from a 1.0.2 report, #310).
+    Each one is waiting for a check on a car.
+  - `tools/report-map.py` leaves out points that aren't in the catalogue, from a fork
+    or a local build (#325's report carried 127 of them), and says how many.
+  - The EV6 India map (#295) lists the 9 Phone Projection service points (#331) as
+    missing, like the other maps made from Car Reports; it claimed all 391 before.
+- **Kia EV6, India 260430 (`CVEV.IND`): a hook map** (`maps/kia/ev6/ind/260430`): 283
+  points from stock files plus 68 from two agreeing Car Reports from one car, all 351
+  of rc.4's points. The 283 pass the check on that car; the full map waits for one.
+  The 31 points newer than the reports are listed as missing (#295).
+- **Hook points for Phone Projection's service** (`framework.pp_service.*`: `PPService` in
+  system_server, binder `phoneprojection`): `connect_pp`, `disconnect_pp`,
+  `cancel_connection_pp`, `send_connect_pp_from_bt` (Device Connections), `on_wireless_connected`,
+  `on_wireless_disconnected`, `aa_connected_address`, `cp_connected_address`. Every CarPlay and
+  Android Auto connect, from any screen, and every wireless session report goes through it;
+  the Wireless mod's projection manager (which phone projects) uses them. Mapped on the 17
+  builds with stock files, missing on the Car Report maps until a newer report maps them.
+  Off-car only.
+
+- **The `parked` reading works without a mod asking for car events.** The vehicle service
+  only followed the power and gear for the parking rule when a mod declared
+  `"car_events"`, so on a car where none did, `parked` stayed 0 (a US EV6: switched off,
+  door closed, no "car off" in the vehicle log). It now follows them whenever the map is
+  ready; an event no mod asked for is still only logged. A door already open when the car
+  goes off counts as "opened" (a test for that order).
+
+- **A swapped voice button no longer leaves the car's voice assistant to start by
+  itself.** A binding's `send` injected the key with scan code 0. For a sent hold of
+  the voice button, the car makes the long press itself
+  (`ModeKeyDispatcher.generateLongKeyEventForPtt`: device 5, the real button's scan
+  code), and Android pairs a key's up with its down by device, source, key code and
+  scan code, so HMG-API's up never ended that down: the button stayed down in the
+  window on screen (Android Auto). The next key the car or HMG-API consumed, or the
+  reversing camera taking the screen, made Android cancel it there, and GPM took the
+  cancelled up for a release and started the car's own assistant, minutes later and
+  with no press. A sent key now carries the press's scan code when it is the same
+  button; for another button, a car repeat with a different scan code is logged, and
+  the input log line says the scan code sent (#301).
+- **Car events: mods can tidy up when you park and before the head unit shuts down.**
+  A mod asks for them in mod.json (`"car_events": {"parked": {"script": "bin/x.sh"},
+  "shutdown": {}}`): its script runs (as the user it gives, with its own log), its apps
+  hear `hmgapi.intent.action.CAR_EVENT`, and its hooks get them through
+  `ModContext.onCarEvent`.
+  - `parked`: the car is off, in P, and by the owner's rule (Settings > Vehicle >
+    "When the car is parked"; `hmgapid park-rule`) a door opened and then all four
+    closed (the default), all four are closed, or they've been closed for a minute or
+    five. The head unit stays on after you switch off, so the default waits for you to
+    get out.
+  - `unparked`: the car is switched on again after `parked`, before the head unit shut
+    down, so a mod can bring back what it put away.
+  - `shutdown`: the head unit is about to shut down. HMG-API answers the car's own
+    system-off (it registers as a responder only while a mod asks), gives scripts 6 s,
+    then lets the shutdown go on; the car never waits more than its own 10 s.
+  - `wake`: back from a QuickBoot suspend, where apps kept running through the off.
+
+  New readings `power`, `doors.closed` and `parked`. Car Check shows every car event.
+  New hook points: the power service (`framework.power_service.*`,
+  `framework.power_listener*`, `framework.car_services.power`), the door status
+  (`framework.bcm_listener_stub.doors`), and for Wireless CarPlay + Android Auto's
+  teardown GPM's ByeBye and wireless reconnect (`gpm.connection_manager.*`,
+  `gpm.receiver_service.connection_manager`, `.wireless_explorer`, `.on_create`,
+  `.connect_wireless_session`, `gpm.wireless_explorer.*`) and DiPO's
+  `dipo.carplay.disconnect` and `.restart_bonjour`: mapped on the 17 builds with stock
+  files, missing on the Car Report maps until a newer report maps them. Off-car only.
+- **Home Wi-Fi while the car is off.** A new owner switch (HMG-API app, Settings > Home Wi-Fi,
+  off by default; it turns the car's own Wi-Fi client feature on, one file and a restart): when
+  the car has been off for 30 s (its screen goes dark with it, and the stock apps end projection
+  then) or is parked (car events), the projection hotspot goes off and the car's own Wi-Fi
+  client joins your home network; the moment you switch on, it's the other way round, the
+  hotspot as it was. "Connect now" on the page (`hmgapid wifi now [minutes]`, `back`) does the
+  same with the car on, in P only, until back, out of P or the time is up (30 minutes by
+  default). While joined, the car's own traffic stays on mobile data
+  (HKMC's `mobile_hipri` keeps its services there; HMG-API puts the default route and DNS
+  back); only HMG-API and mods that ask (`"wifi": {"home": true}`) use home Wi-Fi. The page
+  adds and forgets networks (in Android's own Wi-Fi config; a key needs P) and lists what home
+  Wi-Fi saw. The client library has `homeWifi()` / `homeWifiUp()`. Tried on a US EV6. (A
+  client next to the hotspot, on a second interface, was tried first and dropped: on these
+  units' driver the hotspot's channel moved whenever it scanned, and any hotspot restart left
+  it unusable until a restart.)
+- **Mods never use the car's mobile data**, DNS included: every enabled mod's apps (by
+  uid) and services (now run with HMG-API's group 2950/2951) are refused on `rmnet`, and
+  their lookups can't reach the car's DNS servers. Internet for mods is home Wi-Fi only;
+  `overrides.allow_cellular` lets the owner allow one mod, with a warning in the plan.
+  This changes mods that used mobile data until now.
+- `hmgapid wpa` (the keeper's helper: a `wpa_supplicant` control command), and `hmgapid wifi
+  saved|seen|join|forget|now|back` for HMG-API's app (a key only ever in the keeper's
+  environment).
+
+- **Wireless CarPlay and Android Auto on the older Hyundai and Kia builds: the
+  projection AP gets the name and key the phone is given.** On the US 260507, Canada
+  260206 and Korea 260902 `hmc`/`kmc` builds (Sonata, Santa Fe, Elantra, K5, Sorento, Niro...),
+  `NetworkManagementService.startAccessPoint` has no branch for the connectivity AP
+  (apMode 2), so it came up with the hotspot's own name and key, and the phone, told
+  `ConnectivitySSID`/`ConnectivityPSK`, never joined (#159; a Korean Palisade too).
+  HMG-API now hands it a copy of the config with those in it, and on the config's own
+  channel even when the hotspot is set to 2.4 GHz, as the newer builds do; the saved
+  hotspot settings aren't touched, and builds that have the branch see no change. New
+  hook points `framework.network_management_service.start_access_point` and
+  `framework.wifi_configuration.ap_mode`, `.connectivity_ssid`, `.connectivity_psk`,
+  `.is_24ghz_band`:
+  mapped on the 17 builds with stock files, missing on the Car Report maps until a
+  newer report maps them.
+
 ## 1.1.0-rc.4 (2026-11-17)
 
 - **Catalogue updates merge themselves.** A pull request that only moves an existing

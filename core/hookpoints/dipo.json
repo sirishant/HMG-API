@@ -1003,6 +1003,28 @@
         ]
       },
       "about": "static: a Bluetooth handsfree call is on (DiPO's Bluetooth manager, its screen and phone state); at session start it makes DiPO hold the audio for that call"
+    },
+    {
+      "id": "dipo.carplay.disconnect",
+      "kind": "method",
+      "of": "dipo.carplay",
+      "find": {
+        "name": "disconnectCarPlay",
+        "params": [],
+        "ret": "com.daudio.app.dipo.telechips.CarPlayReturn"
+      },
+      "about": "ends the CarPlay session; DiPO then doesn't advertise CarPlay again (restartBonjour off) until something does"
+    },
+    {
+      "id": "dipo.carplay.restart_bonjour",
+      "kind": "method",
+      "of": "dipo.carplay",
+      "find": {
+        "name": "restartBonjour",
+        "params": [],
+        "ret": "com.daudio.app.dipo.telechips.CarPlayReturn"
+      },
+      "about": "advertises CarPlay again (Bonjour), as DiPO does after a session it didn't end itself: the phone can come back"
     }
   ]
 }

@@ -78,6 +78,11 @@ final class HmgApi {
         } catch (Throwable t) {
             e("input", t);
         }
+        try {
+            ProjectionAp.zygote();   // the wireless projection AP's name and key, in system_server
+        } catch (Throwable t) {
+            e("projection AP", t);
+        }
         Points.hook(null, "framework.activity_thread.handle_bind_application",
                 new MethodHook() {
                     @Override
@@ -137,9 +142,13 @@ final class HmgApi {
             // always, even with no entries: the launcher's sync also clears items of removed mods
             // each feature hooks one app's points: all of them mapped on this car, or the feature is off
             if ("com.android.launcher3".equals(app.packageName)) {
-                if (Points.need("launcher entries", "launcher")) launcher(app.classLoader);
+                if (Points.needAll("launcher entries", "launcher.menu_list", "launcher.menu_list.load",
+                        "launcher.menu_list.get_context", "launcher.menu_list.items", "launcher.menu_list.lock",
+                        "launcher.menu_entry", "launcher.menu_entry.new")) launcher(app.classLoader);
             } else if ("com.hkmc.system.app.homesetting".equals(app.packageName)) {
-                if (Points.need("menu editor entries", "homesetting")) editor(app.classLoader);
+                if (Points.needAll("menu editor entries", "homesetting.edit_list", "homesetting.edit_list.load",
+                        "homesetting.edit_list.get_context", "homesetting.edit_list.items", "homesetting.edit_entry",
+                        "homesetting.edit_entry.new", "homesetting.edit_entry.get_class_name")) editor(app.classLoader);
             } else if ("com.android.buttonsettings".equals(app.packageName)) {
                 if (Points.need("star key choices", "buttonsettings")) StarKey.settingsScreens(app.classLoader);
             } else if (Panel.PACKAGE.equals(app.packageName)) {

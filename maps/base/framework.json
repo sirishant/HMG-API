@@ -1,4 +1,17 @@
 {
+  "framework.activity": {
+    "class": "android.app.Activity"
+  },
+  "framework.activity.start_activity_for_result": {
+    "method": "startActivityForResult",
+    "params": [
+      "android.content.Intent",
+      "int",
+      "android.os.Bundle"
+    ],
+    "ret": "void",
+    "static": false
+  },
   "framework.activity_thread": {
     "class": "android.app.ActivityThread"
   },
@@ -1251,6 +1264,197 @@
       "android.view.KeyEvent"
     ],
     "ret": "int",
+    "static": false
+  },
+  "framework.network_management_service": {
+    "class": "com.android.server.NetworkManagementService"
+  },
+  "framework.network_management_service.start_access_point": {
+    "method": "startAccessPoint",
+    "params": [
+      "android.net.wifi.WifiConfiguration",
+      "java.lang.String"
+    ],
+    "ret": "void",
+    "static": false
+  },
+  "framework.wifi_configuration": {
+    "class": "android.net.wifi.WifiConfiguration"
+  },
+  "framework.wifi_configuration.ap_mode": {
+    "field": "apMode",
+    "type": "int",
+    "static": false
+  },
+  "framework.wifi_configuration.connectivity_ssid": {
+    "field": "ConnectivitySSID",
+    "type": "java.lang.String",
+    "static": false
+  },
+  "framework.wifi_configuration.connectivity_psk": {
+    "field": "ConnectivityPSK",
+    "type": "java.lang.String",
+    "static": false
+  },
+  "framework.wifi_configuration.is_24ghz_band": {
+    "field": "is24GHzBand",
+    "type": "boolean",
+    "static": false
+  },
+  "framework.car_services.power": {
+    "field": "POWER_SERVICE",
+    "type": "java.lang.String",
+    "static": true
+  },
+  "framework.power_service": {
+    "class": "com.hkmc.power.IMicomPowerService"
+  },
+  "framework.power_service_stub": {
+    "class": "com.hkmc.power.IMicomPowerService$Stub"
+  },
+  "framework.power_service_stub.as_interface": {
+    "method": "asInterface",
+    "params": [
+      "android.os.IBinder"
+    ],
+    "ret": "com.hkmc.power.IMicomPowerService",
+    "static": true
+  },
+  "framework.power_service.power_status": {
+    "method": "getPowerStatus",
+    "params": [],
+    "ret": "int",
+    "static": false
+  },
+  "framework.power_service.register_system_off_responder": {
+    "method": "registerSystemOffResponder",
+    "params": [
+      "com.hkmc.power.IMicomPowerStatusListener",
+      "java.lang.String"
+    ],
+    "ret": "void",
+    "static": false
+  },
+  "framework.power_service.unregister_system_off_responder": {
+    "method": "unregisterSystemOffResponder",
+    "params": [
+      "com.hkmc.power.IMicomPowerStatusListener",
+      "java.lang.String"
+    ],
+    "ret": "void",
+    "static": false
+  },
+  "framework.power_service.confirm_system_off": {
+    "method": "confirmSystemOff",
+    "params": [
+      "com.hkmc.power.IMicomPowerStatusListener",
+      "java.lang.String"
+    ],
+    "ret": "void",
+    "static": false
+  },
+  "framework.power_listener": {
+    "class": "com.hkmc.power.IMicomPowerStatusListener"
+  },
+  "framework.power_listener_stub": {
+    "class": "com.hkmc.power.IMicomPowerStatusListener$Stub"
+  },
+  "framework.power_listener_stub.as_interface": {
+    "method": "asInterface",
+    "params": [
+      "android.os.IBinder"
+    ],
+    "ret": "com.hkmc.power.IMicomPowerStatusListener",
+    "static": true
+  },
+  "framework.power_listener_stub.power_status_changed": {
+    "field": "TRANSACTION_onPowerStatusChanged",
+    "type": "int",
+    "static": true
+  },
+  "framework.power_listener_stub.system_off": {
+    "field": "TRANSACTION_onSystemOff",
+    "type": "int",
+    "static": true
+  },
+  "framework.bcm_listener_stub.doors": {
+    "field": "TRANSACTION_onDoorAllStateChanged",
+    "type": "int",
+    "static": true
+  },
+  "framework.pp_service": {
+    "class": "com.android.server.phoneprojection.PPService"
+  },
+  "framework.pp_service.connect_pp": {
+    "method": "connectPP",
+    "params": [
+      "int",
+      "java.lang.String",
+      "java.lang.String",
+      "int"
+    ],
+    "ret": "void",
+    "static": false
+  },
+  "framework.pp_service.disconnect_pp": {
+    "method": "disconnectPP",
+    "params": [
+      "int",
+      "java.lang.String",
+      "java.lang.String",
+      "int"
+    ],
+    "ret": "void",
+    "static": false
+  },
+  "framework.pp_service.cancel_connection_pp": {
+    "method": "cancelConnectionPP",
+    "params": [
+      "int",
+      "java.lang.String",
+      "java.lang.String",
+      "int"
+    ],
+    "ret": "void",
+    "static": false
+  },
+  "framework.pp_service.send_connect_pp_from_bt": {
+    "method": "sendConnectPPFromBT",
+    "params": [
+      "java.lang.String",
+      "java.lang.String"
+    ],
+    "ret": "void",
+    "static": false
+  },
+  "framework.pp_service.on_wireless_connected": {
+    "method": "onWirelessConnected",
+    "params": [
+      "int",
+      "java.lang.String"
+    ],
+    "ret": "void",
+    "static": false
+  },
+  "framework.pp_service.on_wireless_disconnected": {
+    "method": "onWirelessDisconnected",
+    "params": [
+      "int",
+      "java.lang.String"
+    ],
+    "ret": "void",
+    "static": false
+  },
+  "framework.pp_service.aa_connected_address": {
+    "method": "getAAConnectedBTAddress",
+    "params": [],
+    "ret": "java.lang.String",
+    "static": false
+  },
+  "framework.pp_service.cp_connected_address": {
+    "method": "getCPConnectedBTAddress",
+    "params": [],
+    "ret": "java.lang.String",
     "static": false
   }
 }

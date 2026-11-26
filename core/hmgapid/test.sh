@@ -50,7 +50,7 @@ check "second daemon refuses" "hmgapid: already running" "$("$T/root/hmgapid" da
 
 # --- root/shell caller
 check "ping" "ok" "$(run root ping)"
-check "version" "hmgapid $(sed -n 's/^#define VERSION "\(.*\)"/\1/p' hmgapid.c)" "$(run root version)"
+check "version: Engine.java's" "hmgapid $(sed -n 's/.*HMGAPI_VERSION = "\(.*\)";/\1/p' ../runtime/java/hmgapi/engine/Engine.java)" "$(run root version)"
 check "sh output and exit code" "hi 3" "$(run root sh 'echo hi; exit 3' | tr '\n' ' ')$(code root sh 'exit 3')"
 check "sh stderr streamed" "err" "$(run root sh 'echo err >&2')"
 # a background job with its output elsewhere (the boot hook's "(sleep 120; ...) &") must not
@@ -138,6 +138,7 @@ mkdir -p "$S/mods/svc/bin"
 printf 'echo "started $HMGAPI_MOD/$HMGAPI_SERVICE data=$HMGAPI_DATA android_data=$ANDROID_DATA args=$*"\necho run >> "$HMGAPI_DATA/runs"\nexec '"$SLEEP"' 60\n' > "$S/mods/svc/bin/loop.sh"
 printf 'echo crash >> "$HMGAPI_DATA/runs"\nexit 3\n' > "$S/mods/svc/bin/crash.sh"
 printf 'echo once\n' > "$S/mods/svc/bin/once.sh"
+printf 'echo "dns=$ANDROID_DNS_MODE"\n' > "$S/mods/svc/bin/dns.sh"
 printf '"$1" whoami > "$HMGAPI_DATA/who"; '"$SH"' -c "\\"$1\\" whoami > \\"$HMGAPI_DATA/who2\\""\n' > "$S/mods/svc/bin/ask.sh"
 cat > "$S/state/services.txt" <<EOS
 svc loop root boot yes script bin/loop.sh - a b
@@ -151,10 +152,14 @@ hmgapi vehicle root boot no jar /system/framework/hmgapi-hook.jar hmgapi.vehicle
 svc steal root boot no jar /system/framework/hmgapi-hook.jar hmgapi.vehicle.Hub
 hmgapi other root boot no jar /system/framework/other.jar x.Main
 hmgapi net root boot no script $S/state/net.sh - 1a2b
+hmgapi wifi root boot no script $S/state/wifi.sh - 3c4d
+hmgapi wifinet root boot no script $S/state/net.sh -
 hmgapi netx root boot no script $S/state/other.sh -
 svc netsteal root boot no script $S/state/net.sh -
+svc dnsmode root boot no script bin/dns.sh -
 EOS
 printf 'echo "keeper $*"\n' > "$S/state/net.sh"
+printf 'echo "wifi keeper dns=$ANDROID_DNS_MODE."\n' > "$S/state/wifi.sh"
 waitfor() { i=0; while [ $i -lt 40 ]; do if eval "$1"; then return 0; fi; sleep 0.25; i=$((i+1)); done; return 1; }
 waitfor '[ -f "$S/run/svc/loop/runs" ]' || true
 sleep 2
@@ -168,6 +173,23 @@ check "bad path refused" "" "$(st bad)"
 has "HMG-API's own service runs from its jar" "app_process /system/bin --nice-name=hmgapi.vehicle hmgapi.vehicle.Hub CLASSPATH=/system/framework/hmgapi-hook.jar" "$(run root service-log hmgapi vehicle)"
 check "a mod can't run HMG-API's jar" "" "$(st steal)"
 check "HMG-API's services: only its jar" "" "$(run root services hmgapi | awk '$2 == "other"')"
+has "the home Wi-Fi keeper runs" "wifi keeper" "$(run root service-log hmgapi wifi)"
+check "a keeper script only under its own name" "" "$(run root services hmgapi | awk '$2 == "wifinet"')"
+has "a mod's service: its lookups in its own process (never netd's cellular DNS)" "dns=local" "$(run root service-log svc dnsmode)"
+has "HMG-API's own keepers: the system's DNS" "wifi keeper dns=." "$(run root service-log hmgapi wifi)"
+has "wpa: nobody listening" "wpa_supplicant isn't answering" "$(run root wpa "$T/no-such-socket" STATUS)"
+# wifi: the app's home Wi-Fi verbs, through the keeper's script; the key only in its environment
+mv "$S/state/wifi.sh" "$S/state/wifi.sh.keep"
+check "wifi: off without its keeper" "home Wi-Fi is off (HMG-API settings)" "$(run root wifi saved)"
+mkdir -p "$T/app/root/state"
+for d in "$S" "$T/app/root"; do printf 'echo "verb=$1 net=$2 key=$HMGAPI_WIFI_PSK args=$#"\n' > "$d/state/wifi.sh"; done
+check "wifi: join, the key in the environment" "verb=join net=Home key=sekret-key args=2" "$(run root wifi join Home sekret-key)"
+check "wifi: saved" "verb=saved net= key= args=1" "$(run root wifi saved)"
+check "wifi: the HMG-API app may" "verb=forget net=Home key= args=2" "$(run app wifi forget Home)"
+check "wifi: anyone else may not" 13 "$(code other wifi saved)"
+check "wifi: unknown verb" 2 "$(code root wifi up)"
+check "wifi: now, minutes passed on" "verb=now net=20 key= args=2" "$(run app wifi now 20)"
+check "wifi: back" "verb=back net= key= args=1" "$(run app wifi back)"
 has "HMG-API's network keeper runs from state/net.sh" "keeper 1a2b" "$(run root service-log hmgapi net)"
 check "... no other HMG-API script" "" "$(run root services hmgapi | awk '$2 == "netx"')"
 check "... and a mod can't run it" "" "$(st netsteal)"
@@ -279,6 +301,17 @@ check "allow: block_ambient_light off by default" off "$(run root allow block_am
 check "allow: block_ambient_light on" on "$(run root allow block_ambient_light on)"
 run root allow block_ambient_light off >/dev/null
 check "allow: off again" no "$(run root allow startup_notice off >/dev/null; [ -f "$T/root/root/settings/allow/startup_notice" ] && echo yes || echo no)"
+check "park-rule: door by default" door "$(run root park-rule)"
+check "park-rule: closed" closed "$(run root park-rule closed)"
+check "... saved for the vehicle service" closed "$(cat "$T/root/root/settings/park_rule")"
+check "park-rule: seconds" 60 "$(run root park-rule 60)"
+check "park-rule: too short refused" 2 "$(code root park-rule 5)"
+check "park-rule: too long refused" 2 "$(code root park-rule 3600)"
+check "park-rule: odd refused" 2 "$(code root park-rule 'door;reboot')"
+check "... the rule kept" 60 "$(run root park-rule)"
+check "park-rule: a mod's app can't" 13 "$(code mod park-rule closed)"
+check "park-rule: the HMG-API app can" closed "$(run app park-rule closed)"
+check "park-rule: back to door" door "$(run root park-rule door)"
 kill $VP 2>/dev/null || true; wait $VP 2>/dev/null || true
 check "vehicle: nothing reached the service for refused asks" 7 "$(wc -l < "$T/vehicle.req" | tr -d ' ')"
 
