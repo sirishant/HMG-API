@@ -11,6 +11,12 @@ REPO=$PWD
 S=${1:-$HOME/hmg-private/stock/ev6}
 PRODUCT=${2:-CVEV.USA.0000.V015.012.260507}
 ONEBIN=${3:-cvev_us}
+# the DiPO part's link rule (needs no stock tree), and its must-fail control (2.5.7's mistake)
+python3 -I mods/wireless-carplay-aa/tools/part-check.py mods/wireless-carplay-aa/src
+PC=$(mktemp -d); cp -r mods/wireless-carplay-aa/src "$PC/"
+printf 'package hmgapi.mods.wireless.dipo;\nimport hmgapi.mods.wireless.api.UsbReset;\nfinal class Bad { Object o = new UsbReset() { public String skipReason() { return null; } }; }\n' > "$PC/src/hmgapi/mods/wireless/dipo/Bad.java"
+if python3 -I mods/wireless-carplay-aa/tools/part-check.py "$PC/src" >/dev/null; then echo "FAIL  DiPO part check: missed an anonymous UsbReset in the part"; rm -rf "$PC"; exit 1; fi
+echo "ok    DiPO part check catches an anonymous UsbReset in the part (control)"; rm -rf "$PC"
 [ -d "$S/app" ] || { echo "no stock tree at $S (skipped)"; exit 0; }
 [ -x out/lpatch-host ] || { echo "run ./build.sh lpatch first"; exit 1; }
 CP=$(mktemp -d); T=$(mktemp -d); trap 'rm -rf "$T" "$CP"' EXIT

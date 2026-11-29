@@ -20,7 +20,6 @@ import com.tcc.iap2.Iap2NotiMsg;
 import hmgapi.hook.Car;
 import hmgapi.hook.Cluster;
 import hmgapi.mods.wireless.api.TurnDisplay;
-import hmgapi.mods.wireless.api.UsbReset;
 import hmgapi.hook.LoadedApp;
 import hmgapi.hook.MethodHook;
 import hmgapi.hook.ModContext;
@@ -336,24 +335,22 @@ public final class Dipo {
         });
         reconnectFix(cl);
         firstConnectNotice();
-        usbResetCheck();
         log("bridge: wireless CarPlay Bluetooth bridge in DiPO");
     }
 
     /**
-     * DiPO's USB power cycle on a slow wireless CarPlay start (UsbGuard): published for a
-     * car's own mod, which hooks DiPO's resetUSB where its map has that point (the Creta:
-     * projection-extras). Each answer is logged by that mod, with the bridge's state here.
+     * DiPO's USB power cycle on a slow wireless CarPlay start (UsbGuard): asked through the
+     * "usb_reset" API, which the mod's main code publishes (Wireless.dipo) and which calls this
+     * by reflection. Not published from here: this part is a second copy of the mod's jar, and
+     * a class of it implementing the API interface was pre-verified against its own copy of
+     * that interface, so Dalvik refused to link it ("Class resolved by unexpected DEX",
+     * Creta 29 Nov, 2.5.7) and start() stopped before binding iAP2. Classes in this package
+     * must not implement or extend the mod's classes outside it.
      */
-    private static void usbResetCheck() {
-        mod.publish("usb_reset", new UsbReset() {
-            @Override
-            public String skipReason() {
-                String why = Bridge.usbResetSkip();
-                log("DiPO: USB reset asked (" + Bridge.usbState() + "): " + (why == null ? "DiPO's own" : "skip"));
-                return why;
-            }
-        });
+    public static String usbResetAsk() {
+        String why = Bridge.usbResetSkip();
+        log("DiPO: USB reset asked (" + Bridge.usbState() + "): " + (why == null ? "DiPO's own" : "skip"));
+        return why;
     }
 
     /**

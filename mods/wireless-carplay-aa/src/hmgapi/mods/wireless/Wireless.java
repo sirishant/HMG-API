@@ -74,11 +74,33 @@ public final class Wireless extends ModEntry {
     private void dipo(ModContext mod, LoadedApp app) {
         try {
             mod.publish("turn_display", turnDisplay);
-            mod.appPart(app, "hmgapi.mods.wireless.dipo.Dipo").getMethod("start", ModContext.class, LoadedApp.class, hmgapi.mods.wireless.api.TurnDisplay.Registry.class)
+            Class<?> part = mod.appPart(app, "hmgapi.mods.wireless.dipo.Dipo");
+            // published here, in the main code: see Dipo.usbResetAsk
+            if (mod.settingBoolean("bridge", true)) mod.publish("usb_reset", usbReset(part.getMethod("usbResetAsk")));
+            part.getMethod("start", ModContext.class, LoadedApp.class, hmgapi.mods.wireless.api.TurnDisplay.Registry.class)
                     .invoke(null, mod, app, turnDisplay);
         } catch (Throwable t) {
             mod.error("DiPO part", t instanceof java.lang.reflect.InvocationTargetException ? t.getCause() : t);
         }
+    }
+
+    /** The "usb_reset" API (UsbReset), answered by the DiPO part's Dipo.usbResetAsk. */
+    static hmgapi.mods.wireless.api.UsbReset usbReset(final java.lang.reflect.Method ask) {
+        return new hmgapi.mods.wireless.api.UsbReset() {
+            @Override
+            public String skipReason() {
+                try {
+                    return (String) ask.invoke(null);
+                } catch (java.lang.reflect.InvocationTargetException e) {
+                    Throwable c = e.getCause();
+                    if (c instanceof RuntimeException) throw (RuntimeException) c;
+                    if (c instanceof Error) throw (Error) c;
+                    throw new RuntimeException(c);
+                } catch (IllegalAccessException e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        };
     }
 
     /**
