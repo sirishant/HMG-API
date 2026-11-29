@@ -52,6 +52,9 @@ final class CretaRhd implements TurnDisplay {
         /** the car navigation keeps its compass off our arrival screen for this long (0: no longer) */
         void arrivalHold(long ms);
 
+        /** our compass frame went out (guidance end): the car navigation's dead band (CompassBand) starts from it */
+        void compassShown(float direction);
+
         /** NavigationCluster.updateRemainDis (IClusterService 0x49): the distance beside the lane strip */
         void remainDis(int distance, int unit, int decimal, int junction);
 
@@ -1111,6 +1114,9 @@ final class CretaRhd implements TurnDisplay {
      * The car resumes its compass but sends a frame only when the heading moves, so this
      * sends its exact frame a few times, then leaves the cluster to it. The sub frame goes
      * once: the car resumes that one by itself within 0.1 s, and repeats alternate with it.
+     * The repeats keep the first one's direction while the heading is within the dead band
+     * of its boundary (CompassBand.keep, 1.4.2), and each one tells the car navigation what
+     * the cluster shows, so its own dead band goes on from there.
      */
     @Override
     public void guidanceEnded() {
@@ -1125,14 +1131,20 @@ final class CretaRhd implements TurnDisplay {
         final int id = compassId;
         final Runnable compass = new Runnable() {
             int sent, tick;
+            float kept = -1f;
 
             @Override
             public void run() {
                 if (id != compassId || sent >= COMPASS_FRAMES || tick++ >= COMPASS_WAIT_TICKS + COMPASS_FRAMES) return;
                 if (headingDeg >= 0 && now() - headingAt <= HEADING_FRESH_MS) {
-                    float deg = clusterDeg(headingDeg);
+                    float deg = CompassBand.keep(kept, headingDeg);
+                    if (deg != clusterDeg(headingDeg) && car != null) {
+                        car.log("Creta compass: " + CompassBand.deg(deg) + " kept after the route, car heading " + headingDeg + " near the boundary");
+                    }
+                    kept = deg;
                     cluster.tbtInfo(TYPE_COMPASS, 0, deg, 0f, 0, 0, 0, 0, -1);
                     if (sent == 0) cluster.tbtSubInfo(0f, -3, UNIT_NONE, -1, -1, -1, -1, deg, 0, -1);
+                    if (car != null) car.compassShown(deg);
                     sent++;
                 }
                 handler.postDelayed(this, COMPASS_PERIOD_MS);

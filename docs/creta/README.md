@@ -65,7 +65,11 @@ also shows the distance to the turn beside Android Auto's lane picture on the cl
 own navigation does, and, when Google Maps starts a route with "Head west" (or another of the eight
 directions), an arrow on the cluster pointing that way from the car's nose, as the car's own
 navigation does at a route's start, until the car is on its way (a guess at the arrow's convention
-until a parked test).
+until a parked test). With no route, the cluster's compass letters (N, NNE, ...) no longer flick back
+and forth when the car points right between two of them: the next letter waits until the car's
+heading is 4° past the halfway point (as the car's own compass, it moves at once in a turn, on a
+jump of two letters or more, and when the car's heading isn't fresh; at most 10 s otherwise), and
+each held letter is in the log.
 
 With **Wireless CarPlay + Android Auto** 2.5.7, **Projection extras** 1.1.14 and HMG-API's map with
 DiPO's USB reset (`dipo.service.reset_usb`), a slow wireless CarPlay start no longer power-cycles the

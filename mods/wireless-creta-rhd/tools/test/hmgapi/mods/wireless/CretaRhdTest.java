@@ -29,6 +29,8 @@ public final class CretaRhdTest {
     static List<String> logs;
     /** the distance beside the lanes (updateRemainDis), as "distance unit decimal TG" */
     static List<String> remains;
+    /** our compass frames as told to the car navigation's dead band (CarSide.compassShown) */
+    static List<Float> shownCompass;
 
     static void check(boolean ok, String what) {
         checks++;
@@ -175,6 +177,7 @@ public final class CretaRhdTest {
         holds = new ArrayList<Long>();
         logs = new ArrayList<String>();
         remains = new ArrayList<String>();
+        shownCompass = new ArrayList<Float>();
         t = new AaTurns(new android.content.Context(), c, h);
         java.lang.reflect.Constructor<?> k = Class.forName("hmgapi.mods.creta.CretaRhd").getDeclaredConstructors()[0];
         k.setAccessible(true);
@@ -185,6 +188,7 @@ public final class CretaRhdTest {
                     if ("arrivalHold".equals(m.getName())) holds.add((Long) a[0]);
                     if ("log".equals(m.getName())) logs.add((String) a[0]);
                     if ("remainDis".equals(m.getName())) remains.add(a[0] + " " + a[1] + " " + a[2] + " " + a[3]);
+                    if ("compassShown".equals(m.getName())) shownCompass.add((Float) a[0]);
                     return "speedKmh".equals(m.getName()) ? (Object) speed : null;
                 });
         t.display = (TurnDisplay) k.newInstance(new android.content.Context(), c, h, trap);
@@ -1122,6 +1126,33 @@ public final class CretaRhdTest {
         h.delayed.run();
         check(c.calls.toString().contains("tbt 8 0 247.5"), "second compass frame");
         check(!c.calls.toString().contains("sub "), "no second sub frame");
+        eq(shownCompass.toString(), "[247.5, 247.5]", "each compass frame told to the car navigation's dead band");
+
+        // 1.4.2: the frames after the first keep its direction while the heading is within 4 degrees past the boundary
+        newRoute();
+        second(TURN, LEFT, 0, "Main", 900, "900", METERS, 5000);
+        heading.invoke(t.display, 237, System.nanoTime() / 1000000L);   // cluster 123: 112.5, 0.75 before the boundary
+        c.calls.clear();
+        t.status(2);
+        check(c.calls.contains("tbt 8 0 112.5 0.0 0 0 0 0 -1"), "first compass frame: the heading's 112.5 " + c.calls);
+        heading.invoke(t.display, 235, System.nanoTime() / 1000000L);   // cluster 125: 1.25 past
+        c.calls.clear();
+        h.delayed.run();
+        eq(tbt(), "tbt 8 0 112.5 0.0 0 0 0 0 -1", "second: 1.25 past the boundary, 112.5 kept (no flick to 135 and back)");
+        check(logs.toString().contains("Creta compass: 112.5 kept after the route, car heading 235"), "logged " + logs);
+        heading.invoke(t.display, 231, System.nanoTime() / 1000000L);   // cluster 129: 5.25 past
+        h.delayed.run();
+        eq(tbt(), "tbt 8 0 135.0 0.0 0 0 0 0 -1", "third: past the band, 135");
+        eq(shownCompass.toString(), "[112.5, 112.5, 135.0]", "each told to the car navigation");
+        // two sectors on: at once
+        newRoute();
+        second(TURN, LEFT, 0, "Main", 900, "900", METERS, 5000);
+        heading.invoke(t.display, 237, System.nanoTime() / 1000000L);
+        t.status(2);
+        heading.invoke(t.display, 200, System.nanoTime() / 1000000L);   // cluster 160
+        c.calls.clear();
+        h.delayed.run();
+        eq(tbt(), "tbt 8 0 157.5 0.0 0 0 0 0 -1", "a jump of two sectors: at once");
 
         // a new step arrives before its distance (Maps sends S, then P): the last turn's 0 m
         // must not make the new turn's near scene ("turn now"); seen 4 times on 20-23 Nov, 20-30 ms each

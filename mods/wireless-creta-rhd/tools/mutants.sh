@@ -1,6 +1,6 @@
 #!/bin/sh
-# Must-fail mutants: each breaks one rule of the Creta display (CretaRhd.java) or the Android Auto
-# compass (AaCompass.java) on purpose, and the host test (test.sh) has to catch it. Run after changing a rule or its checks:
+# Must-fail mutants: each breaks one rule of the Creta display (CretaRhd.java), the Android Auto
+# compass (AaCompass.java) or the cluster compass's dead band (CompassBand.java) on purpose, and the host test (test.sh) has to catch it. Run after changing a rule or its checks:
 #   sh tools/mutants.sh            every mutant
 #   sh tools/mutants.sh latch      only the ones whose name has "latch"
 set -e
@@ -85,6 +85,9 @@ M = {
     "head: heading lines with no change": [("if (headRel >= 0f && rel != headRel && n - headLogAt", "if (headRel >= 0f && n - headLogAt")],
     "head: the bar stays on under it": [("        int t = trapBar(TYPE_HEAD, 0, BAR_OFF, false, n);\n        if (t >= 0 && car != null) car.bar(t);\n", "")],
     "head: not ended at guidance end": [("        headEnd(\"guidance ended\", false);\n", "")],
+    # 1.4.2: the compass frames at guidance end keep their direction within the dead band
+    "compass after the route: no dead band": [("float deg = CompassBand.keep(kept, headingDeg);", "float deg = clusterDeg(headingDeg);")],
+    "compass after the route: the navigation not told": [("                    if (car != null) car.compassShown(deg);\n", "")],
 }
 # Android Auto's car compass (AaCompass.java), caught by AaCompassTest
 C = {
@@ -108,9 +111,37 @@ C = {
     "unchanged heading ignores changes": [("&& n - Math.max(fastSince, changedAt) >= frozenMs) {", "&& n - fastSince >= frozenMs) {")],
     "a stop doesn't restart the unchanged count": [("            } else {\n                        fastSince = -1;\n                    }", "            }")],
 }
+# 1.4.2: the cluster compass's dead band (CompassBand.java), caught by CompassBandTest
+B = {
+    "band: no hold": [("} else if (Math.abs(diff(mirror(heading), shown)) >= releaseDeg) {", "} else if (true) {")],
+    "band: a jump of 2 held": [("if (steps != 1) {", "if (steps > 2) {")],
+    "band: a stale heading held": [("boolean fresh = heading >= 0 && now - headingAt <= HEADING_FRESH_MS;", "boolean fresh = heading >= 0;")],
+    "band: 3 s old is stale": [("boolean fresh = heading >= 0 && now - headingAt <= HEADING_FRESH_MS;", "boolean fresh = heading >= 0 && now - headingAt < HEADING_FRESH_MS;")],
+    "band: a turn held": [("} else if ((turnDegS > 0 && rate >= turnDegS) || pair) {", "} else if (pair) {")],
+    "band: same-way changes held": [("} else if ((turnDegS > 0 && rate >= turnDegS) || pair) {", "} else if (turnDegS > 0 && rate >= turnDegS) {")],
+    "band: the turn rate over short gaps": [("Math.max(RATE_MIN_MS, now - headingAt)", "(now - headingAt)")],
+    "band: a turn while held doesn't release": [("        if (turnDegS > 0 && rate >= turnDegS) return release(now, \"turning, \" + Math.round(rate) + \" deg/s\");\n", "")],
+    "band: released at the boundary": [("if (past >= releaseDeg) return release(", "if (past >= HALF) return release(")],
+    "band: released the other way too": [("return diff(m, shown) * Math.signum(diff(navi, shown));", "return Math.abs(diff(m, shown));")],
+    "band: release sends nothing": [("        float send = headingAt(degrees, now);\n        if (send >= 0) out.send(send);", "        headingAt(degrees, now);")],
+    "band: the held frame blanks": [("args[2] = Float.valueOf(o);", "args[0] = Integer.valueOf(0);")],
+    "band: holds during a phone's route": [("float o = frame(d, now, shows);", "float o = frame(d, now, true);")],
+    "band: a stale heading never releases": [("if (now - headingAt > HEADING_FRESH_MS) return release(now, \"the car's heading is stale\");", "if (false) return -1f;")],
+    "band: no longest hold": [("if (holdMaxMs <= 0 || now - pendingAt < holdMaxMs ||", "if (true ||")],
+    "band: longest hold ignores the side": [("|| toward(mirror(heading)) <= HALF) return -1f;", ") return -1f;")],
+    "band: off keeps the held change": [("        shown = -1f;\n        pending = false;\n    }\n\n    /** our own frame", "        shown = -1f;\n    }\n\n    /** our own frame")],
+    "band: our frames never leave a change waiting": [("pending = navi >= 0 && navi != shown && apart(navi, shown) == 1;", "pending = false;")],
+    "band: keep with no band": [("RELEASE_DEG ? shown : want;", "HALF ? shown : want;")],
+    "band: keep holds with nothing shown": [("        if (shown < 0) return want;\n        return Math.abs", "        return Math.abs")],
+    "band: not mirrored": [("return norm(360f - heading);", "return norm(heading);")],
+    "band: log lines with no limit": [("if (now - logAt < LOG_MS) {", "if (false) {")],
+    "band: no summary": [("if (now - summaryAt < SUMMARY_MS) return;", "if (true) return;")],
+    "band: summary with nothing to say": [("if (held + passed + back + released == 0) return;", "")],
+}
 n = 0
 for target, test, src_file, muts in (("CretaRhd.java", "hmgapi.mods.wireless.CretaRhdTest", "src/hmgapi/mods/creta/CretaRhd.java", M),
-                                     ("AaCompass.java", "hmgapi.mods.creta.AaCompassTest", "src/hmgapi/mods/creta/AaCompass.java", C)):
+                                     ("AaCompass.java", "hmgapi.mods.creta.AaCompassTest", "src/hmgapi/mods/creta/AaCompass.java", C),
+                                     ("CompassBand.java", "hmgapi.mods.creta.CompassBandTest", "src/hmgapi/mods/creta/CompassBand.java", B)):
     src = open(src_file).read()
     for name, edits in muts.items():
         if only and only not in name:
@@ -135,7 +166,7 @@ for d in "$W"/m*; do
     cp src/hmgapi/mods/creta/*.java "$d/src/hmgapi/mods/creta/"
     t=$(cat "$d/target")
     cp "$d/$t" "$d/src/hmgapi/mods/creta/$t"
-    if ! javac --release 8 -Xlint:-options -nowarn -d "$d/cp" $S $(find tools/stubs tools/test "$d/src/hmgapi/mods/creta" -name '*.java' ! -name CretaMod.java) \
+    if ! javac --release 8 -Xlint:-options -nowarn -d "$d/cp" $S $(find tools/stubs tools/test tools/replay "$d/src/hmgapi/mods/creta" -name '*.java' ! -name CretaMod.java) \
         "$A/src/hmgapi/mods/wireless/AaTurns.java" "$A/src/hmgapi/mods/wireless/api/TurnDisplay.java" 2>"$d/javac.txt"; then
         echo "BAD   $name: doesn't compile"; sed -n 1,5p "$d/javac.txt"; fails=1; continue
     fi

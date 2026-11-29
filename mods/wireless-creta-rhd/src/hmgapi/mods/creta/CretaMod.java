@@ -7,10 +7,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.os.SystemClock;
 
+import hmgapi.hook.Car;
 import hmgapi.hook.Cluster;
 import hmgapi.hook.LoadedApp;
 import hmgapi.hook.MethodHook;
@@ -38,6 +40,8 @@ public final class CretaMod extends ModEntry {
     /** from Android Auto's app (or DiPO) to the car navigation: hold its compass for "ms" (0: no longer) */
     static final String ACTION_ARRIVAL_HOLD = "hmgapi.creta.ARRIVAL_HOLD";
     static final long ARRIVAL_HOLD_MAX_MS = 10000;
+    /** from Android Auto's app (or DiPO) to the car navigation: our compass frame at guidance end, "deg" (CompassBand) */
+    static final String ACTION_COMPASS_SHOWN = "hmgapi.creta.COMPASS_SHOWN";
     /** the car's speed: the telematics CAN service, as HMG-API's vehicle service reads it */
     static final String HCAN_JAR = "/system/framework/com.hkmc.ext.hcan.jar";
     static final long SPEED_RETRY_MS = 30000;
@@ -70,11 +74,13 @@ public final class CretaMod extends ModEntry {
     /** this process's display for the current connection (one at a time), for its end */
     private static volatile CretaRhd display;
 
-    /** Turned off while apps run: the distance beside the lanes goes (the display's other frames are the Wireless mod's to clear). */
+    /** Turned off while apps run: the distance beside the lanes goes (the display's other frames are the Wireless mod's to clear), and nothing held stays. */
     @Override
     public void onEnabled(ModContext mod, boolean enabled) {
         CretaRhd d = display;
         if (!enabled && d != null) d.ended();
+        CompassBand b = band;
+        if (!enabled && b != null) b.off();   // the navigation's compass as it comes
     }
 
     /** the car's heading, whole degrees clockwise from north, about once a second (also parked) */
@@ -213,23 +219,106 @@ public final class CretaMod extends ModEntry {
                 }
             }
         });
+        band = new CompassBand(new CompassBand.Out() {
+            @Override
+            public void send(float direction) {
+                sendCompass(mod, app.context, direction);
+            }
+
+            @Override
+            public void log(String line) {
+                mod.log(line);
+            }
+        });
         mod.hook(null, TBT_POINT, new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param p) {
                 try {
                     if (!holdListening) listenHold(mod, app.context);
-                    long until = holdUntil;
-                    if (until != 0 && CretaRhd.holdCompass(p.args, SystemClock.elapsedRealtime(), until) && !holdLogged) {
-                        holdLogged = true;
-                        mod.log("Creta cluster display: the car navigation's compass kept off the arrival screen");
+                    if (OURS.get() != null) return;   // our own compass frame (the band's release)
+                    if (!CompassBand.isCompass(p.args)) {
+                        band.off();   // its own route on the cluster: no compass there
+                        return;
                     }
+                    naviThis = p.thisObject;
+                    naviMethod = p.method instanceof Method ? (Method) p.method : null;
+                    naviArgs = p.args.clone();
+                    long n = SystemClock.elapsedRealtime();
+                    long until = holdUntil;
+                    if (until != 0 && n < until) {
+                        band.frame(p.args, n, false);
+                        if (CretaRhd.holdCompass(p.args, n, until) && !holdLogged) {
+                            holdLogged = true;
+                            mod.log("Creta cluster display: the car navigation's compass kept off the arrival screen");
+                        }
+                        return;
+                    }
+                    band.frame(p.args, n, !Car.phoneGuiding(app.context));   // a phone guiding: the Wireless mod drops it
+                    if (band.pending()) ticks();
                 } catch (Throwable t) {
-                    mod.error("navigation compass during the arrival screen", t);
+                    mod.error("navigation compass (arrival screen, dead band)", t);
                 }
             }
         });
         listenHold(mod, app.context);
-        mod.log("Creta: the navigation's speed limit and cameras go along with the bar");
+        mod.log("Creta: the navigation's speed limit and cameras go along with the bar; its compass with a dead band at sector boundaries");
+    }
+
+    /** the car navigation's compass dead band (1.4.2), in its process */
+    static CompassBand band;
+    /** set while the band sends its own compass frame, which the hook lets through */
+    static final ThreadLocal<Boolean> OURS = new ThreadLocal<Boolean>();
+    /** the navigation's last compass call, the form our own frame takes */
+    static volatile Object naviThis;
+    static volatile Method naviMethod;
+    static volatile Object[] naviArgs;
+    private static Handler main;
+    private static boolean ticking;
+    private static boolean sendFailed;
+
+    /** the band's own frame: the navigation's last compass call with this direction (not while a phone guides, the arrival screen holds or the mod is off) */
+    static void sendCompass(ModContext mod, Context context, float direction) {
+        try {
+            long until = holdUntil;
+            if (!mod.enabled() || (until != 0 && SystemClock.elapsedRealtime() < until) || Car.phoneGuiding(context)) {
+                band.off();
+                return;
+            }
+            Method m = naviMethod;
+            Object[] a = naviArgs;
+            OURS.set(Boolean.TRUE);
+            try {
+                if (m != null && a != null) {
+                    Object[] args = a.clone();
+                    args[2] = Float.valueOf(direction);
+                    m.invoke(naviThis, args);
+                } else {
+                    Cluster c = Cluster.of(context);
+                    if (c != null) c.tbtInfo(CompassBand.TYPE_COMPASS, 0, direction, 0f, 0, 0, 0, 0, -1);
+                }
+            } finally {
+                OURS.remove();
+            }
+        } catch (Throwable t) {
+            if (!sendFailed) mod.error("navigation compass: our own frame", t);
+            sendFailed = true;
+        }
+    }
+
+    /** each second while the band holds a change: a heading gone stale, or held long enough, lets it through */
+    private static synchronized void ticks() {
+        if (ticking || main == null) return;
+        ticking = true;
+        main.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                band.tick(SystemClock.elapsedRealtime());
+                synchronized (CretaMod.class) {
+                    ticking = band.pending();
+                    if (ticking) main.postDelayed(this, 1000);
+                }
+            }
+        }, 1000);
     }
 
     /** until when (elapsedRealtime) the car navigation's compass gives way to our arrival screen; 0: not */
@@ -237,27 +326,55 @@ public final class CretaMod extends ModEntry {
     private static volatile boolean holdLogged;
     private static volatile boolean holdListening;
 
-    /** once per navigation process: the arrival screen's hold, from Android Auto's app or DiPO */
-    private static synchronized void listenHold(final ModContext mod, Context context) {
+    /**
+     * Once per navigation process: the arrival screen's hold and our compass frames at guidance
+     * end, from Android Auto's app or DiPO; the car's heading for the compass dead band.
+     */
+    private static synchronized void listenHold(final ModContext mod, final Context context) {
         if (holdListening || context == null) return;
         try {
-            Context c = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+            final Context c = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+            if (main == null) main = new Handler(Looper.getMainLooper());
+            IntentFilter f = new IntentFilter(ACTION_ARRIVAL_HOLD);
+            f.addAction(ACTION_COMPASS_SHOWN);
             c.registerReceiver(new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context x, Intent i) {
-                    long ms = Math.min(ARRIVAL_HOLD_MAX_MS, i.getLongExtra("ms", 0L));
                     long n = SystemClock.elapsedRealtime();
+                    if (ACTION_COMPASS_SHOWN.equals(i.getAction())) {
+                        float d = i.getFloatExtra("deg", -1f);
+                        if (d >= 0 && band != null) {
+                            band.ours(d, n);
+                            if (band.pending()) ticks();
+                        }
+                        return;
+                    }
+                    long ms = Math.min(ARRIVAL_HOLD_MAX_MS, i.getLongExtra("ms", 0L));
                     if (ms <= 0) {
                         holdUntil = 0;
                     } else {
                         if (holdUntil == 0 || n >= holdUntil) holdLogged = false;
                         holdUntil = n + ms;
+                        if (band != null) band.off();
                     }
                 }
-            }, new IntentFilter(ACTION_ARRIVAL_HOLD));
+            }, f);
+            c.registerReceiver(new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context x, Intent i) {
+                    try {
+                        if (band == null) return;
+                        int h = i.getIntExtra(NAVI_HEADING_EXTRA, -1);
+                        if (h < 0 || h > 360) return;
+                        band.heading(h, SystemClock.elapsedRealtime());   // a release checks for a phone's route first
+                    } catch (Throwable t) {
+                        mod.error("navigation compass: the car's heading", t);
+                    }
+                }
+            }, new IntentFilter(NAVI_GPS_ACTION));
             holdListening = true;
         } catch (Throwable t) {
-            mod.error("arrival screen hold", t);
+            mod.error("arrival screen hold, compass dead band", t);
         }
     }
 
@@ -373,6 +490,15 @@ public final class CretaMod extends ModEntry {
                     context.sendBroadcast(new Intent(ACTION_ARRIVAL_HOLD).setPackage(NAVIGATION).putExtra("ms", ms));
                 } catch (Throwable t) {
                     mod.error("arrival screen hold", t);
+                }
+            }
+
+            @Override
+            public void compassShown(float direction) {
+                try {
+                    context.sendBroadcast(new Intent(ACTION_COMPASS_SHOWN).setPackage(NAVIGATION).putExtra("deg", direction));
+                } catch (Throwable t) {
+                    mod.error("compass after the route", t);
                 }
             }
 
