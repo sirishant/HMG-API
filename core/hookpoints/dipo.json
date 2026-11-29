@@ -703,6 +703,19 @@
       "about": "startCarPlaySession(phone BT audio playing); ends by posting message 15 (connection-error check)"
     },
     {
+      "id": "dipo.service.reset_usb",
+      "kind": "method",
+      "of": "dipo.service",
+      "find": {
+        "params": [],
+        "ret": "void",
+        "strings": [
+          "resetUSB() isIap2Connected:"
+        ]
+      },
+      "about": "resetUSB: while an iAP2 session is up, power-cycles the USB port (VBUS off and on, through sys.usb.vbus_ctrl or the MICOM system service) so a wired iPhone enumerates again; the first connection error (message 15, displayConnectionError), ACC on, valet mode off and an emergency's end call it"
+    },
+    {
       "id": "dipo.service.dipo_activated",
       "kind": "method",
       "of": "dipo.service",

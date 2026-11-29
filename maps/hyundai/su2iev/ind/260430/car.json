@@ -418,6 +418,12 @@
       "ret": "void",
       "static": false
     },
+    "dipo.service.reset_usb": {
+      "method": "cv",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
     "dipo.service.screen_mode": {
       "method": "fM",
       "params": [],
