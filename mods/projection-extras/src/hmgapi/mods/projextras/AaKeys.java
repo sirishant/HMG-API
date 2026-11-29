@@ -95,6 +95,9 @@ final class AaKeys {
         return code == KEYCODE_MEDIA_CAR || code == KEYCODE_NAVI || code == KEYCODE_MAP;
     }
 
+    /** an Android Auto session is up (GPM set up its sensors, no disconnect since) */
+    private static volatile boolean sAaSession;
+
     static void gpm(final ModContext mod, LoadedApp app) {
         if (!GPM.equals(app.processName)) return;
         final ClassLoader cl = app.classLoader;
@@ -111,6 +114,7 @@ final class AaKeys {
         mod.hook(cl, "gpm.sensor_source.init", new MethodHook() {
             @Override
             protected void afterHookedMethod(Param m) {
+                sAaSession = true;
                 BtWatch.tellSession(mod, sService, true);
                 AaBtcmAsync.sessionStarted(mod);
             }
@@ -118,6 +122,7 @@ final class AaKeys {
         mod.hook(cl, "gpm.receiver_service.disconnected", new MethodHook() {
             @Override
             protected void afterHookedMethod(Param m) {
+                sAaSession = false;
                 BtWatch.tellSession(mod, m.thisObject, false);
             }
         });
@@ -185,7 +190,8 @@ final class AaKeys {
                 TuneVolume.keyBefore((Integer) m.args[0], (Integer) m.args[1], (Integer) m.args[3], (Integer) m.args[6]);
                 if (((Integer) m.args[3]) != KEYCODE_CALL) return;
                 sInCall.set(Boolean.TRUE);
-                if (((Integer) m.args[0]) == 0) mod.log("Android Auto: Call key, phone screen");
+                // GPM's key listener hears the Call key during CarPlay too: the line only when it's Android Auto's
+                if (((Integer) m.args[0]) == 0 && sAaSession) mod.log("Android Auto: Call key, phone screen");
             }
 
             @Override
