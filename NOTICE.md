@@ -15,3 +15,7 @@ The Dalvik hook mechanism (`core/loader`) follows what Xposed (rovo89, Apache-2.
 ## HMG Leafia Plus
 
 `tools/lpatch`, `tools/mkrecipe.py` and `tools/mkdelta.py` come from HMG Leafia Plus 1.x (same author and licence).
+
+## lemoyneiv's wireless fork
+
+`mods/wireless-creta-rhd/src/hmgapi/mods/creta/AaCompass.java` (Android Auto's car compass: the compass sensor offered to Android Auto, the bearing in millionths of a degree and the per-session sender) is ported from lemoyneiv's fork of the Wireless mod (`lemoyneiv/hmgapi-wireless-cp-aa`, commit 5997f7e, 28 Nov 2026, `AaCompass.java`, AGPL-3.0) and keeps that copyright for the parts derived from it. The Creta's heading source, the stale-heading rule and the logs are ours.

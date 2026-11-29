@@ -58,6 +58,14 @@ About 2 minutes into each wireless Android Auto session the phone asks the car a
 pairing; the car's Bluetooth manager can take several seconds to answer while it looks for absent
 phones, and Android Auto no longer drops while it waits (1.1.13).
 
+**Creta cluster display (RHD)** also tells Android Auto which way the car faces (the car's own
+compass), so Google Maps points the right way while parked or pulling out (1.4.1).
+
+With **Wireless CarPlay + Android Auto** 2.5.7, **Projection extras** 1.1.14 and HMG-API's map with
+DiPO's USB reset (`dipo.service.reset_usb`), a slow wireless CarPlay start no longer power-cycles the
+USB port: a USB drive stays mounted and the car's media player doesn't start on its videos. A wired
+iPhone keeps DiPO's own reset.
+
 **EV routing (Creta)** also gives Android Auto apps that read the car's battery, such as ABRP, the
 live battery %, range and odometer.
 3. **Remove the drive.**

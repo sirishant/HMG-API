@@ -21,7 +21,7 @@ import hmgapi.mods.wireless.api.TurnDisplay;
 
 /**
  * Registers the Creta Electric's cluster display with the Wireless mod, in Android
- * Auto's app and in DiPO for CarPlay. CRETA-SPECIFIC: mod.json's "system" keeps this mod off every other car.
+ * Auto's app and in DiPO for CarPlay, and gives Android Auto the car's compass (AaCompass). CRETA-SPECIFIC: mod.json's "system" keeps this mod off every other car.
  */
 public final class CretaMod extends ModEntry {
     static final String GPM = "com.google.android.projection.sink";
@@ -50,6 +50,7 @@ public final class CretaMod extends ModEntry {
             return;
         }
         if (!GPM.equals(app.packageName) && !DIPO.equals(app.packageName)) return;
+        if (GPM.equals(app.packageName)) aaCompass(mod, app);
         Object r = mod.use(WIRELESS, "turn_display");
         if (!(r instanceof TurnDisplay.Registry)) {
             mod.log("the Wireless mod has no turn display here, nothing to do");
@@ -62,6 +63,97 @@ public final class CretaMod extends ModEntry {
                 return new CretaRhd(context, cluster, handler, carSide(mod, context));
             }
         });
+    }
+
+    /** the car's heading, whole degrees clockwise from north, about once a second (also parked) */
+    static final String NAVI_GPS_ACTION = "com.hkmc.telematics.gis.action.NAVI_GPS_CHANGED";
+    static final String NAVI_HEADING_EXTRA = "com.hkmc.telematics.gis.extra.HEADING";
+    private static AaCompass.Coordinator compass;
+    private static boolean compassListening;
+
+    /**
+     * Android Auto's car compass (AaCompass, after lemoyneiv's 5997f7e): the sensor itself is
+     * offered by HMG-API from mod.json "projection"; here the car's heading is kept, and once
+     * SensorSource.init has registered, it goes to that session's sensor service until the
+     * session ends. Observe hooks only: nothing here can change how a session starts.
+     */
+    private static synchronized void aaCompass(final ModContext mod, final LoadedApp app) {
+        if (compass != null) return;
+        final AaCompass.Coordinator c = new AaCompass.Coordinator(new AaCompass.Log() {
+            @Override
+            public void log(String line) {
+                mod.log(line);
+            }
+
+            @Override
+            public void error(String what, Throwable t) {
+                mod.error(what, t);
+            }
+        });
+        compass = c;
+        if (GPM.equals(app.processName)) listenHeading(mod, app.context);
+        mod.hook(app.classLoader, "gpm.sensor_source.init", new MethodHook() {
+            @Override
+            protected void afterHookedMethod(Param p) {
+                if (!Boolean.TRUE.equals(p.getResult()) || p.thisObject == null) return;
+                try {
+                    listenHeading(mod, app.context);
+                    final Object source = p.thisObject;
+                    final Method report = reportCompass(source);
+                    c.start(new AaCompass.Sink() {
+                        @Override
+                        public int send(int bearingE6) throws Exception {
+                            Object rc = report.invoke(source, bearingE6, false, 0, false, 0);
+                            return rc instanceof Integer ? (Integer) rc : 0;
+                        }
+                    });
+                } catch (Throwable t) {
+                    mod.error("Android Auto compass: not started for this session", t);
+                }
+            }
+        });
+        MethodHook ended = new MethodHook() {
+            @Override
+            protected void beforeHookedMethod(Param p) {
+                c.stop();
+            }
+        };
+        mod.hook(app.classLoader, "gpm.receiver.destroy", ended);
+        mod.hook(app.classLoader, "gpm.receiver_service.disconnected", ended);
+        mod.log("Android Auto compass: the car's heading for Android Auto in " + app.processName);
+    }
+
+    /** once per process: the car's heading as it comes */
+    private static synchronized void listenHeading(final ModContext mod, Context context) {
+        if (compassListening || context == null || compass == null) return;
+        try {
+            final AaCompass.Coordinator c = compass;
+            Context ctx = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+            ctx.registerReceiver(new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context x, Intent i) {
+                    float b = AaCompass.bearingOf(i.getIntExtra(NAVI_HEADING_EXTRA, -1));
+                    if (!Float.isNaN(b)) c.onHeading(b);
+                }
+            }, new IntentFilter(NAVI_GPS_ACTION));
+            compassListening = true;
+        } catch (Throwable t) {
+            mod.error("Android Auto compass: the car's heading", t);
+        }
+    }
+
+    /** SensorSource.nativeReportCompassData(int, boolean, int, boolean, int) (upstream's lookup) */
+    static Method reportCompass(Object source) throws NoSuchMethodException {
+        for (Class<?> k = source.getClass(); k != null; k = k.getSuperclass()) {
+            try {
+                Method m = k.getDeclaredMethod("nativeReportCompassData", int.class, boolean.class, int.class, boolean.class, int.class);
+                m.setAccessible(true);
+                return m;
+            } catch (NoSuchMethodException e) {
+                // its superclass
+            }
+        }
+        throw new NoSuchMethodException("SensorSource.nativeReportCompassData(IZIZI)I");
     }
 
     /**

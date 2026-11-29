@@ -1,14 +1,14 @@
 {
   "id": "wireless-creta-rhd",
   "name": "Creta cluster display (RHD)",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "hmgapi": ">=1.0.0",
   "authors": [
     "sirishant"
   ],
   "repo": "https://github.com/sirishant/HMG-API",
   "license": "AGPL-3.0",
-  "description": "Creta Electric India only. Android Auto and CarPlay turns on the cluster: near scenes timed by speed, bar, roundabouts, arrival.",
+  "description": "Creta Electric India only. Android Auto and CarPlay turns on the cluster: near scenes timed by speed, bar, roundabouts, arrival. The car's compass for Android Auto.",
   "system": {
     "model": [
       "SU2IEV"
@@ -19,12 +19,20 @@
   "requires": [
     "wireless-carplay-aa ^2.5.5"
   ],
+  "projection": {
+    "aa_sensors": {
+      "add": [
+        2
+      ]
+    }
+  },
   "logs": {
     "tags": [
       "GPM"
     ],
     "match": [
-      "Creta cluster display"
+      "Creta cluster display",
+      "Android Auto compass"
     ]
   },
   "hooks": {
@@ -33,7 +41,10 @@
     "points": {
       "framework.navigation_cluster.update_tbt_info": "change",
       "framework.navigation_cluster.update_tbt_trap_info": "observe",
-      "framework.navigation_cluster.update_tbt_trap_info_new": "observe"
+      "framework.navigation_cluster.update_tbt_trap_info_new": "observe",
+      "gpm.sensor_source.init": "observe",
+      "gpm.receiver.destroy": "observe",
+      "gpm.receiver_service.disconnected": "observe"
     }
   }
 }

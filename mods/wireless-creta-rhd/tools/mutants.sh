@@ -1,6 +1,6 @@
 #!/bin/sh
-# Must-fail mutants: each breaks one rule of the Creta display (CretaRhd.java) on purpose, and
-# the host test (test.sh) has to catch it. Run after changing a rule or its checks:
+# Must-fail mutants: each breaks one rule of the Creta display (CretaRhd.java) or the Android Auto
+# compass (AaCompass.java) on purpose, and the host test (test.sh) has to catch it. Run after changing a rule or its checks:
 #   sh tools/mutants.sh            every mutant
 #   sh tools/mutants.sh latch      only the ones whose name has "latch"
 set -e
@@ -12,7 +12,6 @@ ONLY=${1:-}
 python3 - "$W" "$ONLY" <<'PY'
 import sys, os
 w, only = sys.argv[1], sys.argv[2]
-src = open("src/hmgapi/mods/creta/CretaRhd.java").read()
 # name: [(old, new), ...]: every old must be in the source exactly once
 M = {
     "start ignores the speed": [("if (!(kmh >= 0f && kmh <= SPEED_MAX_KMH)) return", "if (true) return")],
@@ -43,32 +42,48 @@ M = {
     "hold rewrites every frame": [("|| !(args[0] instanceof Integer) || (Integer) args[0] != TYPE_COMPASS) return false;", ") return false;")],
     "hold ignores its end": [("if (nowMs >= holdUntilMs || args == null", "if (args == null")],
 }
+# Android Auto's car compass (AaCompass.java), caught by AaCompassTest
+C = {
+    "compass mirrored like the cluster": [("return heading == 360 ? 0f : heading;", "return heading == 360 ? 0f : 360 - heading;")],
+    "360 not north": [("return heading == 360 ? 0f : heading;", "return heading;")],
+    "sent before any heading": [("            if (bearingE6 < 0) {\n                        waitQuietly(repeatMs);\n                        continue;\n                    }", "")],
+    "stale heading still sent": [("if (staleMs > 0 && ageMs > staleMs) {", "if (false) {")],
+    "sent only on a change (no repeat)": [("if (!changed && sent > 0 && since < interval) {", "if (!changed && sent > 0) {")],
+    "stop doesn't end the session": [("                sessionGen++;\n                sink = null;\n                worker = null;", "                worker = null;")],
+    "first heading logged every time": [("                            firstSaid = true;\n", "")],
+}
 n = 0
-for name, edits in M.items():
-    if only and only not in name:
-        continue
-    s = src
-    for old, new in edits:
-        if s.count(old) != 1:
-            sys.exit("mutant %r: %r found %d times" % (name, old, s.count(old)))
-        s = s.replace(old, new)
-    d = os.path.join(w, "m%02d" % n)
-    os.makedirs(d)
-    open(os.path.join(d, "CretaRhd.java"), "w").write(s)
-    open(os.path.join(d, "name"), "w").write(name)
-    n += 1
+for target, test, src_file, muts in (("CretaRhd.java", "hmgapi.mods.wireless.CretaRhdTest", "src/hmgapi/mods/creta/CretaRhd.java", M),
+                                     ("AaCompass.java", "hmgapi.mods.creta.AaCompassTest", "src/hmgapi/mods/creta/AaCompass.java", C)):
+    src = open(src_file).read()
+    for name, edits in muts.items():
+        if only and only not in name:
+            continue
+        s = src
+        for old, new in edits:
+            if s.count(old) != 1:
+                sys.exit("mutant %r: %r found %d times" % (name, old, s.count(old)))
+            s = s.replace(old, new)
+        d = os.path.join(w, "m%02d" % n)
+        os.makedirs(d)
+        open(os.path.join(d, target), "w").write(s)
+        open(os.path.join(d, "name"), "w").write(name)
+        open(os.path.join(d, "target"), "w").write(target)
+        open(os.path.join(d, "test"), "w").write(test)
+        n += 1
 PY
 fails=0
 for d in "$W"/m*; do
     name=$(cat "$d/name")
     mkdir -p "$d/src/hmgapi/mods/creta" "$d/cp"
     cp src/hmgapi/mods/creta/*.java "$d/src/hmgapi/mods/creta/"
-    cp "$d/CretaRhd.java" "$d/src/hmgapi/mods/creta/CretaRhd.java"
+    t=$(cat "$d/target")
+    cp "$d/$t" "$d/src/hmgapi/mods/creta/$t"
     if ! javac --release 8 -Xlint:-options -nowarn -d "$d/cp" $S $(find tools/stubs tools/test "$d/src/hmgapi/mods/creta" -name '*.java' ! -name CretaMod.java) \
         "$A/src/hmgapi/mods/wireless/AaTurns.java" "$A/src/hmgapi/mods/wireless/api/TurnDisplay.java" 2>"$d/javac.txt"; then
         echo "BAD   $name: doesn't compile"; sed -n 1,5p "$d/javac.txt"; fails=1; continue
     fi
-    if java -cp "$d/cp" hmgapi.mods.wireless.CretaRhdTest >"$d/out.txt" 2>&1; then
+    if java -cp "$d/cp" "$(cat "$d/test")" >"$d/out.txt" 2>&1; then
         echo "MISS  $name: the test passes with it"; fails=1
     else
         echo "ok    $name: $(grep -c '^FAIL' "$d/out.txt") checks fail"
