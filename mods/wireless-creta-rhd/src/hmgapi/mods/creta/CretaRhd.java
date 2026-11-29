@@ -37,6 +37,9 @@ import hmgapi.mods.wireless.api.TurnDisplay;
  * from KSubedi/ultimate-wireless-projection (GPL-3.0: ArHudDistance, ArHudMotion); no code
  * was copied from either. The numbers are this car's, from its drive logs.
  *
+ * Maps' lanes, and the distance beside them, show the same way (1.4.3): from about 25 s ahead at the
+ * car's speed, within 200-1000 m (500 m with no speed), held for the step until it changes.
+ *
  * Runs on AaTurns's thread (the handler's). Maps' distance messages arrive as the "P"
  * and step messages as the "S" dumps from the AA library.
  */
@@ -194,6 +197,21 @@ final class CretaRhd implements TurnDisplay {
     // skips it during a phone's route). Here it is the turn card's own distance (Maps' or the glided one, in the
     // car's unit), sent with each lane frame and whenever the card's distance changes; cleared with the lanes.
     static final int REMAIN_CLEAR = 0xffff, REMAIN_NO_DECIMAL = 15, REMAIN_MAX = 65533, REMAIN_TG = 0;
+    // When the lanes show (1.4.3). Maps adds a step's lanes about 30 s ahead (195-1,413 m out in the logged drives, 6 of
+    // 40 lane steps from 1 km, so in km beside them) and keeps them to the manoeuvre; up to 1.4.2 they went out as they
+    // came. The car's own navigation shows its strip only for the last few hundred metres (from 700 m in its one guided
+    // case). Here it's timed like the near scene: from LANES_S ahead at the car's speed (5-10 s before the near scene),
+    // never nearer than LANES_MIN_M nor farther than LANES_MAX_M, and only once Maps' distance is in metres (from 975 m
+    // down), so the distance beside them is never in km. Speed unknown: LANES_M, the 25 s at 72 km/h, as the near scene's
+    // own 300 m is its 15 s at 72 km/h (a guess). Once open, the window stays open for the step (the car slows for the
+    // turn), through the near scene, until the step changes or Maps' distance jumps up past where it opened by more than
+    // NEAR_REARM_M (as the near scene: decided afresh then). Lanes Maps adds after it opened show at once. The lanes and
+    // the distance beside them always go together (without it the cluster draws an empty box beside the lanes).
+    static final float LANES_S = 25f;
+    static final int LANES_MIN_M = 200, LANES_MAX_M = 1000, LANES_M = 500;
+    /** the lane frame with no lanes, and its key */
+    private static final byte[] NO_LANES = CretaLanes.frame(null, null);
+    private static final String NO_LANES_KEY = java.util.Arrays.toString(NO_LANES);
 
     // the car's heading: whole degrees, about once a second, also during Android Auto
     private static final String NAVI_GPS_ACTION = "com.hkmc.telematics.gis.action.NAVI_GPS_CHANGED";
@@ -268,6 +286,14 @@ final class CretaRhd implements TurnDisplay {
     private int sentUnit;
     /** a lane strip on the cluster now (the last lane frame had lanes) */
     private boolean lanesOn;
+    /** Maps' lanes for the step as the Creta draws them, and their key (null: no step yet) */
+    private byte[] laneWant;
+    private String laneWantKey;
+    /** the lane window: open for this step (null: not open), up to this distance (plus NEAR_REARM_M) */
+    private String laneOpenKey;
+    private int laneOpenSpan;
+    /** the step whose lanes were logged as held back, and as shown */
+    private String laneHeldSaid, laneOnSaid;
     /** the distance beside the lanes as last sent (null: cleared, or nothing sent) */
     private int[] remainSent;
     private boolean remainSaid;
@@ -354,10 +380,15 @@ final class CretaRhd implements TurnDisplay {
     /** 0x8006: field 1 the step, its field 1 the manoeuvre, whose field 1 is the type. */
     void parseStep(byte[] b) {
         byte[] step = field(b, 0, b.length, 1);
-        boolean lanesSent = step != null && sendLanes(step);
+        if (step != null) {
+            laneWant = lanesOf(step);
+            laneWantKey = java.util.Arrays.toString(laneWant);
+        }
         byte[] man = step == null ? null : field(step, 0, step.length, 1);
         if (man != null) newStep(step, man);
-        if (lanesSent) remain(true);   // with every lane frame: the card's distance if it's this step's, else cleared
+        // the lanes as the window allows (at a new step the last step's go at once, the new one's wait for its distance);
+        // with every lane frame the card's distance if it's this step's, else cleared
+        if (step != null && showLanes(now())) remain(true);
     }
 
     private void newStep(byte[] step, byte[] man) {
@@ -388,10 +419,9 @@ final class CretaRhd implements TurnDisplay {
 
     /**
      * The step's lanes (field 3, one per lane, left first; in each, field 1 per direction:
-     * {1 shape, 2 recommended}) as the Creta draws them (CretaLanes), sent when they change.
-     * True if a frame went out.
+     * {1 shape, 2 recommended}) as the Creta draws them (CretaLanes).
      */
-    boolean sendLanes(byte[] step) {
+    static byte[] lanesOf(byte[] step) {
         java.util.List<byte[]> ls = fields(step, 3);
         int[][] shapes = new int[ls.size()][];
         boolean[][] lit = new boolean[ls.size()][];
@@ -404,13 +434,94 @@ final class CretaRhd implements TurnDisplay {
                 lit[k][j] = varintField(ds.get(j), 2) != 0;
             }
         }
-        byte[] f = CretaLanes.frame(shapes, lit);
-        String key = java.util.Arrays.toString(f);
+        return CretaLanes.frame(shapes, lit);
+    }
+
+    /** Where the lanes may start at this speed (km/h, NaN: unknown): LANES_S ahead, within LANES_MIN_M..LANES_MAX_M. */
+    static int lanesSpan(float kmh) {
+        if (Float.isNaN(kmh) || kmh < 0f || kmh > SPEED_MAX_KMH) return LANES_M;
+        return Math.max(LANES_MIN_M, Math.min(LANES_MAX_M, Math.round(kmh / 3.6f * LANES_S)));
+    }
+
+    /** Maps' distance to the step's manoeuvre for the lane window, as the near scene goes by it: in metres only, else -1. */
+    private int laneM(long n) {
+        return unitValue == UNIT_METERS ? glided(n) : -1;
+    }
+
+    /**
+     * Whether the step's lanes may show now: its window, opened once Maps' distance (metres) is within lanesSpan at the
+     * car's speed, or by the step's near scene, and then latched for the step. A jump up past where it opened by more than
+     * NEAR_REARM_M, or to km, lets it go and it's decided afresh.
+     */
+    private boolean laneWindow(long n) {
+        String key = stepKey;
+        if (key == null) return false;
+        boolean nearOn = key.equals(latchKey);
+        if (key.equals(laneOpenKey)) {
+            if (nearOn) return true;
+            int m = laneM(n);
+            if (m >= 0 && m <= laneOpenSpan + NEAR_REARM_M) return true;
+            laneOpenKey = null;
+            if (car != null && laneWant != null && laneWant[1] != 0) {
+                car.log("Creta cluster display: lanes window let go, Maps' distance jumped to " + (m >= 0 ? m + " m" : "km")
+                        + " (open up to " + laneOpenSpan + " m)");
+            }
+        }
+        if (!fresh()) return false;
+        int m = laneM(n);
+        int span = lanesSpan(speedKmh(n));
+        if (!nearOn && !(m >= 0 && m <= span)) return false;
+        laneOpenKey = key;
+        laneOpenSpan = Math.max(span, m);
+        return true;
+    }
+
+    /**
+     * The lane frame the window allows now, Maps' lanes or none, sent when it changes (the cluster keeps the last one).
+     * Never without the distance beside them: the card that went out must carry this step's own distance (a route's
+     * first frame, before its distance, has none). True if a frame went out: the distance beside them goes with it.
+     */
+    private boolean showLanes(long n) {
+        if (laneWant == null) return false;
+        boolean open = laneWindow(n);
+        boolean has = laneWant[1] != 0;
+        if (has && !open) lanesHeld(n);
+        boolean show = open && cardIsStep() && remainOf(sentDistance, sentUnit) != null;
+        byte[] f = show ? laneWant : NO_LANES;
+        String key = show ? laneWantKey : NO_LANES_KEY;
         if (key.equals(laneKey)) return false;
         laneKey = key;
         cluster.laneInfo(f);
         lanesOn = f[1] != 0;
+        if (lanesOn) lanesShown(n);
         return true;
+    }
+
+    /** km/h and seconds to go at m metres, for the log */
+    private String ahead(int m, float v) {
+        if (!(v >= 0f)) return "no speed";
+        return Math.round(v) + " km/h, " + (v > 0f && m >= 0 ? Math.round(m / (v / 3.6f)) + " s" : "stopped");
+    }
+
+    /** once a step: Maps has lanes for it, held back until the window opens */
+    private void lanesHeld(long n) {
+        String key = stepKey;
+        if (key == null || key.equals(laneHeldSaid) || !fresh() || car == null) return;
+        laneHeldSaid = key;
+        int m = laneM(n);
+        float v = speedKmh(n);
+        car.log("Creta cluster display: lanes held back at " + (m >= 0 ? m + " m" : "km") + " to the manoeuvre (" + ahead(m, v)
+                + "), shown from " + lanesSpan(v) + " m");
+    }
+
+    /** once a step: its lanes are on */
+    private void lanesShown(long n) {
+        String key = stepKey;
+        if (key == null || key.equals(laneOnSaid) || car == null) return;
+        laneOnSaid = key;
+        int m = laneM(n);
+        car.log("Creta cluster display: lanes on at " + (m >= 0 ? m + " m" : "?") + " (" + ahead(m, speedKmh(n)) + "; window from "
+                + laneOpenSpan + " m" + (key.equals(latchKey) ? ", near scene on" : "") + (key.equals(laneHeldSaid) ? ", held back till now" : ", inside it as Maps sent them") + ")");
     }
 
     // ---- the distance beside the lanes
@@ -441,7 +552,7 @@ final class CretaRhd implements TurnDisplay {
         return !staleDistance && sentDistance >= 0f && same(sentStep, stepKey);
     }
 
-    /** The card's distance beside the lanes while they show: with a lane frame always (force), else when it changed. */
+    /** The card's distance beside the lanes while they show: with a lane frame always (force), else when it changed. Never without the lanes. */
     private void remain(boolean force) {
         int[] r = lanesOn && cardIsStep() ? remainOf(sentDistance, sentUnit) : null;
         if (r == null) {
@@ -460,6 +571,15 @@ final class CretaRhd implements TurnDisplay {
         }
     }
 
+    /** a route's or session's end: no step's lanes, no window, nothing logged yet */
+    private void lanesForget() {
+        laneWant = null;
+        laneWantKey = null;
+        laneOpenKey = null;
+        laneHeldSaid = null;
+        laneOnSaid = null;
+    }
+
     /** the distance beside the lanes off, if one was sent */
     private void clearRemain() {
         if (remainSent == null) return;
@@ -468,13 +588,16 @@ final class CretaRhd implements TurnDisplay {
     }
 
     /**
-     * The Android Auto session ended, or the mod was turned off: the distance beside the lanes goes
-     * (AaTurns clears the lanes themselves at guidance end). On the display's thread.
+     * The Android Auto session ended, or the mod was turned off: the lanes and the distance beside them go
+     * (AaTurns clears the lanes at guidance end, which may not have come). On the display's thread.
      */
     void ended() {
         handler.post(new Runnable() {
             @Override
             public void run() {
+                if (lanesOn) cluster.laneInfo(NO_LANES);   // the lanes go with the distance beside them
+                laneKey = NO_LANES_KEY;
+                lanesForget();
                 lanesOn = false;
                 clearRemain();
                 headEnd("the Android Auto session ended", false);
@@ -606,7 +729,7 @@ final class CretaRhd implements TurnDisplay {
         sentDistance = lastDistance;
         sentUnit = lastUnit;
         sentLevel = 0;
-        remain(false);
+        remain(showLanes(n));
         int t = trapBar(TYPE_HEAD, 0, BAR_OFF, false, n);
         if (t >= 0 && car != null) car.bar(t);
         stopGlide();
@@ -967,7 +1090,7 @@ final class CretaRhd implements TurnDisplay {
         sentUnit = lastUnit;
         sentLevel = level;
         if (nr) shownM = m;
-        remain(false);
+        remain(showLanes(n));   // the lanes as the window allows, then the distance beside them (with a lane frame always)
         int t = trapBar(out, level, err, nr, n);
         if (t >= 0 && car != null) car.bar(t);
         if (!glide || !nr) stopGlide();   // Maps' own distance: the glide starts over from it
@@ -1123,7 +1246,8 @@ final class CretaRhd implements TurnDisplay {
         watchHeading();
         boolean arrived = arrivedAtEnd(toDest, destMeters, now() - destAt);
         routeEnded();
-        laneKey = null;
+        laneKey = null;   // AaTurns clears the cluster's lanes next
+        lanesForget();
         lanesOn = false;
         clearRemain();
         remainSaid = false;

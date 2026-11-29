@@ -137,8 +137,39 @@ public final class CretaRhdTest {
         return n;
     }
 
+    /** one second of guidance at 200 m: inside the lane window at any speed (1.4.3) */
+    static void inWindow() {
+        second(TURN, RIGHT, 0, "Main", 200, "200", METERS, 5000);
+    }
+
     static String lastRemain() {
         return remains.isEmpty() ? null : remains.get(remains.size() - 1);
+    }
+
+    /** the last lane frame among the calls (null: none) */
+    static String lastLanes() {
+        String last = null;
+        for (String l : c.calls) if (l.startsWith("lanes ")) last = l;
+        return last;
+    }
+
+    /** lane frames with lanes among the calls */
+    static int lanesWith() {
+        int n = 0;
+        for (String l : c.calls) n += l.startsWith("lanes ") && !l.equals("lanes f1") ? 1 : 0;
+        return n;
+    }
+
+    /** the lanes on the cluster (by the last lane frame seen) and the distance beside them: always together (1.4.3) */
+    static String laneState;
+
+    static void together(String what) {
+        String l = lastLanes();
+        if (l != null) laneState = l;
+        boolean lanes = laneState != null && !laneState.equals("lanes f1");
+        String r = lastRemain();
+        boolean dist = r != null && !r.equals("65535 15 15 0");
+        check(lanes == dist, what + ": lanes and their distance together (lanes " + lanes + ", distance " + r + ")");
     }
 
     static int lanesSent() {
@@ -178,6 +209,7 @@ public final class CretaRhdTest {
         logs = new ArrayList<String>();
         remains = new ArrayList<String>();
         shownCompass = new ArrayList<Float>();
+        laneState = null;
         t = new AaTurns(new android.content.Context(), c, h);
         java.lang.reflect.Constructor<?> k = Class.forName("hmgapi.mods.creta.CretaRhd").getDeclaredConstructors()[0];
         k.setAccessible(true);
@@ -1178,6 +1210,7 @@ public final class CretaRhdTest {
         String s0807 = "0a3c0a020808120c0a0a5475726e2072696768741a0c0a04080410000a04080110001a0c0a04080510010a0408011000220c0a0a5475726e207269676874";
         c.calls.clear();
         t.nextTurn("S 62 " + s0807, 0, 33, 0, 0);
+        inWindow();   // 1.4.3: the lanes wait for the step's distance, within the window
         check(c.calls.contains("lanes f102000f0b0000000000000000000000000000090c001012"),
                 "17 Nov 08:07 [left+straight] [right lit + straight]: the frame the second test drew right: [09+0c grey] [10 straight grey + 12 right blue] " + c.calls);
         c.calls.clear();
@@ -1188,20 +1221,24 @@ public final class CretaRhdTest {
         newRoute();
         c.calls.clear();
         t.nextTurn("S 70 0a440a02080712100a0e48657361726768617474612052641a0c0a04080410010a04080310001a0c0a04080310000a040805100022100a0e4865736172676861747461205264", 0, 33, 0, 0);
+        inWindow();
         check(c.calls.contains("lanes f102000b0f0000000000000000000000000000211f002118"),
                 "17 Nov 00:51 [left lit + slight right] [slight right + right]: the tested frame [21 grey + 1f blue] [21+18 grey] " + c.calls);
         newRoute();
         c.calls.clear();
         t.nextTurn("S 14 0a0c0a02080c1a060a0408011000", 0, 33, 0, 0);   // one lane, straight only, nothing lit
+        inWindow();
         check(c.calls.contains("lanes f101000100000000000000000000000000000001"), "nothing lit: white " + c.calls);
         newRoute();
         c.calls.clear();
         t.nextTurn("S 28 0a1a0a02080c1a060a04080110001a0c0a04080910010a0408011000", 0, 33, 0, 0);
+        inWindow();
         check(c.calls.contains("lanes f10200030b00000000000000000000000000000100001624"),
                 "16 Nov 21:06 [straight] [U-turn right lit + straight]: straight grey; 16 stem grey + 24 U-turn right hook blue (third test) " + c.calls);
         newRoute();
         c.calls.clear();
         t.nextTurn("S 38 0a240a0208041a060a04080110011a060a04080110011a060a04080110011a060a0408011001", 0, 33, 0, 0);
+        inWindow();
         check(c.calls.contains("lanes f104000101010100000000000000000000000001000001000001000001"),
                 "four lit straights (several lanes to follow): white, as the owner chose " + c.calls);
         c.calls.clear();
@@ -1493,66 +1530,101 @@ public final class CretaRhdTest {
         String clear = "65535 15 15 0";
 
         // with a lane frame: the card's distance, the step's own; it follows the card; cleared with the lanes
+        // (1.4.3: inside the lane window, here with no speed: from 500 m)
+        android.os.SystemClock.virtual = 3000000;
         newRoute();
         speed = Float.NaN;
         stepLanes(8, "Main", new int[] {1, 0}, new int[] {5, 1});
-        eq(lanesSent(), 1, "the step's lanes go out");
+        eq(lanesWith(), 0, "a new step's lanes wait for its distance");
         eq(remains.size(), 0, "its distance isn't here yet: nothing beside them (nor the last step's)");
-        second(TURN, RIGHT, 0, "Main", 900, "900", METERS, 5000);
-        eq(lastRemain(), "900 0 0 0", "its distance: beside the lanes, as on the card");
+        second(TURN, RIGHT, 0, "Main", 450, "450", METERS, 5000);
+        eq(lanesWith(), 1, "its distance comes, 450 m (no speed: the window from 500 m): the step's lanes go out");
+        eq(lastRemain(), "450 0 0 0", "its distance: beside the lanes, as on the card");
         int said = 0;
         for (String l : logs) said += l.contains("distance beside the lanes, ") && l.contains("(cluster 0x49 ") ? 1 : 0;
         eq(said, 1, "the first one is logged, once a route");
         int n0 = remains.size();
+        later(1000);
+        c.calls.clear();
         stepLanes(8, "Main", new int[] {1, 0}, new int[] {5, 1});
-        second(TURN, RIGHT, 0, "Main", 895, "900", METERS, 5000);
+        second(TURN, RIGHT, 0, "Main", 445, "450", METERS, 5000);
         eq(remains.size(), n0, "the same step, lanes and distance again: nothing resent");
-        second(TURN, RIGHT, 0, "Main", 850, "850", METERS, 5000);
-        eq(lastRemain(), "850 0 0 0", "the card's distance changes: so does the one beside the lanes");
+        eq(lanesSent(), 0, "nor the lanes");
+        later(1000);
+        second(TURN, RIGHT, 0, "Main", 400, "400", METERS, 5000);
+        eq(lastRemain(), "400 0 0 0", "the card's distance changes: so does the one beside the lanes");
         c.calls.clear();
         stepLanes(8, "Main", new int[] {1, 1}, new int[] {5, 1});
         eq(lanesSent(), 1, "the same step's lanes change: a new lane frame");
         eq(remains.size(), n0 + 2, "and the distance with it, even unchanged");
-        eq(lastRemain(), "850 0 0 0", "the card's distance");
+        eq(lastRemain(), "400 0 0 0", "the card's distance");
+        later(1000);
         second(TURN, RIGHT, 0, "Main", 300, "300", METERS, 5000);
         check(tbt().startsWith("tbt 13 ") && "300 0 0 0".equals(lastRemain()), "near scene at 300 m: 300 beside the lanes " + lastRemain());
-        // a new step with lanes: the old distance goes at once, the new one with its own distance
+        // a new step with lanes: the old lanes and distance go at once; the new one's wait for their window
         int n1 = remains.size();
+        later(1000);
+        c.calls.clear();
         stepLanes(7, "Next", new int[] {4, 1}, new int[] {1, 0});
-        eq(remains.size(), n1 + 1, "new step's lanes: one call");
-        eq(lastRemain(), clear, "the last step's distance cleared beside the new lanes");
+        eq(lanesSent(), 1, "new step: one lane frame");
+        eq(lastLanes(), "lanes f1", "the last step's lanes off (the new one's aren't in their window yet)");
+        eq(remains.size(), n1 + 1, "and one call beside them");
+        eq(lastRemain(), clear, "the last step's distance cleared with its lanes");
         second(TURN, LEFT, 0, "Next", 1200, "1.2", KM_P1, 5000);
-        eq(lastRemain(), "1 1 2 0", "its own distance, 1.2 km as km and tenths");
+        eq(lanesWith(), 0, "1.2 km: its lanes held back (never with a km distance)");
+        eq(lastRemain(), clear, "and nothing beside them");
+        later(1000);
         second(TURN, LEFT, 0, "Next", 960, "950", METERS, 5000);
-        eq(lastRemain(), "950 0 0 0", "under 1 km: metres");
+        eq(lanesWith(), 0, "950 m with no speed: still held back");
+        later(1000);
+        second(TURN, LEFT, 0, "Next", 500, "500", METERS, 5000);
+        eq(lanesWith(), 1, "500 m with no speed: the lanes");
+        eq(lastRemain(), "500 0 0 0", "with their distance, in metres");
         // a step without lanes clears them, and the distance
+        later(1000);
         c.calls.clear();
         step(9);
         eq(lanesSent(), 1, "a step without lanes: the lanes cleared");
         eq(lastRemain(), clear, "and the distance beside them");
         second(SHARP, LEFT, 0, "Main", 400, "400", METERS, 5000);
         eq(lastRemain(), clear, "no lanes: no distance sent (the cluster draws none)");
-        // lanes again, then guidance ends: cleared
+        // lanes Maps adds later for the same step, inside its window: at once, without waiting for Maps' next distance
+        c.calls.clear();
         stepLanes(9, null, new int[] {6, 1});
-        eq(lastRemain(), "400 0 0 0", "lanes back for the same step: its distance");
+        eq(lanesWith(), 1, "lanes added for the same step inside its window: at once");
+        eq(lastRemain(), "400 0 0 0", "with its distance");
+        check(logged("lanes on at 400 m (no speed; window from 500 m, inside it as Maps sent them)") == 1, "logged as on, inside the window " + logs);
         int n2 = remains.size();
         t.status(2);
         eq(remains.size(), n2 + 1, "guidance ends: one clear");
         eq(lastRemain(), clear, "the distance beside the lanes cleared at the route's end");
+        check(lastLanes() != null && lastLanes().equals("lanes f1"), "and the lanes (AaTurns) " + lastLanes());
         t.status(2);
         eq(remains.size(), n2 + 1, "nothing more to clear");
-        // the session ends (or the mod is turned off) with lanes on: cleared
+        // a new route on the same step: its window starts closed (540 m, no speed: from 500 m; the old one was open to 550)
+        t.status(1);
+        c.calls.clear();
+        stepLanes(9, null, new int[] {6, 1});
+        second(SHARP, LEFT, 0, "Main", 540, "550", METERS, 5000);
+        eq(lanesWith(), 0, "a new route, the same step at 540 m: the old route's window doesn't carry over");
+        eq(lastRemain(), clear, "nothing beside them");
+        // the session ends (or the mod is turned off) with lanes on: both cleared
         newRoute();
         stepLanes(8, "Main", new int[] {3, 1});
         second(TURN, RIGHT, 0, "Main", 250, "250", METERS, 5000);
         eq(lastRemain(), "250 0 0 0", "lanes and distance");
         java.lang.reflect.Method ended = Class.forName("hmgapi.mods.creta.CretaRhd").getDeclaredMethod("ended");
         ended.setAccessible(true);
+        c.calls.clear();
         ended.invoke(t.display);
-        eq(lastRemain(), clear, "session end / mod off: cleared");
+        eq(lastRemain(), clear, "session end / mod off: the distance cleared");
+        eq(lastLanes(), "lanes f1", "and the lanes with it");
+        check(c.calls.indexOf("lanes f1") >= 0 && remains.get(remains.size() - 1).equals(clear), "lanes, then the distance");
         int n3 = remains.size();
+        c.calls.clear();
         ended.invoke(t.display);
         eq(remains.size(), n3, "a second end: nothing more");
+        eq(lanesSent(), 0, "nor lanes");
         // the glide: the distance beside the lanes follows the card's glided distance
         android.os.SystemClock.virtual = 2000000;
         newRoute();
@@ -1565,7 +1637,8 @@ public final class CretaRhdTest {
         int n4 = remains.size();
         h.runTo(2003000);
         eq(remains.size(), n4, "the glide's unchanged frames send nothing beside the lanes either");
-        // the step's distance never comes: its card goes out after 1 s, nothing beside its lanes
+        // the step's distance never comes: its card goes out after 1 s, nothing beside its lanes, no lanes
+        c.calls.clear();
         stepLanes(8, "Third", new int[] {5, 1});
         t.nextTurn("Third", RIGHT, TURN, 0, 0);
         eq(lastRemain(), clear, "new step's lanes: the last distance cleared");
@@ -1573,6 +1646,174 @@ public final class CretaRhdTest {
         h.runTo(2004500);
         check(tbt() != null, "its card after 1 s");
         eq(remains.size(), n5, "without its distance: still nothing beside its lanes");
+        eq(lanesWith(), 0, "nor its lanes");
+        speed = Float.NaN;
+
+        // ---- 1.4.3: when the lanes show: 25 s ahead at the car's speed, within 200-1000 m, latched for the step
+        java.lang.reflect.Method ls = Class.forName("hmgapi.mods.creta.CretaRhd").getDeclaredMethod("lanesSpan", float.class);
+        ls.setAccessible(true);
+        float[][] laneSpans = {{Float.NaN, 500}, {-1f, 500}, {300f, 500}, {0f, 200}, {20f, 200}, {28.8f, 200}, {36f, 250},
+                {72f, 500}, {100f, 694}, {144f, 1000}, {200f, 1000}};
+        for (float[] e : laneSpans) eq(ls.invoke(null, e[0]), (int) e[1], "lanes from (m) at " + e[0] + " km/h");
+        // a highway keep right at 100 km/h: Maps' lanes from 1.4 km, shown from 694 m (25 s)
+        android.os.SystemClock.virtual = 4000000;
+        newRoute();
+        speed = 100f;
+        stepLanes(4, "Hwy", new int[] {1, 0}, new int[] {1, 1});
+        second(SLIGHT, RIGHT, 0, "Hwy", 1400, "1.4", KM_P1, 5000);
+        together("1.4 km at 100 km/h");
+        eq(lanesWith(), 0, "1.4 km at 100 km/h: held back");
+        eq(remains.size(), 0, "nothing beside them");
+        eq(logged("lanes held back at km to the manoeuvre (100 km/h"), 1, "logged once: held back " + logs);
+        for (int m : new int[] {950, 800, 700}) {
+            later(1000);
+            second(SLIGHT, RIGHT, 0, "Hwy", m, "" + m, METERS, 5000);
+            together(m + " m at 100 km/h");
+            eq(lanesWith(), 0, m + " m at 100 km/h (" + m * 36 / 1000 + " s): still held back");
+        }
+        eq(logged("lanes held back"), 1, "the held-back line once a step");
+        later(1000);
+        second(SLIGHT, RIGHT, 0, "Hwy", 650, "650", METERS, 5000);
+        together("650 m at 100 km/h");
+        eq(lanesWith(), 1, "650 m at 100 km/h (23 s): the lanes");
+        eq(lastRemain(), "650 0 0 0", "with their distance");
+        eq(logged("lanes on at 650 m (100 km/h, 23 s; window from 694 m, held back till now)"), 1, "logged once: on " + logs);
+        // the car slows down: the lanes stay (latched)
+        speed = 20f;
+        for (int m : new int[] {600, 500, 400, 300, 200}) {
+            later(1000);
+            c.calls.clear();
+            second(SLIGHT, RIGHT, 0, "Hwy", m, "" + m, METERS, 5000);
+            together(m + " m, slowed to 20 km/h");
+            check(c.calls.indexOf("lanes f1") < 0 && (m + " 0 0 0").equals(lastRemain()), m + " m at 20 km/h (window from 200 m now): still on " + c.calls + " " + lastRemain());
+        }
+        eq(logged("lanes on at"), 1, "the on line once a step");
+        // its near scene (20 km/h: 150 m): the lanes stay with it
+        later(1000);
+        c.calls.clear();
+        second(SLIGHT, RIGHT, 0, "Hwy", 150, "150", METERS, 5000);
+        check(c.calls.indexOf("lanes f1") < 0, "near scene: the lanes stay");
+        String near150 = tbt();
+        check(near150 != null && near150.startsWith("tbt 13 0 45.0 150.0 "), "the near scene as before (slight right, 150 m at 20 km/h, full bar) " + near150);
+        eq(lastRemain(), "150 0 0 0", "150 beside the lanes");
+        // Maps' distance jumps up past the window (a missed exit, the same step's next one): it lets go
+        later(1000);
+        c.calls.clear();
+        second(SLIGHT, RIGHT, 0, "Hwy", 900, "900", METERS, 5000);
+        together("a jump to 900 m");
+        eq(lastLanes(), "lanes f1", "a jump to 900 m: the lanes off");
+        eq(lastRemain(), clear, "with their distance");
+        eq(logged("lanes window let go"), 1, "logged: let go");
+        later(1000);
+        second(SLIGHT, RIGHT, 0, "Hwy", 210, "210", METERS, 5000);
+        eq(lanesWith(), 0, "210 m at 20 km/h: decided afresh, held");
+        later(1000);
+        second(SLIGHT, RIGHT, 0, "Hwy", 200, "200", METERS, 5000);
+        together("200 m at 20 km/h");
+        eq(lanesWith(), 1, "200 m at 20 km/h: on again");
+        eq(logged("lanes on at"), 1, "the on line still once a step");
+        // a gap in Maps' distances (4 s, the step sent again): the lanes stay
+        later(4000);
+        c.calls.clear();
+        stepLanes(4, "Hwy", new int[] {1, 0}, new int[] {1, 1});
+        check(c.calls.indexOf("lanes f1") < 0, "4 s without Maps' distance, the step again: the lanes stay " + c.calls);
+        later(500);
+        second(SLIGHT, RIGHT, 0, "Hwy", 150, "150", METERS, 5000);
+        together("after the gap");
+        // the step changes (the turn is done): lanes and distance go together, the near scene too
+        later(1000);
+        c.calls.clear();
+        step(14);
+        together("the next step");
+        eq(lastLanes(), "lanes f1", "the step changed: the lanes off");
+        eq(lastRemain(), clear, "with their distance");
+        // the next step's window starts closed: a keep right on at 100 km/h from 694 m, then the next step at 600 m at 20 km/h
+        newRoute();
+        speed = 100f;
+        stepLanes(4, "Hwy", new int[] {1, 0}, new int[] {1, 1});
+        second(SLIGHT, RIGHT, 0, "Hwy", 650, "650", METERS, 5000);
+        eq(lanesWith(), 1, "650 m at 100 km/h: on");
+        speed = 20f;
+        later(1000);
+        c.calls.clear();
+        stepLanes(8, "Exit", new int[] {1, 0}, new int[] {5, 1});
+        second(TURN, RIGHT, 0, "Exit", 600, "600", METERS, 5000);
+        eq(lanesWith(), 0, "the next step at 600 m at 20 km/h: held back (the last step's window doesn't carry over)");
+        together("the next step held back");
+        // the town floor: 10 km/h is 69 m in 25 s, but the lanes come from 200 m
+        newRoute();
+        speed = 10f;
+        stepLanes(8, "Town", new int[] {1, 0}, new int[] {5, 1});
+        second(TURN, RIGHT, 0, "Town", 250, "250", METERS, 5000);
+        eq(lanesWith(), 0, "250 m at 10 km/h: held back");
+        later(1000);
+        second(TURN, RIGHT, 0, "Town", 200, "200", METERS, 5000);
+        together("200 m at 10 km/h");
+        eq(lanesWith(), 1, "200 m at 10 km/h: the floor, on");
+        // the highway ceiling: 160 km/h is 1111 m in 25 s, but the lanes need metres (Maps' 1.0 km is 975-1049 m)
+        newRoute();
+        speed = 160f;
+        stepLanes(4, "Hwy", new int[] {1, 0}, new int[] {1, 1});
+        second(SLIGHT, RIGHT, 0, "Hwy", 990, "1.0", KM_P1, 5000);
+        eq(lanesWith(), 0, "990 m shown as 1.0 km at 160 km/h: held back");
+        later(1000);
+        second(SLIGHT, RIGHT, 0, "Hwy", 950, "950", METERS, 5000);
+        eq(lanesWith(), 1, "950 m at 160 km/h: on");
+        eq(lastRemain(), "950 0 0 0", "metres beside them");
+        // no speed: from 500 m
+        newRoute();
+        speed = Float.NaN;
+        stepLanes(7, "X", new int[] {4, 1}, new int[] {1, 0});
+        second(TURN, LEFT, 0, "X", 550, "550", METERS, 5000);
+        eq(lanesWith(), 0, "550 m with no speed: held back");
+        eq(logged("lanes held back at 550 m to the manoeuvre (no speed), shown from 500 m"), 1, "logged with no speed " + logs);
+        later(1000);
+        second(TURN, LEFT, 0, "X", 500, "500", METERS, 5000);
+        eq(lanesWith(), 1, "500 m with no speed: on");
+        // lanes Maps adds after the window opened (72 km/h: from 500 m): at once, between Maps' distances
+        newRoute();
+        speed = 72f;
+        step(8);
+        second(TURN, RIGHT, 0, "Main", 450, "450", METERS, 5000);
+        eq(lanesWith(), 0, "no lanes yet");
+        later(300);
+        c.calls.clear();
+        stepLanes(8, null, new int[] {1, 0}, new int[] {5, 1});
+        together("lanes added at 450 m");
+        eq(lanesWith(), 1, "Maps adds lanes at 450 m (window open from 500 m): at once");
+        eq(lastRemain(), "450 0 0 0", "with the distance");
+        eq(logged("lanes held back"), 0, "never held back");
+        // the near scene keeps the lanes even when their own window would let go: opened at 10 km/h (200 m), the near
+        // scene at 100 km/h (417 m), then Maps' distance up 110 m at 10 km/h
+        newRoute();
+        speed = 10f;
+        stepLanes(8, "Main", new int[] {1, 0}, new int[] {5, 1});
+        second(TURN, RIGHT, 0, "Main", 200, "200", METERS, 5000);
+        eq(lanesWith(), 1, "200 m at 10 km/h: on");
+        later(1000);
+        speed = 100f;
+        second(TURN, RIGHT, 0, "Main", 190, "190", METERS, 5000);
+        String n190 = tbt();
+        check(n190 != null && n190.startsWith("tbt 13 "), "190 m at 100 km/h: near scene " + n190);
+        speed = 10f;
+        later(1000);
+        second(TURN, RIGHT, 0, "Main", 300, "300", METERS, 5000);
+        String n300 = null;
+        for (String l : c.calls) if (l.startsWith("tbt ")) n300 = l;
+        check(n300 != null && n300.startsWith("tbt 13 "), "300 m: still the near scene (its own latch) " + n300);
+        check(c.calls.indexOf("lanes f1") < 0 && "300 0 0 0".equals(lastRemain()), "and the lanes with it " + c.calls + " " + lastRemain());
+        // a route's first frame has no distance yet (DEPART): its lanes wait for it, never an empty box beside them
+        newRoute();
+        speed = 72f;
+        stepLanes(DEPART, "Start", new int[] {1, 1}, new int[] {5, 0});
+        String p0 = ld(1, ld(1, dist(300, "300", METERS)) + vf(2, 15)) + ld(2, ld(1, dist(5000, "5000", METERS)));
+        t.nextTurn("P " + (p0.length() / 2) + " " + p0, 0, 33, 0, 0);
+        t.nextTurn("Start", 0, DEPART, 0, 0);
+        eq(lanesWith(), 0, "the route's first frame, no distance on it: no lanes yet");
+        eq(remains.size(), 0, "nothing beside them");
+        t.nextTurnDistance(300, 15, 300000, METERS);
+        eq(lanesWith(), 1, "its distance (300 m at 72 km/h): the lanes");
+        eq(lastRemain(), "300 0 0 0", "with their distance");
         android.os.SystemClock.virtual = -1;
         speed = Float.NaN;
         // CarPlay: no lanes from this display, never a distance beside them

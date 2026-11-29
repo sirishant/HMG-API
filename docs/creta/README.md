@@ -71,6 +71,14 @@ heading is 4° past the halfway point (as the car's own compass, it moves at onc
 jump of two letters or more, and when the car's heading isn't fresh; at most 10 s otherwise), and
 each held letter is in the log.
 
+From 1.4.3 Android Auto's lane picture, and the distance beside it, come on the cluster only as the
+turn gets close, timed like the arrow scene: about 25 s before the turn at the car's speed (5-10 s
+before the arrow scene), never closer than 200 m nor farther than 1 km, and from 500 m when the speed
+can't be read. Google Maps sends lanes about 30 s ahead, on highways from more than 1 km, and they
+used to come on as soon as it did. Once on, they stay until the turn is done, through the arrow
+scene, also when the car slows down; lanes Maps adds later come on at once. The distance beside them
+is always in metres, and the two always come and go together.
+
 With **Wireless CarPlay + Android Auto** 2.5.7, **Projection extras** 1.1.14 and HMG-API's map with
 DiPO's USB reset (`dipo.service.reset_usb`), a slow wireless CarPlay start no longer power-cycles the
 USB port: a USB drive stays mounted and the car's media player doesn't start on its videos. A wired
