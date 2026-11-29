@@ -67,6 +67,15 @@ public final class AaCompassTest {
         return n;
     }
 
+    static void clearAll() {
+        synchronized (lines) {
+            lines.clear();
+        }
+        synchronized (sent) {
+            sent.clear();
+        }
+    }
+
     static void sleep(long ms) throws InterruptedException {
         Thread.sleep(ms);
     }
@@ -161,6 +170,120 @@ public final class AaCompassTest {
         sleep(50);
         check(!c.active(), "stopped");
 
+
+        // ---- 1.4.2: sent only while slow (paused above 15 km/h, again at 10 or less), the car's heading logged
+        check(AaCompass.apartE6(350000000, 5000000) == 15000000 && AaCompass.apartE6(5000000, 350000000) == 15000000, "350 and 5 deg are 15 apart");
+        check(AaCompass.apartE6(90000000, 270000000) == 180000000, "opposite: 180 apart");
+        final float[] kmh = {Float.NaN};
+        AaCompass.Coordinator s = new AaCompass.Coordinator(LOG, 20, 80, 2000, 0, null);
+        s.speedReadMs = 0;
+        s.logMs = 150;
+        s.frozenMs = 300;
+        s.setSpeed(() -> kmh[0]);
+        clearAll();
+        s.onHeading(100f, 0, 6);
+        kmh[0] = 5f;
+        s.start(SINK);
+        sleep(120);
+        check(count() >= 1 && last() == 100000000, "slow (5 km/h): sent (" + count() + ")");
+        check(linesWith("car heading 100 deg (") == 1 && linesWith("type 0, hdop 6)") == 1, "session start: the heading with its type and HDOP");
+        check(linesWith("paused above 15 km/h") == 1, "session start says it pauses when moving");
+        kmh[0] = 16f;
+        sleep(150);
+        int c0 = count();
+        s.onHeading(110f, 0, 6);
+        sleep(200);
+        check(count() == c0, "16 km/h: paused, even a change isn't sent (" + (count() - c0) + ")");
+        check(linesWith("moving (16 km/h), paused") == 1, "the pause is logged");
+        check(linesWith("car heading 100 -> 110 deg (type 0, hdop 6, 16 km/h)") == 1, "a 10 deg change is logged with type, HDOP and speed");
+        kmh[0] = 12f;
+        s.onHeading(112f, 0, 6);
+        sleep(200);
+        check(count() == c0, "12 km/h: still paused (resumes at 10) (" + (count() - c0) + ")");
+        check(linesWith("-> 112 deg") == 0, "a 2 deg change isn't logged");
+        kmh[0] = 10f;
+        sleep(60);
+        check(count() > c0 && last() == 112000000, "10 km/h: sending again, at once (" + (count() - c0) + ")");
+        check(linesWith("slow again (10 km/h), sending") == 1, "the resume is logged");
+        kmh[0] = 14f;
+        int c1 = count();
+        sleep(250);
+        check(count() > c1, "14 km/h, slowing down came first: still sending (pauses only above 15)");
+        check(linesWith("paused:") == 1, "no pause at 14");
+        kmh[0] = 30f;
+        sleep(150);
+        int c2 = count();
+        kmh[0] = Float.NaN;
+        sleep(150);
+        check(count() > c2, "speed unknown while paused: sent as in 1.4.1 (" + (count() - c2) + ")");
+        check(linesWith("car speed unknown, sending") == 1, "and logged");
+        // the heading log: at most once per logMs, a TYPE change too
+        sleep(200);
+        s.onHeading(120f, 0, 6);
+        s.onHeading(130f, 0, 6);
+        sleep(30);
+        check(linesWith("-> 120 deg") == 1 && linesWith("-> 130 deg") == 0, "two changes within the limit: one line");
+        sleep(200);
+        s.onHeading(131f, 0, 6);
+        check(linesWith("120 -> 131 deg") == 1, "the next broadcast after it: logged from the last logged heading");
+        sleep(200);
+        s.onHeading(131f, 1, 9);
+        check(linesWith("131 -> 131 deg (type 1, hdop 9") == 1, "a new TYPE is logged");
+        sleep(200);
+        s.onHeading(133f, 1, 9);
+        check(linesWith("-> 133 deg") == 0, "small change, same type: not logged");
+        s.stop();
+        sleep(60);
+        check(linesWith("paused 2 times while moving") == 1, "session end counts the pauses");
+        s.onHeading(160f, 0, 6);
+        check(linesWith("-> 160 deg") == 0, "no session: the heading isn't logged");
+
+        // does the car's heading stop changing while moving? once a session, only at 20 km/h or more
+        clearAll();
+        kmh[0] = 25f;
+        s.onHeading(200f, 0, 6);
+        s.start(SINK);
+        for (int i = 0; i < 10; i++) {
+            s.onHeading(200f, 0, 6);
+            sleep(50);
+        }
+        check(linesWith("car heading 200 deg unchanged for") == 1, "25 km/h, the same heading for longer than the limit: logged");
+        check(linesWith("(25 km/h, type 0, hdop 6") == 1, "with speed, type and HDOP");
+        for (int i = 0; i < 8; i++) {
+            s.onHeading(200f, 0, 6);
+            sleep(50);
+        }
+        check(linesWith("unchanged for") == 1, "once a session");
+        s.stop();
+        sleep(60);
+        clearAll();
+        kmh[0] = 15f;
+        s.start(SINK);
+        for (int i = 0; i < 10; i++) {
+            s.onHeading(200f, 0, 6);
+            sleep(50);
+        }
+        check(linesWith("unchanged for") == 0, "15 km/h: not counted as moving");
+        s.stop();
+        sleep(60);
+        clearAll();
+        kmh[0] = 40f;
+        s.start(SINK);
+        for (int i = 0; i < 10; i++) {
+            s.onHeading(200f + 2 * i, 0, 6);
+            sleep(50);
+        }
+        check(linesWith("unchanged for") == 0, "a heading that keeps changing: nothing");
+        kmh[0] = 0f;
+        sleep(150);
+        kmh[0] = 40f;
+        for (int i = 0; i < 4; i++) {
+            s.onHeading(218f, 0, 6);
+            sleep(50);
+        }
+        check(linesWith("unchanged for") == 0, "the limit counts only time at speed (a stop starts it over)");
+        s.stop();
+        sleep(60);
         System.out.println((fail == 0 ? "ok    " : "FAIL  ") + "Android Auto car compass: " + (checks - fail) + "/" + checks + " checks");
         if (fail != 0) {
             synchronized (lines) {

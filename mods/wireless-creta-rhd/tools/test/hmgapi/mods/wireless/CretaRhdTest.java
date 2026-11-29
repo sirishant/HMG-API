@@ -27,6 +27,8 @@ public final class CretaRhdTest {
     static float speed = Float.NaN;
     static List<Long> holds;
     static List<String> logs;
+    /** the distance beside the lanes (updateRemainDis), as "distance unit decimal TG" */
+    static List<String> remains;
 
     static void check(boolean ok, String what) {
         checks++;
@@ -81,6 +83,24 @@ public final class CretaRhdTest {
         t.nextTurn("S " + (s.length() / 2) + " " + s, 0, 33, 0, 0);
     }
 
+    /** a step with lanes: Maps' type, its road (null: none, as step()), and one lane per entry (shape, lit) */
+    static void stepLanes(int mapsType, String road, int[]... lanes) {
+        StringBuilder ls = new StringBuilder();
+        for (int[] l : lanes) ls.append(ld(3, ld(1, vf(1, l[0]) + vf(2, l[1]))));
+        String s = ld(1, ld(1, vf(1, mapsType)) + (road == null ? "" : ld(2, text(road))) + ls);
+        t.nextTurn("S " + (s.length() / 2) + " " + s, 0, 33, 0, 0);
+    }
+
+    static String lastRemain() {
+        return remains.isEmpty() ? null : remains.get(remains.size() - 1);
+    }
+
+    static int lanesSent() {
+        int n = 0;
+        for (String l : c.calls) n += l.startsWith("lanes ") ? 1 : 0;
+        return n;
+    }
+
     static String tbt() {
         String last = null;
         for (String l : c.calls) if (l.startsWith("tbt ")) last = l;
@@ -110,6 +130,7 @@ public final class CretaRhdTest {
         traps = new ArrayList<Integer>();
         holds = new ArrayList<Long>();
         logs = new ArrayList<String>();
+        remains = new ArrayList<String>();
         t = new AaTurns(new android.content.Context(), c, h);
         java.lang.reflect.Constructor<?> k = Class.forName("hmgapi.mods.creta.CretaRhd").getDeclaredConstructors()[0];
         k.setAccessible(true);
@@ -119,6 +140,7 @@ public final class CretaRhdTest {
                     if ("bar".equals(m.getName())) traps.add((Integer) a[0]);
                     if ("arrivalHold".equals(m.getName())) holds.add((Long) a[0]);
                     if ("log".equals(m.getName())) logs.add((String) a[0]);
+                    if ("remainDis".equals(m.getName())) remains.add(a[0] + " " + a[1] + " " + a[2] + " " + a[3]);
                     return "speedKmh".equals(m.getName()) ? (Object) speed : null;
                 });
         t.display = (TurnDisplay) k.newInstance(new android.content.Context(), c, h, trap);
@@ -1058,6 +1080,116 @@ public final class CretaRhdTest {
         Object[] turnArgs = {13, 0, 90f, 120f, 0, 0, 0, 30, 0};
         check(!(Boolean) hc.invoke(null, turnArgs, 100L, 200L) && turnArgs[0].equals(13), "its other frames go through (its own route)");
         check(!(Boolean) hc.invoke(null, new Object[] {8, 0}, 100L, 200L) && !(Boolean) hc.invoke(null, null, 100L, 200L), "odd calls go through");
+
+
+        // ---- 1.4.2: the distance beside the lane strip (IClusterService 0x49, lane test 4 of 29 Nov)
+        java.lang.reflect.Method ro = Class.forName("hmgapi.mods.creta.CretaRhd").getDeclaredMethod("remainOf", float.class, int.class);
+        ro.setAccessible(true);
+        Object[][] enc = {
+            // card distance, its unit -> distance unit decimal TG (metres: decimal 0, as tested; from 1000 as km)
+            {0f, 0, "0 0 0 0"}, {280f, 0, "280 0 0 0"}, {999f, 0, "999 0 0 0"}, {999.4f, 0, "999 0 0 0"},
+            {999.6f, 0, "1 1 0 0"}, {1000f, 0, "1 1 0 0"}, {1049f, 0, "1 1 0 0"}, {1050f, 0, "1 1 1 0"},
+            {1500f, 0, "1 1 5 0"}, {9949f, 0, "9 1 9 0"}, {9950f, 0, "10 1 15 0"}, {15000f, 0, "15 1 15 0"},
+            {1.2f, 1, "1 1 2 0"}, {1.04f, 1, "1 1 0 0"}, {1.06f, 1, "1 1 1 0"}, {3.0f, 1, "3 1 0 0"},
+            {0.8f, 1, "0 1 8 0"}, {9.94f, 1, "9 1 9 0"}, {9.96f, 1, "10 1 15 0"}, {12f, 1, "12 1 15 0"},
+            {0.8f, 2, "0 2 8 0"}, {900f, 3, "900 3 0 0"}, {500f, 4, "500 4 0 0"}, {99999f, 3, "65533 3 0 0"}};
+        for (Object[] e : enc) {
+            int[] r = (int[]) ro.invoke(null, e[0], e[1]);
+            String enc1 = r == null ? "null" : r[0] + " " + r[1] + " " + r[2] + " " + r[3];
+            eq(enc1, e[2], "beside the lanes: " + e[0] + " in unit " + e[1]);
+        }
+        check(ro.invoke(null, -1f, 0) == null && ro.invoke(null, Float.NaN, 0) == null && ro.invoke(null, 5f, 15) == null,
+                "no distance or no unit: nothing (clear)");
+        String clear = "65535 15 15 0";
+
+        // with a lane frame: the card's distance, the step's own; it follows the card; cleared with the lanes
+        newRoute();
+        speed = Float.NaN;
+        stepLanes(8, "Main", new int[] {1, 0}, new int[] {5, 1});
+        eq(lanesSent(), 1, "the step's lanes go out");
+        eq(remains.size(), 0, "its distance isn't here yet: nothing beside them (nor the last step's)");
+        second(TURN, RIGHT, 0, "Main", 900, "900", METERS, 5000);
+        eq(lastRemain(), "900 0 0 0", "its distance: beside the lanes, as on the card");
+        int said = 0;
+        for (String l : logs) said += l.contains("distance beside the lanes, ") && l.contains("(cluster 0x49 ") ? 1 : 0;
+        eq(said, 1, "the first one is logged, once a route");
+        int n0 = remains.size();
+        stepLanes(8, "Main", new int[] {1, 0}, new int[] {5, 1});
+        second(TURN, RIGHT, 0, "Main", 895, "900", METERS, 5000);
+        eq(remains.size(), n0, "the same step, lanes and distance again: nothing resent");
+        second(TURN, RIGHT, 0, "Main", 850, "850", METERS, 5000);
+        eq(lastRemain(), "850 0 0 0", "the card's distance changes: so does the one beside the lanes");
+        c.calls.clear();
+        stepLanes(8, "Main", new int[] {1, 1}, new int[] {5, 1});
+        eq(lanesSent(), 1, "the same step's lanes change: a new lane frame");
+        eq(remains.size(), n0 + 2, "and the distance with it, even unchanged");
+        eq(lastRemain(), "850 0 0 0", "the card's distance");
+        second(TURN, RIGHT, 0, "Main", 300, "300", METERS, 5000);
+        check(tbt().startsWith("tbt 13 ") && "300 0 0 0".equals(lastRemain()), "near scene at 300 m: 300 beside the lanes " + lastRemain());
+        // a new step with lanes: the old distance goes at once, the new one with its own distance
+        int n1 = remains.size();
+        stepLanes(7, "Next", new int[] {4, 1}, new int[] {1, 0});
+        eq(remains.size(), n1 + 1, "new step's lanes: one call");
+        eq(lastRemain(), clear, "the last step's distance cleared beside the new lanes");
+        second(TURN, LEFT, 0, "Next", 1200, "1.2", KM_P1, 5000);
+        eq(lastRemain(), "1 1 2 0", "its own distance, 1.2 km as km and tenths");
+        second(TURN, LEFT, 0, "Next", 960, "950", METERS, 5000);
+        eq(lastRemain(), "950 0 0 0", "under 1 km: metres");
+        // a step without lanes clears them, and the distance
+        c.calls.clear();
+        step(9);
+        eq(lanesSent(), 1, "a step without lanes: the lanes cleared");
+        eq(lastRemain(), clear, "and the distance beside them");
+        second(SHARP, LEFT, 0, "Main", 400, "400", METERS, 5000);
+        eq(lastRemain(), clear, "no lanes: no distance sent (the cluster draws none)");
+        // lanes again, then guidance ends: cleared
+        stepLanes(9, null, new int[] {6, 1});
+        eq(lastRemain(), "400 0 0 0", "lanes back for the same step: its distance");
+        int n2 = remains.size();
+        t.status(2);
+        eq(remains.size(), n2 + 1, "guidance ends: one clear");
+        eq(lastRemain(), clear, "the distance beside the lanes cleared at the route's end");
+        t.status(2);
+        eq(remains.size(), n2 + 1, "nothing more to clear");
+        // the session ends (or the mod is turned off) with lanes on: cleared
+        newRoute();
+        stepLanes(8, "Main", new int[] {3, 1});
+        second(TURN, RIGHT, 0, "Main", 250, "250", METERS, 5000);
+        eq(lastRemain(), "250 0 0 0", "lanes and distance");
+        java.lang.reflect.Method ended = Class.forName("hmgapi.mods.creta.CretaRhd").getDeclaredMethod("ended");
+        ended.setAccessible(true);
+        ended.invoke(t.display);
+        eq(lastRemain(), clear, "session end / mod off: cleared");
+        int n3 = remains.size();
+        ended.invoke(t.display);
+        eq(remains.size(), n3, "a second end: nothing more");
+        // the glide: the distance beside the lanes follows the card's glided distance
+        android.os.SystemClock.virtual = 2000000;
+        newRoute();
+        speed = 36f;
+        stepLanes(7, "Main", new int[] {4, 1}, new int[] {1, 0});
+        second(TURN, LEFT, 0, "Main", 140, "140", METERS, 5000);
+        eq(lastRemain(), "140 0 0 0", "near scene at 140 m");
+        h.runTo(2000750);
+        eq(lastRemain(), "130 0 0 0", "glided to 130 with the card");
+        int n4 = remains.size();
+        h.runTo(2003000);
+        eq(remains.size(), n4, "the glide's unchanged frames send nothing beside the lanes either");
+        // the step's distance never comes: its card goes out after 1 s, nothing beside its lanes
+        stepLanes(8, "Third", new int[] {5, 1});
+        t.nextTurn("Third", RIGHT, TURN, 0, 0);
+        eq(lastRemain(), clear, "new step's lanes: the last distance cleared");
+        int n5 = remains.size();
+        h.runTo(2004500);
+        check(tbt() != null, "its card after 1 s");
+        eq(remains.size(), n5, "without its distance: still nothing beside its lanes");
+        android.os.SystemClock.virtual = -1;
+        speed = Float.NaN;
+        // CarPlay: no lanes from this display, never a distance beside them
+        newRoute();
+        t.display.position(200, 900);
+        t.display.send(0x43, 90f, 200f, 0, 32, 0);
+        eq(remains.size(), 0, "CarPlay: nothing beside the lanes");
 
         // ---- replays of logged drives: Maps' messages and the car's speed, as they came
         replayChecks();

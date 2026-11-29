@@ -59,7 +59,10 @@ pairing; the car's Bluetooth manager can take several seconds to answer while it
 phones, and Android Auto no longer drops while it waits (1.1.13).
 
 **Creta cluster display (RHD)** also tells Android Auto which way the car faces (the car's own
-compass), so Google Maps points the right way while parked or pulling out (1.4.1).
+compass), so Google Maps points the right way while parked or pulling out (1.4.1); from 1.4.2 only
+up to walking pace (paused above 15 km/h, back at 10 km/h), where the phone's GPS takes over. 1.4.2
+also shows the distance to the turn beside Android Auto's lane picture on the cluster, as the car's
+own navigation does.
 
 With **Wireless CarPlay + Android Auto** 2.5.7, **Projection extras** 1.1.14 and HMG-API's map with
 DiPO's USB reset (`dipo.service.reset_usb`), a slow wireless CarPlay start no longer power-cycles the

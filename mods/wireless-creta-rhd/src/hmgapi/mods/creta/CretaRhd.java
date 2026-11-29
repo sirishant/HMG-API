@@ -52,6 +52,9 @@ final class CretaRhd implements TurnDisplay {
         /** the car navigation keeps its compass off our arrival screen for this long (0: no longer) */
         void arrivalHold(long ms);
 
+        /** NavigationCluster.updateRemainDis (IClusterService 0x49): the distance beside the lane strip */
+        void remainDis(int distance, int unit, int decimal, int junction);
+
         void log(String line);
     }
 
@@ -179,6 +182,15 @@ final class CretaRhd implements TurnDisplay {
     // A new step comes just before its distance (S, then P 10 ms later): its frame waits for
     // the distance, at most this long, then goes out without it (the far card).
     static final long STALE_WAIT_MS = 1000;
+    // The distance beside the lane strip (1.4.2): IClusterService 0x49, updateNavigationRemainDis(distance,
+    // unit, decimal, TG), filmed in the parked lane test of 29 Nov 2026 (pass 4). The cluster draws it right of
+    // the lanes, and only while a lane strip shows. Units as the turn frame's (0 m, 1 km, 2 mi, 3 ft, 4 yd); for km
+    // and mi the decimal is the tenths digit, 15 none; for m it's ignored (0 and 5 drew the same, 0 is sent).
+    // Metres from 1000 aren't drawn: those go as km. 65535 15 15 0 clears it; 65534 drew nothing. TG 1 swaps the
+    // turn card for a junction picture, so it's always 0. The car's own navigation sends it with its lanes (it
+    // skips it during a phone's route). Here it is the turn card's own distance (Maps' or the glided one, in the
+    // car's unit), sent with each lane frame and whenever the card's distance changes; cleared with the lanes.
+    static final int REMAIN_CLEAR = 0xffff, REMAIN_NO_DECIMAL = 15, REMAIN_MAX = 65533, REMAIN_TG = 0;
 
     // the car's heading: whole degrees, about once a second, also during Android Auto
     private static final String NAVI_GPS_ACTION = "com.hkmc.telematics.gis.action.NAVI_GPS_CHANGED";
@@ -232,6 +244,13 @@ final class CretaRhd implements TurnDisplay {
     private float sentDistance = -1f;
     private int sentLevel = -1;
     private boolean gliding, staleWaiting, holding;
+    /** the unit the last frame went out in */
+    private int sentUnit;
+    /** a lane strip on the cluster now (the last lane frame had lanes) */
+    private boolean lanesOn;
+    /** the distance beside the lanes as last sent (null: cleared, or nothing sent) */
+    private int[] remainSent;
+    private boolean remainSaid;
 
     CretaRhd(Context context, Cluster cluster, Handler handler, CarSide car) {
         this.context = context;
@@ -306,9 +325,13 @@ final class CretaRhd implements TurnDisplay {
     /** 0x8006: field 1 the step, its field 1 the manoeuvre, whose field 1 is the type. */
     void parseStep(byte[] b) {
         byte[] step = field(b, 0, b.length, 1);
-        if (step != null) sendLanes(step);
+        boolean lanesSent = step != null && sendLanes(step);
         byte[] man = step == null ? null : field(step, 0, step.length, 1);
-        if (man == null) return;
+        if (man != null) newStep(step, man);
+        if (lanesSent) remain(true);   // with every lane frame: the card's distance if it's this step's, else cleared
+    }
+
+    private void newStep(byte[] step, byte[] man) {
         // A new step (another manoeuvre or road) comes before its distance: the last step's
         // distance (often 0 m, at the turn just taken) is stale until Maps' next "P", or the
         // new turn would get its near scene ("turn now") for a moment (4 times on 20-23 Nov),
@@ -331,8 +354,9 @@ final class CretaRhd implements TurnDisplay {
     /**
      * The step's lanes (field 3, one per lane, left first; in each, field 1 per direction:
      * {1 shape, 2 recommended}) as the Creta draws them (CretaLanes), sent when they change.
+     * True if a frame went out.
      */
-    void sendLanes(byte[] step) {
+    boolean sendLanes(byte[] step) {
         java.util.List<byte[]> ls = fields(step, 3);
         int[][] shapes = new int[ls.size()][];
         boolean[][] lit = new boolean[ls.size()][];
@@ -347,9 +371,79 @@ final class CretaRhd implements TurnDisplay {
         }
         byte[] f = CretaLanes.frame(shapes, lit);
         String key = java.util.Arrays.toString(f);
-        if (key.equals(laneKey)) return;
+        if (key.equals(laneKey)) return false;
         laneKey = key;
         cluster.laneInfo(f);
+        lanesOn = f[1] != 0;
+        return true;
+    }
+
+    // ---- the distance beside the lanes
+
+    /**
+     * updateRemainDis's values for the turn card's distance in its unit, or null (nothing known: clear).
+     * Metres from 1000 go as km; km and mi carry their tenths below 10, none from 10 (as Maps shows them).
+     */
+    static int[] remainOf(float distance, int unit) {
+        if (!(distance >= 0f) || Float.isInfinite(distance)) return null;
+        if (unit == Cluster.UNIT_M) {
+            int m = Math.round(distance);
+            if (m < 1000) return new int[] {m, Cluster.UNIT_M, 0, REMAIN_TG};
+            return tenths((m + 50) / 100, Cluster.UNIT_KM);
+        }
+        if (unit == Cluster.UNIT_KM || unit == Cluster.UNIT_MI) return tenths(Math.round(distance * 10f), unit);
+        if (unit == Cluster.UNIT_FT || unit == Cluster.UNIT_YD) return new int[] {Math.min(REMAIN_MAX, Math.round(distance)), unit, 0, REMAIN_TG};
+        return null;
+    }
+
+    private static int[] tenths(int t, int unit) {
+        if (t < 100) return new int[] {t / 10, unit, t % 10, REMAIN_TG};
+        return new int[] {Math.min(REMAIN_MAX, (t + 5) / 10), unit, REMAIN_NO_DECIMAL, REMAIN_TG};
+    }
+
+    /** the card that went out last carries this step's own distance (not the last step's, nor before its distance came) */
+    private boolean cardIsStep() {
+        return !staleDistance && sentDistance >= 0f && same(sentStep, stepKey);
+    }
+
+    /** The card's distance beside the lanes while they show: with a lane frame always (force), else when it changed. */
+    private void remain(boolean force) {
+        int[] r = lanesOn && cardIsStep() ? remainOf(sentDistance, sentUnit) : null;
+        if (r == null) {
+            clearRemain();
+            return;
+        }
+        if (!force && java.util.Arrays.equals(r, remainSent)) return;
+        remainSent = r;
+        if (car == null) return;
+        car.remainDis(r[0], r[1], r[2], r[3]);
+        if (!remainSaid) {
+            remainSaid = true;
+            car.log("Creta cluster display: distance beside the lanes, " + r[0] + (r[1] == Cluster.UNIT_M ? "" : r[2] == REMAIN_NO_DECIMAL ? "" : "." + r[2])
+                    + " " + (r[1] == Cluster.UNIT_M ? "m" : r[1] == Cluster.UNIT_KM ? "km" : r[1] == Cluster.UNIT_MI ? "mi" : r[1] == Cluster.UNIT_FT ? "ft" : "yd")
+                    + " (cluster 0x49 " + r[0] + " " + r[1] + " " + r[2] + " " + r[3] + "); logged once a route");
+        }
+    }
+
+    /** the distance beside the lanes off, if one was sent */
+    private void clearRemain() {
+        if (remainSent == null) return;
+        remainSent = null;
+        if (car != null) car.remainDis(REMAIN_CLEAR, REMAIN_NO_DECIMAL, REMAIN_NO_DECIMAL, REMAIN_TG);
+    }
+
+    /**
+     * The Android Auto session ended, or the mod was turned off: the distance beside the lanes goes
+     * (AaTurns clears the lanes themselves at guidance end). On the display's thread.
+     */
+    void ended() {
+        handler.post(new Runnable() {
+            @Override
+            public void run() {
+                lanesOn = false;
+                clearRemain();
+            }
+        });
     }
 
     /** AaTurns's own lanes (EV6 layout) never go out: the step's own are sent above. */
@@ -683,8 +777,10 @@ final class CretaRhd implements TurnDisplay {
         sentNear = nr;
         sentStep = stepKey;
         sentDistance = distance;
+        sentUnit = lastUnit;
         sentLevel = level;
         if (nr) shownM = m;
+        remain(false);
         int t = trapBar(out, level, err, nr, n);
         if (t >= 0 && car != null) car.bar(t);
         if (!glide || !nr) stopGlide();   // Maps' own distance: the glide starts over from it
@@ -824,6 +920,9 @@ final class CretaRhd implements TurnDisplay {
         boolean arrived = arrivedAtEnd(toDest, destMeters, now() - destAt);
         routeEnded();
         laneKey = null;
+        lanesOn = false;
+        clearRemain();
+        remainSaid = false;
         cancelCompass();
         final int id = compassId;
         final Runnable compass = new Runnable() {

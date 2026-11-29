@@ -41,6 +41,17 @@ M = {
     "hold never ended": [("        holding = false;\n        if (car != null) car.arrivalHold(0);", "        holding = false;")],
     "hold rewrites every frame": [("|| !(args[0] instanceof Integer) || (Integer) args[0] != TYPE_COMPASS) return false;", ") return false;")],
     "hold ignores its end": [("if (nowMs >= holdUntilMs || args == null", "if (args == null")],
+    # 1.4.2: the distance beside the lane strip (updateRemainDis)
+    "metres from 1000 sent as metres (not drawn)": [("if (m < 1000) return new int[] {m, Cluster.UNIT_M, 0, REMAIN_TG};", "if (m < 100000) return new int[] {m, Cluster.UNIT_M, 0, REMAIN_TG};")],
+    "km without its tenths": [("return new int[] {t / 10, unit, t % 10, REMAIN_TG};", "return new int[] {t / 10, unit, REMAIN_NO_DECIMAL, REMAIN_TG};")],
+    "tenths cut, not rounded": [("tenths(Math.round(distance * 10f), unit)", "tenths((int) (distance * 10f), unit)"), ("tenths((m + 50) / 100, Cluster.UNIT_KM)", "tenths(m / 100, Cluster.UNIT_KM)")],
+    "junction picture (TG 1)": [("REMAIN_TG = 0;", "REMAIN_TG = 1;")],
+    "no distance with a lane frame": [("if (lanesSent) remain(true);", "")],
+    "distance sent without lanes": [("int[] r = lanesOn && cardIsStep() ?", "int[] r = cardIsStep() ?")],
+    "the last step's distance beside new lanes": [("return !staleDistance && sentDistance >= 0f", "return sentDistance >= 0f")],
+    "unchanged distance resent every frame": [("if (!force && java.util.Arrays.equals(r, remainSent)) return;", "")],
+    "not cleared at guidance end": [("        lanesOn = false;\n        clearRemain();\n        remainSaid = false;", "        remainSaid = false;")],
+    "not cleared at session end": [("                lanesOn = false;\n                clearRemain();\n            }", "            }")],
 }
 # Android Auto's car compass (AaCompass.java), caught by AaCompassTest
 C = {
@@ -51,6 +62,18 @@ C = {
     "sent only on a change (no repeat)": [("if (!changed && sent > 0 && since < interval) {", "if (!changed && sent > 0) {")],
     "stop doesn't end the session": [("                sessionGen++;\n                sink = null;\n                worker = null;", "                worker = null;")],
     "first heading logged every time": [("                            firstSaid = true;\n", "")],
+    # 1.4.2: slow only, and the heading's log
+    "sent at any speed (no pause)": [("} else if (!paused && known && v > PAUSE_KMH) {", "} else if (false) {")],
+    "no hysteresis (sending again at 15)": [("if (paused && (!known || v <= RESUME_KMH)) {", "if (paused && (!known || v <= PAUSE_KMH)) {")],
+    "unknown speed pauses": [("if (paused && (!known || v <= RESUME_KMH)) {", "if (paused && known && v <= RESUME_KMH) {"),
+                             ("} else if (!paused && known && v > PAUSE_KMH) {", "} else if (!paused && !(v <= PAUSE_KMH)) {")],
+    "heading changes logged with no limit": [("type != loggedType) && n - loggedAt >= logMs) {", "type != loggedType)) {")],
+    "small heading changes logged": [("apartE6(loggedE6, e6) >= LOG_DEG * 1000000", "apartE6(loggedE6, e6) > 0")],
+    "heading change not logged while paused (only when sent)": [("                if (sink != null) {\n                    if (loggedE6 < 0) {", "                if (sink != null && lastKmh <= PAUSE_KMH) {\n                    if (loggedE6 < 0) {")],
+    "unchanged heading logged every time": [("                        frozenSaid = true;\n", "")],
+    "unchanged heading ignores the speed": [("if (known && v >= FROZEN_KMH) {", "if (true) {")],
+    "unchanged heading ignores changes": [("&& n - Math.max(fastSince, changedAt) >= frozenMs) {", "&& n - fastSince >= frozenMs) {")],
+    "a stop doesn't restart the unchanged count": [("            } else {\n                        fastSince = -1;\n                    }", "            }")],
 }
 n = 0
 for target, test, src_file, muts in (("CretaRhd.java", "hmgapi.mods.wireless.CretaRhdTest", "src/hmgapi/mods/creta/CretaRhd.java", M),

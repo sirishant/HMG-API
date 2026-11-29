@@ -60,14 +60,29 @@ public final class CretaMod extends ModEntry {
             @Override
             public TurnDisplay create(Context context, Cluster cluster, Handler handler) {
                 mod.log("Creta cluster display for this connection");
-                return new CretaRhd(context, cluster, handler, carSide(mod, context));
+                CretaRhd d = new CretaRhd(context, cluster, handler, carSide(mod, context));
+                display = d;
+                return d;
             }
         });
+    }
+
+    /** this process's display for the current connection (one at a time), for its end */
+    private static volatile CretaRhd display;
+
+    /** Turned off while apps run: the distance beside the lanes goes (the display's other frames are the Wireless mod's to clear). */
+    @Override
+    public void onEnabled(ModContext mod, boolean enabled) {
+        CretaRhd d = display;
+        if (!enabled && d != null) d.ended();
     }
 
     /** the car's heading, whole degrees clockwise from north, about once a second (also parked) */
     static final String NAVI_GPS_ACTION = "com.hkmc.telematics.gis.action.NAVI_GPS_CHANGED";
     static final String NAVI_HEADING_EXTRA = "com.hkmc.telematics.gis.extra.HEADING";
+    /** the same broadcast's fix type and HDOP (ints), for the log */
+    static final String NAVI_TYPE_EXTRA = "com.hkmc.telematics.gis.extra.TYPE";
+    static final String NAVI_HDOP_EXTRA = "com.hkmc.telematics.gis.extra.HDOP";
     private static AaCompass.Coordinator compass;
     private static boolean compassListening;
 
@@ -88,6 +103,13 @@ public final class CretaMod extends ModEntry {
             @Override
             public void error(String what, Throwable t) {
                 mod.error(what, t);
+            }
+        });
+        final Speed speed = new Speed(mod, "Android Auto compass");
+        c.setSpeed(new AaCompass.Speed() {
+            @Override
+            public float kmh() {
+                return speed.read();
             }
         });
         compass = c;
@@ -116,6 +138,9 @@ public final class CretaMod extends ModEntry {
             @Override
             protected void beforeHookedMethod(Param p) {
                 c.stop();
+                CretaRhd d = display;
+                display = null;
+                if (d != null) d.ended();   // the distance beside the lanes, if the guidance end didn't clear it
             }
         };
         mod.hook(app.classLoader, "gpm.receiver.destroy", ended);
@@ -133,7 +158,7 @@ public final class CretaMod extends ModEntry {
                 @Override
                 public void onReceive(Context x, Intent i) {
                     float b = AaCompass.bearingOf(i.getIntExtra(NAVI_HEADING_EXTRA, -1));
-                    if (!Float.isNaN(b)) c.onHeading(b);
+                    if (!Float.isNaN(b)) c.onHeading(b, i.getIntExtra(NAVI_TYPE_EXTRA, -1), i.getIntExtra(NAVI_HDOP_EXTRA, -1));
                 }
             }, new IntentFilter(NAVI_GPS_ACTION));
             compassListening = true;
@@ -307,10 +332,17 @@ public final class CretaMod extends ModEntry {
         } catch (Throwable t) {
             mod.error("no object trap frame", t);
         }
+        Method mRemain = null;
+        try {
+            if (nc != null) mRemain = nc.getClass().getMethod("updateRemainDis", int.class, int.class, int.class, int.class);
+        } catch (Throwable t) {
+            mod.error("no remaining distance call, no distance beside the lanes", t);
+        }
+        final Method methodRemain = mRemain;
         final Method method = m, methodNew = mNew;
         final Object cluster = nc;
         listenNaviTrap(mod, context);
-        final Speed speed = new Speed(mod);
+        final Speed speed = new Speed(mod, "Creta cluster display");
         return new CretaRhd.CarSide() {
             @Override
             public void bar(int level) {
@@ -345,6 +377,20 @@ public final class CretaMod extends ModEntry {
             }
 
             @Override
+            public void remainDis(int distance, int unit, int decimal, int junction) {
+                if (methodRemain == null) return;
+                if (distance != CretaRhd.REMAIN_CLEAR && !mod.enabled()) return;   // turned off: clears only
+                try {
+                    methodRemain.invoke(cluster, distance, unit, decimal, junction);
+                } catch (Throwable t) {
+                    if (!remainFailed) mod.error("distance beside the lanes", t);
+                    remainFailed = true;
+                }
+            }
+
+            private boolean remainFailed;
+
+            @Override
             public void log(String line) {
                 mod.log(line);
             }
@@ -354,13 +400,16 @@ public final class CretaMod extends ModEntry {
     /** The car's speed in km/h (getCarSpeed(0)), NaN when the service can't be had; tried again every 30 s. */
     static final class Speed {
         private final ModContext mod;
+        /** whose speed it is, for the log */
+        private final String who;
         private Object service;
         private ClassLoader hcan;
         private long retryAt;
         private boolean told;
 
-        Speed(ModContext mod) {
+        Speed(ModContext mod, String who) {
             this.mod = mod;
+            this.who = who;
         }
 
         float read() {
@@ -374,7 +423,7 @@ public final class CretaMod extends ModEntry {
                     if (b != null) service = Points.call(hcan, "framework.hscan_service_stub.as_interface", null, b);
                     if (service == null) {
                         retryAt = n + SPEED_RETRY_MS;
-                        if (!told) mod.log("Creta cluster display: no telematics CAN service for the speed yet");
+                        if (!told) mod.log(who + ": no telematics CAN service for the speed yet");
                         told = true;
                         return Float.NaN;
                     }
@@ -384,7 +433,7 @@ public final class CretaMod extends ModEntry {
             } catch (Throwable t) {
                 service = null;
                 retryAt = n + SPEED_RETRY_MS;
-                if (!told) mod.error("Creta cluster display: car speed", t);
+                if (!told) mod.error(who + ": car speed", t);
                 told = true;
                 return Float.NaN;
             }
