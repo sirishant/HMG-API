@@ -99,6 +99,8 @@ final class Bridge {
     static volatile HfDeviceBTCMManager sBtcm;
     static volatile Object sCp;
     static volatile boolean sCpClient, sCpConnected, sCpWireless, sSession, sUsb;
+    /** DiPO's current iAP2 session came from the Bluetooth one (its listener saw component 4, not 1, last) */
+    static volatile boolean sDipoBt;
     static volatile IIap2Service sIap2;
     /** the phone's Bluetooth address from its last iAP2 session (DiPO's first-connect notice) */
     static volatile String sLastBtId;
@@ -675,6 +677,16 @@ final class Bridge {
         boolean ignore = (sCpClient || sCpWireless) && (component == COMPONENT_BT_CARPLAY || component == COMPONENT_CARPLAY_CLIENT);
         if (ignore) log("DiPO: ignoring iAP2 disconnect comp=" + component + " (wireless CarPlay up)");
         return ignore;
+    }
+
+    /** DiPO's USB power cycle: why it's skipped now (UsbGuard), or null to let it run */
+    static String usbResetSkip() {
+        return UsbGuard.skip(sUsb, sSession, sCpClient, sCpWireless, sDipoBt);
+    }
+
+    /** the state UsbGuard decided on, for the log line */
+    static String usbState() {
+        return "usb=" + sUsb + " btStart=" + sSession + " cpChannel=" + sCpClient + " cpWireless=" + sCpWireless + " dipoOnBt=" + sDipoBt;
     }
 
     /** DiPO's iAP2 listener: the CarPlay-channel session's identification isn't a new phone */

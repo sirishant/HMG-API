@@ -46,6 +46,7 @@ public final class Switch extends ModEntry {
         if (DIPO.equals(app.packageName)) {
             dipo(mod, app);
             CarPlayFixes.dipo(mod, app);
+            CarPlayUsbReset.dipo(mod, app);
             CarPlayKeys.dipo(mod, app);
             CarPlayCalls.dipo(mod, app);
             CarPlayPopup.dipo(mod, app);

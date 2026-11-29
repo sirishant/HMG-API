@@ -20,6 +20,7 @@ import com.tcc.iap2.Iap2NotiMsg;
 import hmgapi.hook.Car;
 import hmgapi.hook.Cluster;
 import hmgapi.mods.wireless.api.TurnDisplay;
+import hmgapi.mods.wireless.api.UsbReset;
 import hmgapi.hook.LoadedApp;
 import hmgapi.hook.MethodHook;
 import hmgapi.hook.ModContext;
@@ -43,7 +44,8 @@ import hmgapi.hook.Points;
  * Bridge ("bridge"): wireless CarPlay's Bluetooth bridge (Bridge), plus what DiPO needs
  * for it: its own wireless CarPlay off (that's Hyundai's, not this one), its iAP2
  * listener ignoring the bridge's sessions, the reconnect crash fix and the first-connect
- * notice fix.
+ * notice fix; and, for a car's own mod, when DiPO's USB power cycle should be skipped
+ * (UsbGuard, published as "usb_reset").
  */
 public final class Dipo {
     private Dipo() {}
@@ -312,13 +314,18 @@ public final class Dipo {
                     p.setResult(null);
                 } else if (c == Bridge.COMPONENT_BT_CARPLAY) {
                     p.args[0] = Bridge.COMPONENT_USB;
+                    Bridge.sDipoBt = true;
+                } else if (c == Bridge.COMPONENT_USB) {
+                    Bridge.sDipoBt = false;
                 }
             }
         });
         mod.hook(cl, "dipo.iap2_listener.disconnected", new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param p) {
-                if (Bridge.dipoIgnoreDisconnect((Integer) p.args[0])) p.setResult(null);
+                int c = (Integer) p.args[0];
+                if (Bridge.dipoIgnoreDisconnect(c)) p.setResult(null);
+                else if (c == Bridge.COMPONENT_BT_CARPLAY || c == Bridge.COMPONENT_USB) Bridge.sDipoBt = false;
             }
         });
         mod.hook(cl, "dipo.iap2_listener.notify", new MethodHook() {
@@ -329,7 +336,24 @@ public final class Dipo {
         });
         reconnectFix(cl);
         firstConnectNotice();
+        usbResetCheck();
         log("bridge: wireless CarPlay Bluetooth bridge in DiPO");
+    }
+
+    /**
+     * DiPO's USB power cycle on a slow wireless CarPlay start (UsbGuard): published for a
+     * car's own mod, which hooks DiPO's resetUSB where its map has that point (the Creta:
+     * projection-extras). Each answer is logged by that mod, with the bridge's state here.
+     */
+    private static void usbResetCheck() {
+        mod.publish("usb_reset", new UsbReset() {
+            @Override
+            public String skipReason() {
+                String why = Bridge.usbResetSkip();
+                log("DiPO: USB reset asked (" + Bridge.usbState() + "): " + (why == null ? "DiPO's own" : "skip"));
+                return why;
+            }
+        });
     }
 
     /**

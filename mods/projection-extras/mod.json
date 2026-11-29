@@ -1,14 +1,14 @@
 {
   "id": "projection-extras",
   "name": "Projection extras",
-  "version": "1.1.13",
+  "version": "1.1.14",
   "hmgapi": ">=1.0.11",
   "authors": [
     "sirishant"
   ],
   "repo": "https://github.com/sirishant/HMG-API",
   "license": "AGPL-3.0",
-  "description": "Android Auto and CarPlay take turns, voice, and the Call, Media, NAV and MAP buttons; TUNE as volume; Android Auto back at car on; CarPlay session and call fixes; a Bluetooth watchdog.",
+  "description": "Android Auto and CarPlay take turns, voice, and the Call, Media, NAV and MAP buttons; TUNE as volume; Android Auto back at car on; CarPlay session and call fixes; a Bluetooth watchdog; no USB power cycle during a wireless CarPlay start.",
   "system": {
     "model": [
       "SU2IEV"
@@ -30,7 +30,8 @@
       "iAP2:",
       "Android Auto:",
       "PhoneProjection:",
-      "Bluetooth"
+      "Bluetooth",
+      "DiPO:"
     ]
   },
   "hooks": {
@@ -84,7 +85,8 @@
       "btsettings.btcm.remove_device": "observe",
       "btsettings.btcm.cancel_connection": "observe",
       "gpm.sensor_source.init": "observe",
-      "gpm.receiver_service.disconnected": "observe"
+      "gpm.receiver_service.disconnected": "observe",
+      "dipo.service.reset_usb": "replace"
     }
   },
   "input": [
