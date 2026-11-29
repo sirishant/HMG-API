@@ -91,6 +91,50 @@ public final class CretaRhdTest {
         t.nextTurn("S " + (s.length() / 2) + " " + s, 0, 33, 0, 0);
     }
 
+    // ---- "head this way": Maps' step as it really comes (road {1 name}, cue {1 text}), the car's heading, the arrow
+
+    /** a step of Maps' type with this road name and cue text (null: left out), in the real message's layout */
+    static void stepSaid(int mapsType, String road, String cue) {
+        String s = ld(1, ld(1, vf(1, mapsType)) + (road == null ? "" : ld(2, ld(1, text(road)))) + (cue == null ? "" : ld(4, ld(1, text(cue)))));
+        t.nextTurn("S " + (s.length() / 2) + " " + s, 0, 33, 0, 0);
+    }
+
+    /** one second of a DEPART step saying this (road and cue, as Maps sends them) at m metres: S, P, the callbacks */
+    static void depart(String say, int m) {
+        stepSaid(DEPART, say, say);
+        second(DEPART, 0, 0, say, m, "" + m, METERS, 5000);
+    }
+
+    static void heading(int deg) throws Exception {
+        java.lang.reflect.Method m = t.display.getClass().getDeclaredMethod("setHeading", int.class, long.class);
+        m.setAccessible(true);
+        m.invoke(t.display, deg, android.os.SystemClock.elapsedRealtime());
+    }
+
+    /** the test's clock forward by ms */
+    static void later(long ms) {
+        h.runTo(android.os.SystemClock.elapsedRealtime() + ms);
+    }
+
+    /** the arrow's angle if the last turn frame is the head-this-way arrow (the car's form), else null; clears the calls */
+    static String arrow() {
+        String f = tbt();
+        if (f == null || !f.startsWith("tbt 2 0 ") || !f.endsWith(" 0.0 0 0 0 0 -1")) return null;
+        return f.split(" ")[3];
+    }
+
+    static int arrows() {
+        int n = 0;
+        for (String l : c.calls) n += l.startsWith("tbt 2 0 ") && l.endsWith(" 0.0 0 0 0 0 -1") ? 1 : 0;
+        return n;
+    }
+
+    static int logged(String part) {
+        int n = 0;
+        for (String l : logs) n += l.contains(part) ? 1 : 0;
+        return n;
+    }
+
     static String lastRemain() {
         return remains.isEmpty() ? null : remains.get(remains.size() - 1);
     }
@@ -517,6 +561,321 @@ public final class CretaRhdTest {
             }
         }
         return -1;
+    }
+
+    /** "Head this way" at a route's start (1.4.2): Maps' "Head <cardinal>" DEPART and the car's heading */
+    static void headChecks() throws Exception {
+        Class<?> k = Class.forName("hmgapi.mods.creta.CretaRhd");
+        java.lang.reflect.Method hb = k.getDeclaredMethod("headBearing", String.class);
+        hb.setAccessible(true);
+        java.lang.reflect.Method hr = k.getDeclaredMethod("headRel", int.class, int.class);
+        hr.setAccessible(true);
+
+        // the cardinal: all eight, any case, more words after it; nothing else
+        String[] eight = {"north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"};
+        for (int i = 0; i < 8; i++) eq(hb.invoke(null, "Head " + eight[i]), i * 45, "Head " + eight[i]);
+        eq(hb.invoke(null, "HEAD WEST"), 270, "upper case");
+        eq(hb.invoke(null, "head NorthWest"), 315, "mixed case");
+        eq(hb.invoke(null, "  Head  south  "), 180, "spaces around");
+        eq(hb.invoke(null, "Head west on Main Rd"), 270, "Head west on ...");
+        eq(hb.invoke(null, "Head northeast toward Ring Rd"), 45, "Head northeast toward ...");
+        eq(hb.invoke(null, "Head north toward Northeast Ave"), 0, "north, not the northeast later on");
+        String[] not = {null, "", "Head", "Head ", "Head up", "Heading west", "Head westward", "Head north-east", "Head west,",
+            "Go west", "Second Rd", "Turn left to head west", "First Rd toward Head west", "Headwest", "Head n"};
+        for (String s : not) eq(hb.invoke(null, s), -1, "not a cardinal: [" + s + "]");
+
+        // the angle: bearing minus heading, clockwise from the nose, on 22.5, wrapping round 360
+        int[][] rels = {{90, 90, 0}, {270, 180, 900}, {90, 180, 2700}, {0, 350, 0}, {0, 349, 0}, {0, 348, 225},
+            {0, 11, 0}, {0, 12, 3375}, {315, 45, 2700}, {45, 315, 900}, {0, 360, 0}, {0, 0, 0}, {270, 104, 1575},
+            {90, 104, 3375}, {90, 167, 2925}, {180, 0, 1800}, {0, 191, 1800}, {0, 192, 1575}, {45, 34, 0}, {45, 33, 225}};
+        for (int[] r : rels) eq(Math.round((Float) hr.invoke(null, r[0], r[1]) * 10), r[2], "rel for bearing " + r[0] + ", heading " + r[1]);
+        for (int b = 0; b < 360; b += 45) {
+            String bad = "";
+            for (int hd = 0; hd <= 360; hd++) {
+                float x = (Float) hr.invoke(null, b, hd);
+                float want = Math.round(((b - hd + 360) % 360) / 22.5f) * 22.5f % 360f;   // the design's formula
+                if (!(x >= 0f && x < 360f && x % 22.5f == 0f && x == want)) bad += " " + hd + ":" + x;
+            }
+            eq(bad, "", "rel for bearing " + b + ", every heading 0-360: on the step, within 0-360, the formula");
+        }
+
+        android.os.SystemClock.virtual = 5000000;
+        speed = Float.NaN;
+
+        // the start: "Head west" with the car facing south: 90 (west is to the right), not mirrored to 270
+        newRoute();
+        heading(180);
+        later(500);
+        depart("Head west", 450);
+        eq(arrow(), "90.0", "Head west, car facing south: the arrow at 90, clockwise from the nose (never mirrored)");
+        eq(logged("head-this-way arrow on, Maps says \"Head west\" (270), car heading 180, arrow 90 (from the nose, clockwise), 450 m"), 1,
+                "one start line: " + logs);
+        depart("Head west", 440);
+        eq(arrow(), "90.0", "sent again with Maps' next second");
+        eq(logged("arrow on"), 1, "still one start line");
+        eq(logged("head-this-way arrow 90 "), 0, "the same angle again: no heading line");
+        // the heading moves: the new angle at once, logged at most once a second, only on a change
+        heading(200);
+        eq(arrow(), "67.5", "heading 200: 67.5 at once");
+        eq(logged("head-this-way arrow 67.5 (car heading 200)"), 1, "the change logged");
+        later(300);
+        heading(205);
+        eq(c.calls.size(), 0, "heading 205: the same angle, nothing sent " + c.calls);
+        later(300);
+        heading(215);
+        eq(arrow(), "45.0", "heading 215: 45");
+        eq(logged("head-this-way arrow 45 "), 0, "within a second of the last line: not logged");
+        later(500);
+        heading(230);
+        eq(c.calls.size(), 0, "heading 230: still 45, nothing");
+        heading(240);
+        eq(arrow(), "22.5", "heading 240: 22.5");
+        eq(logged("head-this-way arrow 22.5 (car heading 240)"), 1, "a second on: logged");
+        // the distance drops 100 m from where it started (450): off, back to the card, not again this step
+        later(1000);
+        heading(90);
+        depart("Head west", 360);
+        eq(arrow(), "180.0", "360 m: still on (90 m driven)");
+        later(1000);
+        heading(90);
+        depart("Head west", 350);
+        String card = tbt();
+        check(card != null && !card.startsWith("tbt 2 0 "), "350 m: off, the card " + card);
+        eq(logged("head-this-way arrow off: the step's distance dropped 100 m (450 -> 350 m)"), 1, "the end logged with why " + logs);
+        later(1000);
+        heading(90);
+        depart("Head west", 340);
+        check(arrow() == null, "not again for this step");
+        heading(100);
+        eq(c.calls.size(), 0, "nor on a heading change " + c.calls);
+        // a reroute: the same DEPART again starts it again
+        t.status(3);
+        t.status(1);
+        later(1000);
+        heading(90);
+        depart("Head west", 600);
+        eq(arrow(), "180.0", "after a reroute: on again");
+        eq(logged("arrow on"), 2, "a second start line");
+        // the next step: off, its own card
+        later(1000);
+        stepSaid(TURN, "Second Rd", "Second Rd");
+        second(TURN, LEFT, 0, "Second Rd", 500, "500", METERS, 5000);
+        frame("the first turn after it: its card", 0x46, 65535, 270, 0, -1);
+        eq(logged("head-this-way arrow off: the step changed"), 1, "the end logged: the step changed");
+        later(1000);
+        heading(180);
+        second(TURN, LEFT, 0, "Second Rd", 490, "490", METERS, 5000);
+        frame("and it stays the card", 0x46, 65535, 270, 0, -1);
+
+        // pointing ahead for 3 s at 10 km/h or more: off
+        newRoute();
+        speed = 20f;
+        heading(265);
+        later(500);
+        depart("Head west", 800);
+        eq(arrow(), "0.0", "pointing ahead");
+        later(1000);
+        heading(265);
+        depart("Head west", 800);
+        eq(arrow(), "0.0", "1 s ahead");
+        later(1000);
+        heading(260);
+        depart("Head west", 800);
+        eq(arrow(), "0.0", "2 s ahead (260: still 0)");
+        later(999);
+        heading(255);   // 15: 22.5, still ahead
+        eq(arrow(), "22.5", "2.999 s: within 22.5 still counts, and the arrow is still on");
+        later(1);
+        heading(255);
+        check(tbt() != null && logged("head-this-way arrow off: on its way, pointing ahead for 3 s at 20 km/h") == 1,
+                "3 s ahead at 20 km/h: off, the card at once " + logs);
+        later(1000);
+        heading(180);
+        depart("Head west", 790);
+        check(arrow() == null, "not again for this step, even turned away");
+        // ahead but slow: stays on; ahead, moving, but turned away in between: the 3 s start over
+        newRoute();
+        speed = 5f;
+        heading(270);
+        later(500);
+        for (int s = 0; s < 6; s++) {
+            heading(270);
+            depart("Head west", 800);
+            later(1000);
+        }
+        eq(arrow(), "0.0", "ahead at 5 km/h for 6 s: still on");
+        speed = 15f;
+        later(600);
+        heading(270);
+        depart("Head west", 800);   // the speed is read at most every 500 ms
+        arrow();
+        later(2000);
+        heading(225);   // 45 off: not ahead
+        eq(arrow(), "45.0", "turned 45 off");
+        later(1500);
+        heading(270);
+        eq(arrow(), "0.0", "ahead again: the count starts over");
+        later(2000);
+        heading(270);
+        depart("Head west", 800);
+        eq(arrow(), "0.0", "2 s since: still on");
+        later(1000);
+        heading(270);
+        depart("Head west", 800);
+        check(arrow() == null, "3 s since: off");
+        speed = Float.NaN;
+        // speed unknown: never "on its way" (only the distance or the step ends it)
+        newRoute();
+        heading(270);
+        later(500);
+        for (int s = 0; s < 5; s++) {
+            depart("Head west", 800);
+            check("0.0".equals(arrow()), "speed unknown, ahead " + s + " s: on");
+            later(1000);
+            heading(270);
+        }
+
+        // the heading's age: 3 s is fresh, more is not; going stale takes it off until fresh again
+        newRoute();
+        heading(0);
+        later(3001);
+        depart("Head east", 500);
+        check(arrow() == null, "a heading 3.001 s old: no arrow");
+        eq(logged("arrow on"), 0, "nor a start line");
+        newRoute();
+        heading(0);
+        later(3000);
+        depart("Head east", 500);
+        eq(arrow(), "90.0", "3 s old: the arrow");
+        later(1000);
+        depart("Head east", 490);
+        check(arrow() == null, "the heading 4 s old: off, the card");
+        eq(logged("head-this-way arrow off: the car's heading is stale"), 1, "logged");
+        heading(90);
+        later(500);
+        depart("Head east", 480);
+        eq(arrow(), "0.0", "fresh again: on again");
+        eq(logged("arrow on"), 2, "with a new start line");
+        later(500);
+        heading(90);
+        depart("Head east", 400);
+        check(arrow() == null, "100 m from the first start (500): off");
+        // a heading never seen: nothing
+        newRoute();
+        depart("Head east", 500);
+        check(arrow() == null, "no heading at all: no arrow");
+
+        // 150 m or more to the first manoeuvre
+        newRoute();
+        heading(0);
+        depart("Head north", 149);
+        check(arrow() == null, "149 m: no arrow");
+        newRoute();
+        heading(0);
+        depart("Head north", 150);
+        eq(arrow(), "0.0", "150 m: the arrow");
+
+        // other steps saying "Head ...", and the cue alone
+        newRoute();
+        heading(0);
+        stepSaid(TURN, "Head west", "Head west");
+        second(TURN, LEFT, 0, "Head west", 500, "500", METERS, 5000);
+        frame("a turn whose road says Head west: its card", 0x46, 65535, 270, 0, -1);
+        newRoute();
+        heading(0);
+        stepSaid(2, "Head west", "Head west");
+        second(2, 0, 0, "Head west", 500, "500", METERS, 5000);
+        check(arrow() == null && logged("arrow on") == 0, "a name change saying Head west: no arrow");
+        newRoute();
+        heading(0);
+        stepSaid(DEPART, "First Rd", "Head southwest");
+        second(DEPART, 0, 0, "First Rd", 500, "500", METERS, 5000);
+        eq(arrow(), "225.0", "DEPART with the cue saying Head southwest: the arrow");
+        newRoute();
+        heading(0);
+        stepSaid(DEPART, "Head south", null);
+        second(DEPART, 0, 0, "Head south", 500, "500", METERS, 5000);
+        eq(arrow(), "180.0", "the road alone: the arrow");
+
+        // road-name starts: exactly as before (the frames of a route with no heading at all)
+        String[] roadStart = new String[2];
+        for (int run = 0; run < 2; run++) {
+            newRoute();
+            if (run == 1) heading(123);
+            later(500);
+            for (int m = 600; m >= 400; m -= 50) {
+                stepSaid(DEPART, "Second Rd", "Second Rd");
+                second(DEPART, 0, 0, "Second Rd", m, "" + m, METERS, 5000);
+                later(1000);
+                if (run == 1) heading(123 + m / 50);
+            }
+            roadStart[run] = c.calls.toString();
+        }
+        eq(roadStart[1], roadStart[0], "a road-name start with a fresh heading: the same frames as without one");
+        check(arrows() == 0 && logged("head-this-way") == 0, "and no arrow, no line");
+        check(roadStart[0].contains("tbt "), "it sent its frames: " + roadStart[0]);
+
+        // a near scene: never starts it, and ends it
+        newRoute();
+        heading(0);
+        later(500);
+        depart("Head east", 200);
+        eq(arrow(), "90.0", "200 m: on");
+        t.display.send(0x46, 270f, 200f, 0, 32, 0);   // a left turn's frame at 200 m: its near scene
+        frame("a turn frame at 200 m: its near scene", 0x0d, 0, 270, 50, 0);
+        eq(logged("head-this-way arrow off: a near scene"), 1, "the end logged");
+        depart("Head east", 200);
+        check(arrow() == null, "not again for this step");
+        newRoute();
+        heading(0);
+        second(TURN, LEFT, 0, "Main", 200, "200", METERS, 5000);
+        c.calls.clear();
+        stepSaid(DEPART, "Head east", "Head east");
+        second(DEPART, 0, 0, "Head east", 200, "200", METERS, 5000);   // AaTurns keeps the last turn's type for a DEPART
+        check(tbt().startsWith("tbt 13 "), "a DEPART step whose frame is a near scene: the scene, no arrow");
+        eq(logged("arrow on"), 0, "never started");
+        // toward the destination: off
+        newRoute();
+        heading(0);
+        depart("Head east", 500);
+        eq(arrow(), "90.0", "on");
+        t.display.send(0x70, 0f, 500f, 0, 32, 0);
+        check(arrow() == null, "a destination frame: not the arrow");
+        eq(logged("head-this-way arrow off: toward the destination"), 1, "logged");
+        // guidance ends while it is on: off (the compass or arrival takes over), a new route starts afresh
+        newRoute();
+        heading(0);
+        depart("Head east", 500);
+        eq(arrow(), "90.0", "on");
+        t.status(2);
+        eq(logged("head-this-way arrow off: guidance ended"), 1, "guidance end logged");
+        check(arrows() == 0, "no arrow after the end: " + c.calls);
+        t.status(1);
+        later(1000);
+        heading(0);
+        depart("Head east", 500);
+        eq(arrow(), "90.0", "the next route's same start: on again");
+        // the session ends
+        java.lang.reflect.Method ended = k.getDeclaredMethod("ended");
+        ended.setAccessible(true);
+        ended.invoke(t.display);
+        eq(logged("head-this-way arrow off: the Android Auto session ended"), 1, "session end logged");
+        heading(45);
+        eq(arrows(), 0, "and no arrow on a heading after it");
+
+        // the bar's trap frame goes to 0 under the arrow (a near scene's bar doesn't stay)
+        newRoute();
+        heading(0);
+        second(TURN, LEFT, 0, "Main", 150, "150", METERS, 5000);
+        eq(traps.get(traps.size() - 1), 40, "near: bar 40");
+        later(1000);
+        heading(0);
+        depart("Head east", 500);
+        eq(arrow(), "90.0", "a reroute's DEPART: on");
+        eq(traps.get(traps.size() - 1), 0, "the bar cleared under it");
+
+        android.os.SystemClock.virtual = -1;
+        speed = Float.NaN;
     }
 
     public static void main(String[] a) throws Exception {
@@ -1190,6 +1549,8 @@ public final class CretaRhdTest {
         t.display.position(200, 900);
         t.display.send(0x43, 90f, 200f, 0, 32, 0);
         eq(remains.size(), 0, "CarPlay: nothing beside the lanes");
+
+        headChecks();
 
         // ---- replays of logged drives: Maps' messages and the car's speed, as they came
         replayChecks();

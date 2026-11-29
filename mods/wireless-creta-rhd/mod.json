@@ -8,7 +8,7 @@
   ],
   "repo": "https://github.com/sirishant/HMG-API",
   "license": "AGPL-3.0",
-  "description": "Creta Electric India only. Android Auto and CarPlay turns on the cluster: near scenes timed by speed, bar, roundabouts, arrival, the distance beside the lanes. The car's compass for Android Auto while slow.",
+  "description": "Creta Electric India only. Android Auto and CarPlay turns on the cluster: near scenes timed by speed, bar, roundabouts, arrival, the distance beside the lanes, a head-this-way arrow when Maps starts with \"Head <direction>\". The car's compass for Android Auto while slow.",
   "system": {
     "model": [
       "SU2IEV"

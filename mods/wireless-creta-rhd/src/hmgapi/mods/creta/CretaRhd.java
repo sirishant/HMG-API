@@ -202,6 +202,23 @@ final class CretaRhd implements TurnDisplay {
     private static final int UNIT_NONE = 0x0f;
     private static final float COMPASS_STEP = 22.5f;
 
+    // "Head this way" at a route's start (1.4.2). Maps' first step is DEPART (1) and in about a quarter of the
+    // logged starts its road and cue text are "Head <cardinal>" (all eight seen, only that exact form, in the
+    // drive logs up to 29 Nov); there is no bearing anywhere else. The car's own navigation starts a route with type 0x02 (its
+    // head-for-the-route arrow), distance 0 and a direction relative to the car's nose, clockwise, on the 22.5
+    // step, sent when it changes (drive1, 31 Oct, heading against direction; which way 90 points on 0x02 is a
+    // guess the drive1 numbers support, until a parked test). Here: the cardinal's bearing minus the car's
+    // heading, while the heading is fresh, from 150 m or more to the first manoeuvre, never during a near scene
+    // or toward the destination. Not mirrored: it's a direction from the nose, not a traffic-side picture. It
+    // ends when the step changes, when the arrow has pointed ahead (within 22.5) for 3 s at 10 km/h or more,
+    // or once the step's distance has dropped 100 m since it started (the guesses of CLUSTER-IDEAS Idea 2);
+    // then the far card as before. A reroute lets it start again. A stale heading takes it off until fresh.
+    static final int TYPE_HEAD = 0x02, MANEUVER_DEPART = 1;
+    static final long HEAD_HEADING_FRESH_MS = 3000, HEAD_AHEAD_MS = 3000, HEAD_LOG_MS = 1000;
+    static final int HEAD_MIN_M = 150, HEAD_DRIVEN_M = 100;
+    static final float HEAD_AHEAD_DEG = 22.5f, HEAD_MOVING_KMH = 10f;
+    private static final String[] CARDINALS = {"north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"};
+
     private final Cluster cluster;
     private final Handler handler;
     private final CarSide car;
@@ -251,6 +268,15 @@ final class CretaRhd implements TurnDisplay {
     /** the distance beside the lanes as last sent (null: cleared, or nothing sent) */
     private int[] remainSent;
     private boolean remainSaid;
+    /** "head this way": this step's cardinal bearing (-1: not a "Head <cardinal>" start) and its text */
+    private int headBearing = -1;
+    private String headText;
+    /** the arrow on now; done for this step (it ended); the step's distance when it first started (-1: not yet) */
+    private boolean headOn, headDone;
+    private int headFirstM = -1;
+    /** the angle last sent (-1: none), since when it has pointed ahead while moving (-1: not), the last heading log */
+    private float headRel = -1f;
+    private long headAheadAt = -1, headLogAt = Long.MIN_VALUE / 2;
 
     CretaRhd(Context context, Cluster cluster, Handler handler, CarSide car) {
         this.context = context;
@@ -340,6 +366,13 @@ final class CretaRhd implements TurnDisplay {
         // for its distance too. No glide across a step.
         byte[] road = field(step, 0, step.length, 2);
         String key = java.util.Arrays.toString(man) + "|" + (road == null ? "" : java.util.Arrays.toString(road));
+        int t = varintField(man, 1);
+        if (!key.equals(stepKey)) {
+            headEnd("the step changed", false);
+            headDone = false;
+            headFirstM = -1;
+        }
+        headStep(t, step);
         if (!key.equals(stepKey) || e3Value < 0) {
             if (stepKey != null || e3Value < 0) {
                 staleDistance = true;
@@ -347,7 +380,6 @@ final class CretaRhd implements TurnDisplay {
             }
             stepKey = key;
         }
-        int t = varintField(man, 1);
         destType = t == STEP_DEST_LEFT ? TYPE_DEST_LEFT : t == STEP_DEST_RIGHT ? TYPE_DEST_RIGHT : TYPE_DEST;
     }
 
@@ -442,8 +474,159 @@ final class CretaRhd implements TurnDisplay {
             public void run() {
                 lanesOn = false;
                 clearRemain();
+                headEnd("the Android Auto session ended", false);
             }
         });
+    }
+
+    // ---- "head this way" at a route's start
+
+    private static final java.nio.charset.Charset UTF8 = java.nio.charset.Charset.forName("UTF-8");
+
+    /**
+     * The bearing (0, 45 .. 315, clockwise from north) of Maps' "Head <cardinal>", any case, English, the eight
+     * cardinals only; more words may follow ("Head west on ...", "Head west toward ..."). Anything else: -1.
+     */
+    static int headBearing(String text) {
+        if (text == null) return -1;
+        String s = text.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!s.startsWith("head ")) return -1;
+        s = s.substring(5).trim();
+        int end = 0;
+        while (end < s.length() && !Character.isWhitespace(s.charAt(end))) end++;
+        String w = s.substring(0, end);
+        for (int i = 0; i < CARDINALS.length; i++) {
+            if (CARDINALS[i].equals(w)) return i * 45;
+        }
+        return -1;
+    }
+
+    /** The arrow's angle: the bearing from the car's nose, clockwise, on the cluster's 22.5 step (0 <= rel < 360). */
+    static float headRel(int bearing, int heading) {
+        int d = ((bearing - heading) % 360 + 360) % 360;
+        return Math.round(d / COMPASS_STEP) * COMPASS_STEP % 360f;
+    }
+
+    private static String deg(float d) {
+        return d == (int) d ? String.valueOf((int) d) : String.valueOf(d);
+    }
+
+    /** A step came: whether it is a DEPART whose road (field 2, its field 1) or cue (field 4, its field 1) says "Head <cardinal>". */
+    private void headStep(int maneuver, byte[] step) {
+        int b = -1;
+        String said = null;
+        if (maneuver == MANEUVER_DEPART) {
+            for (int f = 2; f <= 4 && b < 0; f += 2) {
+                byte[] o = field(step, 0, step.length, f);
+                byte[] tx = o == null ? null : field(o, 0, o.length, 1);
+                String s = tx == null ? null : new String(tx, UTF8);
+                b = headBearing(s);
+                if (b >= 0) said = s.trim();
+            }
+        }
+        if (b < 0) headEnd("the step changed", false);
+        headBearing = b;
+        headText = said;
+    }
+
+    /**
+     * In render: starts or ends the arrow, and sends it in place of the card while it is on (true). The start
+     * needs a "Head <cardinal>" step, a fresh heading, this step's own distance at HEAD_MIN_M or more, and no
+     * near scene or destination.
+     */
+    private boolean head(int type, boolean nr, long n) {
+        if (headBearing < 0 || headDone) return false;
+        boolean headingOk = headingDeg >= 0 && n - headingAt <= HEAD_HEADING_FRESH_MS;
+        boolean dest = dest(type) || type == TYPE_ARRIVED || toDest;
+        if (!headOn) {
+            if (nr || dest || !headingOk || !fresh() || exactM < HEAD_MIN_M) return false;
+            if (headFirstM >= 0 && exactM <= headFirstM - HEAD_DRIVEN_M) {
+                headDone = true;   // back after a stale heading, but already 100 m on
+                return false;
+            }
+            headOn = true;
+            if (headFirstM < 0) headFirstM = exactM;
+            headRel = -1f;
+            headAheadAt = -1;
+            if (car != null) car.log("Creta cluster display: head-this-way arrow on, Maps says \"" + headText + "\" (" + headBearing
+                    + "), car heading " + headingDeg + ", arrow " + deg(headRel(headBearing, headingDeg)) + " (from the nose, clockwise), "
+                    + exactM + " m to the first manoeuvre");
+        } else {
+            if (nr) {
+                headEnd("a near scene", true);
+                return false;
+            }
+            if (dest) {
+                headEnd("toward the destination", true);
+                return false;
+            }
+            if (!headingOk) {
+                headEnd("the car's heading is stale (back when it's fresh)", false);
+                return false;
+            }
+            if (headFirstM < 0 && exactM >= 0) headFirstM = exactM;   // after a reroute: counted from here
+            if (headFirstM >= 0 && exactM >= 0 && exactM <= headFirstM - HEAD_DRIVEN_M) {
+                headEnd("the step's distance dropped " + HEAD_DRIVEN_M + " m (" + headFirstM + " -> " + exactM + " m)", true);
+                return false;
+            }
+        }
+        if (headAhead(n)) return false;
+        headSend(n);
+        return true;
+    }
+
+    /** Pointing ahead (within HEAD_AHEAD_DEG) for HEAD_AHEAD_MS at HEAD_MOVING_KMH or more: it ends (true). */
+    private boolean headAhead(long n) {
+        float rel = headRel(headBearing, headingDeg);
+        float v = speedKmh(n);
+        if (Math.min(rel, 360f - rel) > HEAD_AHEAD_DEG || !(v >= HEAD_MOVING_KMH)) {
+            headAheadAt = -1;
+            return false;
+        }
+        if (headAheadAt < 0) headAheadAt = n;
+        if (n - headAheadAt < HEAD_AHEAD_MS) return false;
+        headEnd("on its way, pointing ahead for " + HEAD_AHEAD_MS / 1000 + " s at " + Math.round(v) + " km/h", true);
+        return true;
+    }
+
+    /** The arrow frame, the car's own form: type 0x02, distance 0, no bar; the angle as it is (never mirrored). */
+    private void headSend(long n) {
+        float rel = headRel(headBearing, headingDeg);
+        if (headRel >= 0f && rel != headRel && n - headLogAt >= HEAD_LOG_MS) {
+            headLogAt = n;
+            if (car != null) car.log("Creta cluster display: head-this-way arrow " + deg(rel) + " (car heading " + headingDeg + ")");
+        }
+        headRel = rel;
+        cluster.tbtInfo(TYPE_HEAD, 0, rel, 0f, 0, 0, 0, 0, BAR_OFF);
+        sentNear = false;
+        sentStep = stepKey;
+        sentDistance = lastDistance;
+        sentUnit = lastUnit;
+        sentLevel = 0;
+        remain(false);
+        int t = trapBar(TYPE_HEAD, 0, BAR_OFF, false, n);
+        if (t >= 0 && car != null) car.bar(t);
+        stopGlide();
+    }
+
+    /** The car's heading moved: a new angle goes out at once, or the arrow ends and the card comes back. */
+    private void headHeading(long n) {
+        if (!headOn) return;
+        if (headAhead(n)) {
+            if (lastType >= 0 && !staleDistance) render(n, false);
+            return;
+        }
+        if (headRel(headBearing, headingDeg) != headRel) headSend(n);
+    }
+
+    /** The arrow off, logged with why (done: not again for this step). */
+    private void headEnd(String why, boolean done) {
+        if (done) headDone = true;
+        if (!headOn) return;
+        headOn = false;
+        headRel = -1f;
+        headAheadAt = -1;
+        if (car != null) car.log("Creta cluster display: head-this-way arrow off: " + why);
     }
 
     /** AaTurns's own lanes (EV6 layout) never go out: the step's own are sent above. */
@@ -758,6 +941,7 @@ final class CretaRhd implements TurnDisplay {
             direction = 0f;
         }
         boolean nr = near(type, n);
+        if (!glide && head(type, nr, n)) return;   // "head this way" in place of the card
         float d = direction(type, direction, nr);
         int out = nearType(type, nr);
         int err = barErr(out, lastBarErr, nr);
@@ -844,6 +1028,9 @@ final class CretaRhd implements TurnDisplay {
             return;
         }
         stopGlide();
+        // a reroute: Maps' new first step may be a DEPART again (even the same one), and may start the arrow again
+        headDone = false;
+        headFirstM = -1;
         if (rerouting || !fresh()) return;   // not guiding: not ours to touch
         rerouting = true;
         final int id = ++rerouteId;
@@ -874,21 +1061,31 @@ final class CretaRhd implements TurnDisplay {
         sentLevel = -1;
         release();
         stopGlide();
+        headEnd("guidance ended", false);
+        headBearing = -1;
+        headDone = false;
+        headFirstM = -1;
         if (staleWaiting) {
             staleWaiting = false;
             handler.removeCallbacks(staleTimeout);
         }
     }
 
-    // ---- compass after guidance: the car's heading only, never the phone's
+    // ---- compass after guidance (and the head-this-way arrow): the car's heading only, never the phone's
 
     private void watchHeading() {
         if (headingReceiver != null || context == null) return;
         BroadcastReceiver r = new BroadcastReceiver() {
             @Override
             public void onReceive(Context c, Intent i) {
-                int d = i.getIntExtra(NAVI_HEADING_EXTRA, -1);
-                if (d >= 0 && d <= 360) setHeading(d, now());
+                final int d = i.getIntExtra(NAVI_HEADING_EXTRA, -1);
+                if (d < 0 || d > 360) return;
+                handler.post(new Runnable() {   // to the display's thread: the arrow may follow it
+                    @Override
+                    public void run() {
+                        setHeading(d, now());
+                    }
+                });
             }
         };
         try {
@@ -902,6 +1099,7 @@ final class CretaRhd implements TurnDisplay {
     void setHeading(int degrees, long nowMs) {
         headingDeg = degrees;
         headingAt = nowMs;
+        headHeading(nowMs);
     }
 
     /** Mirrored (the car sends 90 for a heading of 270), on the step of the car's own frames. */

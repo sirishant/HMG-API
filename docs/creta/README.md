@@ -62,7 +62,10 @@ phones, and Android Auto no longer drops while it waits (1.1.13).
 compass), so Google Maps points the right way while parked or pulling out (1.4.1); from 1.4.2 only
 up to walking pace (paused above 15 km/h, back at 10 km/h), where the phone's GPS takes over. 1.4.2
 also shows the distance to the turn beside Android Auto's lane picture on the cluster, as the car's
-own navigation does.
+own navigation does, and, when Google Maps starts a route with "Head west" (or another of the eight
+directions), an arrow on the cluster pointing that way from the car's nose, as the car's own
+navigation does at a route's start, until the car is on its way (a guess at the arrow's convention
+until a parked test).
 
 With **Wireless CarPlay + Android Auto** 2.5.7, **Projection extras** 1.1.14 and HMG-API's map with
 DiPO's USB reset (`dipo.service.reset_usb`), a slow wireless CarPlay start no longer power-cycles the
