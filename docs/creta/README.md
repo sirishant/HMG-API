@@ -79,6 +79,11 @@ used to come on as soon as it did. Once on, they stay until the turn is done, th
 scene, also when the car slows down; lanes Maps adds later come on at once. The distance beside them
 is always in metres, and the two always come and go together.
 
+From 1.4.4 the compass dead band holds a change only while the car's heading is near the sector
+boundary. With the heading still well inside the shown sector (more than 4 degrees before the boundary) the
+car navigation, which runs about a second ahead of the broadcast heading, has simply moved first, and its
+change goes through at once (1.4.3 held such changes 1.2-7.6 s on the 30 Nov drive).
+
 With **Wireless CarPlay + Android Auto** 2.5.7, **Projection extras** 1.1.14 and HMG-API's map with
 DiPO's USB reset (`dipo.service.reset_usb`), a slow wireless CarPlay start no longer power-cycles the
 USB port: a USB drive stays mounted and the car's media player doesn't start on its videos. A wired

@@ -101,6 +101,32 @@ public final class CompassBandTest {
         check(!CompassBand.isCompass(new Object[] {13, 0, 90f, 120f, 0, 0, 0, 30, 0}) && !CompassBand.isCompass(null)
                 && !CompassBand.isCompass(new Object[] {8, 0}), "anything else isn't");
 
+        // ---- the navigation ahead of the broadcast heading (Creta 30 Nov): our heading well inside the shown sector
+        on112();
+        head(244);   // cluster 116: 3.5 from 112.5's centre, 7.75 before the boundary
+        eq(nav(135f), 135f, "heading well inside the shown sector: the navigation is ahead, at once");
+        check(!b.pending() && b.shown() == 135f, "shown, nothing held");
+        on112();
+        head(241);   // cluster 119: 6.5 from the centre, 4.75 before the boundary
+        eq(nav(135f), 135f, "4.75 before the boundary: at once");
+        on112();
+        head(252);   // cluster 108: the other side of the centre
+        eq(nav(135f), 135f, "heading on the far side of the centre: at once");
+        on112();     // cluster 120: 7.5 from the centre, 3.75 before the boundary: inside the band
+        eq(nav(135f), 112.5f, "3.75 before the boundary: held as before");
+        on112();
+        head(244);
+        eq(nav(135f), 135f, "ahead once");
+        later(5000);
+        head(226);   // cluster 134: 1 from 135's centre (3.6 deg/s: not a turn)
+        later(1000);
+        head(226);
+        eq(nav(157.5f), 157.5f, "ahead twice");
+        later(CompassBand.SUMMARY_MS);
+        head(226);
+        nav(157.5f);
+        eq(logged("0 turning, 0 with no fresh heading, 2 navigation ahead)"), 1, "the summary counts them as navigation ahead");
+
         // ---- hold and release
         on112();
         head(238);   // cluster 122: 1.75 before the boundary (the broadcast lags the navigation)
@@ -210,7 +236,7 @@ public final class CompassBandTest {
         head(254);   // cluster 106: past the band (8 deg/s: not a turn)
         eq(nav(112.5f), 112.5f, "112.5, the heading past the band: through");
         later(2000);
-        head(252);   // cluster 108, inside 112.5's sector (1 deg/s)
+        head(238);   // cluster 122, inside 112.5's sector, in the band (8 deg/s: not a turn)
         eq(nav(135f), 135f, "the second change the same way within 3 s: at once");
         fresh();
         head(262);
@@ -220,7 +246,7 @@ public final class CompassBandTest {
         head(254);
         nav(112.5f);
         later(3100);
-        head(252);
+        head(238);   // cluster 122, in the band (5 deg/s)
         eq(nav(135f), 112.5f, "after 3 s: held again");
 
         // a turn while held lets it go
@@ -327,7 +353,7 @@ public final class CompassBandTest {
         eq(lines.size(), 2, "a second later: the next line");
         later(5 * 60 * 1000L);
         head(238);
-        eq(logged("Creta compass, last 5 min: 6 changes held (0 shown late, 5 went back unshown), 0 at once (0 jumps, 0 turning, 0 with no fresh heading), 9 lines not logged"),
+        eq(logged("Creta compass, last 5 min: 6 changes held (0 shown late, 5 went back unshown), 0 at once (0 jumps, 0 turning, 0 with no fresh heading, 0 navigation ahead), 9 lines not logged"),
                 1, "the summary: " + lines.get(lines.size() - 1));
         later(5 * 60 * 1000L);
         head(238);

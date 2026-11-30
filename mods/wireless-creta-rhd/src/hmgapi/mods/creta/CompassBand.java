@@ -75,7 +75,7 @@ final class CompassBand {
     private float rate;
     /** for the summary: since summaryAt */
     private long summaryAt = Long.MIN_VALUE;
-    private int held, released, back, passed, jumps, turning, stale, skipped;
+    private int held, released, back, passed, jumps, turning, stale, ahead, skipped;
     private long lateMs, lateMaxMs;
     private long logAt = Long.MIN_VALUE / 2;
 
@@ -203,6 +203,12 @@ final class CompassBand {
             turning++;
         } else if (Math.abs(diff(mirror(heading), shown)) >= releaseDeg) {
             why = "heading";
+        } else if (Math.abs(diff(mirror(heading), shown)) <= HALF - holdDeg) {
+            // our heading still well inside the shown sector: no boundary dither, the navigation (about
+            // 1 s ahead of the broadcast heading) has moved on first (Creta 30 Nov: held 1.2-7.6 s with
+            // the heading 8-12 degrees before the boundary)
+            why = "ahead";
+            ahead++;
         }
         if (why != null) {
             pending = false;
@@ -323,8 +329,8 @@ final class CompassBand {
         out.log("Creta compass, last 5 min: " + held + " changes held (" + released + " shown late, "
                 + (released > 0 ? "average " + secs(lateMs / released) + " s, longest " + secs(lateMaxMs) + " s; " : "")
                 + back + " went back unshown), " + passed + " at once (" + jumps + " jumps, " + turning + " turning, "
-                + stale + " with no fresh heading)" + (skipped > 0 ? ", " + skipped + " lines not logged" : ""));
-        held = released = back = passed = jumps = turning = stale = skipped = 0;
+                + stale + " with no fresh heading, " + ahead + " navigation ahead)" + (skipped > 0 ? ", " + skipped + " lines not logged" : ""));
+        held = released = back = passed = jumps = turning = stale = ahead = skipped = 0;
         lateMs = lateMaxMs = 0;
     }
 

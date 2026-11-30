@@ -134,6 +134,8 @@ C = {
 B = {
     "band: no hold": [("} else if (Math.abs(diff(mirror(heading), shown)) >= releaseDeg) {", "} else if (true) {")],
     "band: a jump of 2 held": [("if (steps != 1) {", "if (steps > 2) {")],
+    "band: ahead held (navigation ahead of the heading not passed)": [("<= HALF - holdDeg) {", "< 0f) {")],
+    "band: ahead too wide (holds nothing near the boundary)": [("<= HALF - holdDeg) {", "<= HALF + holdDeg) {")],
     "band: a stale heading held": [("boolean fresh = heading >= 0 && now - headingAt <= HEADING_FRESH_MS;", "boolean fresh = heading >= 0;")],
     "band: 3 s old is stale": [("boolean fresh = heading >= 0 && now - headingAt <= HEADING_FRESH_MS;", "boolean fresh = heading >= 0 && now - headingAt < HEADING_FRESH_MS;")],
     "band: a turn held": [("} else if ((turnDegS > 0 && rate >= turnDegS) || pair) {", "} else if (pair) {")],
