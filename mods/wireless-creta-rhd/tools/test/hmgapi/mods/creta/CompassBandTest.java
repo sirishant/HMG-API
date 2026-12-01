@@ -112,6 +112,12 @@ public final class CompassBandTest {
         on112();
         head(252);   // cluster 108: the other side of the centre
         eq(nav(135f), 135f, "heading on the far side of the centre: at once");
+        on112();
+        head(255);   // cluster 105: 7.5 on the far side of the centre, 18.75 before the boundary (Creta 30 Nov 20:23)
+        eq(nav(135f), 135f, "7.5 on the far side of the centre: the navigation is ahead, at once");
+        on112();
+        head(255);   // the change the other way (to 90): cluster 105 is 3.75 from that boundary, in the band
+        eq(nav(90f), 112.5f, "towards 90, 3.75 before that boundary: held");
         on112();     // cluster 120: 7.5 from the centre, 3.75 before the boundary: inside the band
         eq(nav(135f), 112.5f, "3.75 before the boundary: held as before");
         on112();

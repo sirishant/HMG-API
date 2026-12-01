@@ -136,6 +136,8 @@ B = {
     "band: a jump of 2 held": [("if (steps != 1) {", "if (steps > 2) {")],
     "band: ahead held (navigation ahead of the heading not passed)": [("<= HALF - holdDeg) {", "< 0f) {")],
     "band: ahead too wide (holds nothing near the boundary)": [("<= HALF - holdDeg) {", "<= HALF + holdDeg) {")],
+    "band: ahead by distance from the centre (1.4.4's rule)": [("diff(mirror(heading), shown) * (diff(d, shown) > 0 ? 1 : -1) <= HALF - holdDeg", "Math.abs(diff(mirror(heading), shown)) <= HALF - holdDeg")],
+    "band: ahead ignores the change's direction": [("(diff(d, shown) > 0 ? 1 : -1)", "1")],
     "band: a stale heading held": [("boolean fresh = heading >= 0 && now - headingAt <= HEADING_FRESH_MS;", "boolean fresh = heading >= 0;")],
     "band: 3 s old is stale": [("boolean fresh = heading >= 0 && now - headingAt <= HEADING_FRESH_MS;", "boolean fresh = heading >= 0 && now - headingAt < HEADING_FRESH_MS;")],
     "band: a turn held": [("} else if ((turnDegS > 0 && rate >= turnDegS) || pair) {", "} else if (pair) {")],

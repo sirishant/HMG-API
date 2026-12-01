@@ -82,7 +82,9 @@ is always in metres, and the two always come and go together.
 From 1.4.4 the compass dead band holds a change only while the car's heading is near the sector
 boundary. With the heading still well inside the shown sector (more than 4 degrees before the boundary) the
 car navigation, which runs about a second ahead of the broadcast heading, has simply moved first, and its
-change goes through at once (1.4.3 held such changes 1.2-7.6 s on the 30 Nov drive).
+change goes through at once (1.4.3 held such changes 1.2-7.6 s on the 30 Nov drive). 1.4.5 measures that towards the new
+sector, so a heading on the far side of the shown sector's centre counts too (1.4.4 still held one such change
+for 1.1 s on 30 Nov at 20:23).
 
 With **Wireless CarPlay + Android Auto** 2.5.7, **Projection extras** 1.1.14 and HMG-API's map with
 DiPO's USB reset (`dipo.service.reset_usb`), a slow wireless CarPlay start no longer power-cycles the

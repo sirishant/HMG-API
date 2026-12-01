@@ -203,8 +203,9 @@ final class CompassBand {
             turning++;
         } else if (Math.abs(diff(mirror(heading), shown)) >= releaseDeg) {
             why = "heading";
-        } else if (Math.abs(diff(mirror(heading), shown)) <= HALF - holdDeg) {
-            // our heading still well inside the shown sector: no boundary dither, the navigation (about
+        } else if (diff(mirror(heading), shown) * (diff(d, shown) > 0 ? 1 : -1) <= HALF - holdDeg) {
+            // our heading more than HOLD_DEG before the boundary towards the new sector (also anywhere on the
+            // far side of the shown sector's centre, 1.4.5): no boundary dither, the navigation (about
             // 1 s ahead of the broadcast heading) has moved on first (Creta 30 Nov: held 1.2-7.6 s with
             // the heading 8-12 degrees before the boundary)
             why = "ahead";
