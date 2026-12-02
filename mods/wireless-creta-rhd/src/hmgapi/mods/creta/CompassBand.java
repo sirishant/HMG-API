@@ -37,6 +37,14 @@ final class CompassBand {
         /** our own compass frame (type 8) with this direction, in the navigation's form */
         void send(float direction);
 
+        /**
+         * May our own frame go to the cluster now (no phone guiding, no arrival screen, the mod on)?
+         * Asked only while a change is held, before it is let through: if not, the held change is
+         * dropped without a line (1.4.6; the navigation sends no frames while a phone guides, so
+         * nothing else would clear it, and a release then logged a hold that never showed).
+         */
+        boolean shows();
+
         void log(String line);
     }
 
@@ -75,7 +83,7 @@ final class CompassBand {
     private float rate;
     /** for the summary: since summaryAt */
     private long summaryAt = Long.MIN_VALUE;
-    private int held, released, back, passed, jumps, turning, stale, ahead, skipped;
+    private int held, released, back, passed, jumps, turning, stale, ahead, skipped, dropped;
     private long lateMs, lateMaxMs;
     private long logAt = Long.MIN_VALUE / 2;
 
@@ -242,11 +250,12 @@ final class CompassBand {
 
     /** the car's heading, as it comes (whole degrees, clockwise from north); may send the held change */
     void heading(int degrees, long now) {
-        float send = headingAt(degrees, now);
+        boolean shows = !pending() || out.shows();   // asked outside the lock (binder calls)
+        float send = headingAt(degrees, now, shows);
         if (send >= 0) out.send(send);
     }
 
-    private synchronized float headingAt(int degrees, long now) {
+    private synchronized float headingAt(int degrees, long now, boolean shows) {
         if (degrees < 0 || degrees > 360) return -1f;
         if (heading >= 0 && now > headingAt && now - headingAt <= HEADING_FRESH_MS) {
             rate = Math.abs(diff(degrees, heading)) * 1000f / Math.max(RATE_MIN_MS, now - headingAt);
@@ -257,6 +266,7 @@ final class CompassBand {
         headingAt = now;
         summary(now);
         if (!pending) return -1f;
+        if (!shows) return drop();
         if (turnDegS > 0 && rate >= turnDegS) return release(now, "turning, " + Math.round(rate) + " deg/s");
         float past = toward(mirror(degrees));
         if (past >= releaseDeg) return release(now, boundary(mirror(degrees)));
@@ -282,13 +292,15 @@ final class CompassBand {
 
     /** a timer while a change is held (CretaMod, each second): a heading gone stale lets it through */
     void tick(long now) {
-        float send = tickAt(now);
+        boolean shows = !pending() || out.shows();
+        float send = tickAt(now, shows);
         if (send >= 0) out.send(send);
     }
 
-    private synchronized float tickAt(long now) {
+    private synchronized float tickAt(long now, boolean shows) {
         summary(now);
         if (!pending) return -1f;
+        if (!shows) return drop();
         if (now - headingAt > HEADING_FRESH_MS) return release(now, "the car's heading is stale");
         return held(now);
     }
@@ -302,6 +314,13 @@ final class CompassBand {
         lateMaxMs = Math.max(lateMaxMs, ms);
         say(now, "Creta compass: " + deg(navi) + " after " + secs(ms) + " s held (car heading " + heading + ", " + why + ")");
         return navi;
+    }
+
+    /** the cluster shows something else now (a phone guiding): the held change goes, with no line (counted in the summary) */
+    private float drop() {
+        off();
+        dropped++;
+        return -1f;
     }
 
     synchronized boolean pending() {
@@ -330,8 +349,10 @@ final class CompassBand {
         out.log("Creta compass, last 5 min: " + held + " changes held (" + released + " shown late, "
                 + (released > 0 ? "average " + secs(lateMs / released) + " s, longest " + secs(lateMaxMs) + " s; " : "")
                 + back + " went back unshown), " + passed + " at once (" + jumps + " jumps, " + turning + " turning, "
-                + stale + " with no fresh heading, " + ahead + " navigation ahead)" + (skipped > 0 ? ", " + skipped + " lines not logged" : ""));
-        held = released = back = passed = jumps = turning = stale = ahead = skipped = 0;
+                + stale + " with no fresh heading, " + ahead + " navigation ahead)"
+                + (dropped > 0 ? ", " + dropped + " dropped (the cluster showed something else)" : "")
+                + (skipped > 0 ? ", " + skipped + " lines not logged" : ""));
+        held = released = back = passed = jumps = turning = stale = ahead = skipped = dropped = 0;
         lateMs = lateMaxMs = 0;
     }
 

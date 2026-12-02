@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.location.Location;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Parcel;
@@ -14,6 +15,7 @@ import android.os.SystemClock;
 
 import hmgapi.hook.Car;
 import hmgapi.hook.Cluster;
+import hmgapi.hook.Hooks;
 import hmgapi.hook.LoadedApp;
 import hmgapi.hook.MethodHook;
 import hmgapi.hook.ModContext;
@@ -90,6 +92,8 @@ public final class CretaMod extends ModEntry {
     static final String NAVI_TYPE_EXTRA = "com.hkmc.telematics.gis.extra.TYPE";
     static final String NAVI_HDOP_EXTRA = "com.hkmc.telematics.gis.extra.HDOP";
     private static AaCompass.Coordinator compass;
+    /** the car's heading as the GPS location's bearing while slow (1.4.6), null if stock's method isn't there */
+    private static AaLocation location;
     private static boolean compassListening;
 
     /**
@@ -119,11 +123,14 @@ public final class CretaMod extends ModEntry {
             }
         });
         compass = c;
+        if (GPM.equals(app.processName)) aaLocation(mod, app);
         if (GPM.equals(app.processName)) listenHeading(mod, app.context);
         mod.hook(app.classLoader, "gpm.sensor_source.init", new MethodHook() {
             @Override
             protected void afterHookedMethod(Param p) {
                 if (!Boolean.TRUE.equals(p.getResult()) || p.thisObject == null) return;
+                AaLocation l = location;
+                if (l != null) l.start();
                 try {
                     listenHeading(mod, app.context);
                     final Object source = p.thisObject;
@@ -144,6 +151,8 @@ public final class CretaMod extends ModEntry {
             @Override
             protected void beforeHookedMethod(Param p) {
                 c.stop();
+                AaLocation l = location;
+                if (l != null) l.end(SystemClock.elapsedRealtime());
                 CretaRhd d = display;
                 display = null;
                 if (d != null) d.ended();   // the distance beside the lanes, if the guidance end didn't clear it
@@ -163,6 +172,8 @@ public final class CretaMod extends ModEntry {
             ctx.registerReceiver(new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context x, Intent i) {
+                    AaLocation l = location;
+                    if (l != null) l.onHeading(i.getIntExtra(NAVI_HEADING_EXTRA, -1), SystemClock.elapsedRealtime());
                     float b = AaCompass.bearingOf(i.getIntExtra(NAVI_HEADING_EXTRA, -1));
                     if (!Float.isNaN(b)) c.onHeading(b, i.getIntExtra(NAVI_TYPE_EXTRA, -1), i.getIntExtra(NAVI_HDOP_EXTRA, -1));
                 }
@@ -170,6 +181,70 @@ public final class CretaMod extends ModEntry {
             compassListening = true;
         } catch (Throwable t) {
             mod.error("Android Auto compass: the car's heading", t);
+        }
+    }
+
+    /**
+     * In GPM's process: stock's SensorSource.reportLocation(Location), hooked by name (AaLocation:
+     * no hook point for it, the hook map ships in HMG-API's core). While the car is slow with a
+     * fresh heading, the method gets a copy of the location whose bearing is the car's heading
+     * (the original stays as it was). Not there: one line, nothing hooked.
+     */
+    private static void aaLocation(final ModContext mod, LoadedApp app) {
+        try {
+            Method m = null;
+            try {
+                m = AaLocation.find(Hooks.findClass(AaLocation.SENSOR_SOURCE, app.classLoader), Location.class);
+            } catch (Throwable t) {
+                // no SensorSource: as no method
+            }
+            if (m == null) {
+                mod.log(AaLocation.MISSING);
+                return;
+            }
+            final AaLocation l = new AaLocation(new AaLocation.Log() {
+                @Override
+                public void log(String line) {
+                    mod.log(line);
+                }
+            });
+            final Speed speed = new Speed(mod, "Android Auto location");
+            final AaLocation.RearView rearView = new AaLocation.RearView();
+            Hooks.findAndHookMethod(m.getDeclaringClass(), AaLocation.METHOD, Location.class, new MethodHook() {
+                private boolean failed, rearFailed;
+
+                @Override
+                protected void beforeHookedMethod(final Param p) {
+                    if (!mod.enabled() || p.args == null || !(p.args[0] instanceof Location)) return;
+                    try {
+                        Location in = (Location) p.args[0];
+                        final Object source = p.thisObject;
+                        float b = l.bearing(in.hasBearing(), in.getBearing(), speed.read(), new AaLocation.Rear() {
+                            @Override
+                            public int state() {
+                                int s = rearView.state(source);
+                                if (s < 0 && !rearFailed && rearView.error != null) {
+                                    rearFailed = true;
+                                    mod.error("Android Auto location: the rear camera's state", rearView.error);
+                                }
+                                return s;
+                            }
+                        }, SystemClock.elapsedRealtime());
+                        if (Float.isNaN(b)) return;
+                        Location out = new Location(in);
+                        out.setBearing(b);
+                        p.args[0] = out;
+                    } catch (Throwable t) {
+                        if (!failed) mod.error("Android Auto location: the bearing stays stock", t);
+                        failed = true;
+                    }
+                }
+            });
+            location = l;
+            mod.log("Android Auto location: while the car is slow, the car's heading goes as the GPS location's bearing (stock "
+                    + m.getDeclaringClass().getSimpleName() + "." + AaLocation.METHOD + ")");
+        } catch (Throwable t) {
+            mod.error("Android Auto location: not hooked, the location's bearing stays stock", t);
         }
     }
 
@@ -226,6 +301,11 @@ public final class CretaMod extends ModEntry {
             }
 
             @Override
+            public boolean shows() {
+                return mayShow(mod, app.context);
+            }
+
+            @Override
             public void log(String line) {
                 mod.log(line);
             }
@@ -276,12 +356,17 @@ public final class CretaMod extends ModEntry {
     private static boolean ticking;
     private static boolean sendFailed;
 
+    /** may our own compass frame go to the cluster: the mod on, no arrival screen holding, no phone guiding */
+    static boolean mayShow(ModContext mod, Context context) {
+        long until = holdUntil;
+        return mod.enabled() && !(until != 0 && SystemClock.elapsedRealtime() < until) && !Car.phoneGuiding(context);
+    }
+
     /** the band's own frame: the navigation's last compass call with this direction (not while a phone guides, the arrival screen holds or the mod is off) */
     static void sendCompass(ModContext mod, Context context, float direction) {
         try {
-            long until = holdUntil;
-            if (!mod.enabled() || (until != 0 && SystemClock.elapsedRealtime() < until) || Car.phoneGuiding(context)) {
-                band.off();
+            if (!mayShow(mod, context)) {
+                band.off();   // the band asked first (Out.shows); this catches a change in between
                 return;
             }
             Method m = naviMethod;

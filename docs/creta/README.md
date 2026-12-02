@@ -112,6 +112,15 @@ change goes through at once (1.4.3 held such changes 1.2-7.6 s on the 30 Nov dri
 sector, so a heading on the far side of the shown sector's centre counts too (1.4.4 still held one such change
 for 1.1 s on 30 Nov at 20:23).
 
+1.4.6 (Android Auto): Google Maps' arrow pointed the wrong way after the car stopped, and did not
+move when the phone was turned, so Maps goes by the car's data there. Stock GPM sends the car's GPS
+location to the phone with the GPS course as its bearing, which means nothing at a standstill. Now,
+while the car is at 10 km/h or less (back above 15) and its heading is fresh, that bearing is the
+car's heading; with the rear camera on, the phone still gets the way the car's nose points. Moving,
+or with no speed, the stock bearing goes. The log says when the two differ by more than 20 degrees,
+with a summary every 5 minutes, so the next drive shows whether this was the cause. Also, a compass
+change held when a phone starts guiding is dropped quietly instead of logged later as shown.
+
 With **Wireless CarPlay + Android Auto** 2.5.7, **Projection extras** 1.1.14 and HMG-API's map with
 DiPO's USB reset (`dipo.service.reset_usb`), a slow wireless CarPlay start no longer power-cycles the
 USB port: a USB drive stays mounted and the car's media player doesn't start on its videos. A wired

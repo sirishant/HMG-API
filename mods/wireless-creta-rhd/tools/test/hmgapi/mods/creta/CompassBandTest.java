@@ -15,6 +15,9 @@ public final class CompassBandTest {
     static final List<String> lines = new ArrayList<String>();
     static CompassBand b;
     static long t;
+    /** what Out.shows answers (a phone guiding: false), and how often it was asked */
+    static boolean showing = true;
+    static int asked;
 
     static void check(boolean ok, String what) {
         checks++;
@@ -33,6 +36,11 @@ public final class CompassBandTest {
             sent.add(d);
         }
 
+        public boolean shows() {
+            asked++;
+            return showing;
+        }
+
         public void log(String l) {
             lines.add(l);
         }
@@ -40,6 +48,8 @@ public final class CompassBandTest {
 
     static void fresh() {
         b = new CompassBand(OUT);
+        showing = true;
+        asked = 0;
         sent.clear();
         lines.clear();
         t = 1000000;
@@ -335,6 +345,61 @@ public final class CompassBandTest {
         check(!b.pending(), "the same as ours: nothing waits");
         later(700);
         eq(nav(135f), 112.5f, "the navigation's next one goes through the band");
+
+        // ---- 1.4.6: a held change when a phone starts guiding (the navigation's frames stop): dropped, no release line
+        fresh();
+        head(238);   // cluster 122
+        nav(112.5f);
+        later(700);
+        eq(nav(135f), 112.5f, "held");
+        check(b.pending(), "pending");
+        showing = false;   // a phone guides from now: no more frames from the navigation
+        later(1000);
+        head(231);   // cluster 129: past the band, would release
+        check(sent.isEmpty(), "a phone guiding: nothing sent");
+        check(!b.pending(), "and the held change is gone");
+        eq(b.shown(), -1f, "the band knows nothing shows");
+        eq(logged("held ("), 0, "no release line");
+        eq(logged("s held"), 0, "no 'after .. s held' line");
+        later(25000);
+        showing = true;
+        head(231);
+        check(sent.isEmpty(), "the phone's route over, a heading later: nothing stale goes out");
+        eq(logged(" s held"), 0, "and no line about a hold from before the route");
+        // the timer: a stale heading while a phone guides
+        fresh();
+        head(238);
+        nav(112.5f);
+        later(700);
+        nav(135f);
+        showing = false;
+        later(4000);
+        b.tick(t);
+        check(sent.isEmpty() && !b.pending(), "timer: dropped, not released");
+        eq(logged("stale"), 0, "no stale release line");
+        // nothing held: not asked (no binder calls on every heading)
+        fresh();
+        head(238);
+        nav(112.5f);
+        for (int k = 0; k < 5; k++) {
+            later(1000);
+            head(238);
+            b.tick(t);
+        }
+        eq(asked, 0, "nothing held: shows() never asked");
+        // counted in the summary
+        fresh();
+        head(238);
+        nav(112.5f);
+        later(700);
+        nav(135f);
+        showing = false;
+        later(1000);
+        head(231);
+        showing = true;
+        later(5 * 60 * 1000L);
+        head(231);
+        eq(logged("1 dropped (the cluster showed something else)"), 1, "the summary counts it: " + lines);
 
         // ---- our frames at guidance end: the first is the heading's, the next keep it within the band
         eq(CompassBand.keep(-1f, 238), 112.5f, "nothing shown: the heading's sector");

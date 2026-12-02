@@ -1,6 +1,6 @@
 #!/bin/sh
 # Must-fail mutants: each breaks one rule of the Creta display (CretaRhd.java), the Android Auto
-# compass (AaCompass.java) or the cluster compass's dead band (CompassBand.java) on purpose, and the host test (test.sh) has to catch it. Run after changing a rule or its checks:
+# compass (AaCompass.java), the GPS location's bearing (AaLocation.java) or the cluster compass's dead band (CompassBand.java) on purpose, and the host test (test.sh) has to catch it. Run after changing a rule or its checks:
 #   sh tools/mutants.sh            every mutant
 #   sh tools/mutants.sh latch      only the ones whose name has "latch"
 set -e
@@ -160,11 +160,37 @@ B = {
     "band: log lines with no limit": [("if (now - logAt < LOG_MS) {", "if (false) {")],
     "band: no summary": [("if (now - summaryAt < SUMMARY_MS) return;", "if (true) return;")],
     "band: summary with nothing to say": [("if (held + passed + back + released == 0) return;", "")],
+    # 1.4.6: a held change while the cluster shows something else (a phone guiding) is dropped without a line
+    "band: a held change survives a phone's route (1.4.6)": [("        if (!shows) return drop();\n        if (turnDegS", "        if (turnDegS")],
+    "band: the timer releases during a phone's route (1.4.6)": [("        if (!shows) return drop();\n        if (now - headingAt", "        if (now - headingAt")],
+    "band: shows() asked on every heading (1.4.6)": [("boolean shows = !pending() || out.shows();   // asked outside", "boolean shows = out.shows();   // asked outside")],
+    "band: dropped not counted (1.4.6)": [("        off();\n        dropped++;", "        off();")],
+}
+# 1.4.6: the GPS location's bearing (AaLocation.java), caught by AaLocationTest
+L = {
+    "location: no hysteresis (back at 15) (1.4.6)": [("if (kmh <= SLOW_KMH) slow = true;", "if (kmh <= FAST_KMH) slow = true;")],
+    "location: replaced at any speed (1.4.6)": [("if (!slow) {\n            moving++;", "if (false) {\n            moving++;")],
+    "location: unknown speed replaced (1.4.6)": [("        if (!known) {\n            unknownSpeed++;\n            return Float.NaN;\n        }\n", "")],
+    "location: unknown speed counts as slow (1.4.6)": [("        if (known) {\n            if (kmh <= SLOW_KMH)", "        if (!known) slow = true;\n        if (known) {\n            if (kmh <= SLOW_KMH)")],
+    "location: stale heading replaced (1.4.6)": [("age > FRESH_MS || ", "")],
+    "location: 3 s old is stale (1.4.6)": [("age > FRESH_MS", "age >= FRESH_MS")],
+    "location: mirrored like the cluster (1.4.6)": [("% 360 : heading;", "% 360 : (360 - heading) % 360;")],
+    "location: stock's rear camera flip not allowed for (1.4.6)": [("boolean flip = state == 1;", "boolean flip = false;")],
+    "location: rear camera flip turned the wrong way (stock's 180 kept on top) (1.4.6)": [("float out = flip ? (heading + 360 - REAR_FLIP_DEG) % 360 : heading;", "float out = heading;")],
+    "location: rear camera unknown replaced (1.4.6)": [("if (state < 0) {", "if (false) {")],
+    "location: front view ignored (1.4.6)": [("return Boolean.TRUE.equals(frontOn.invoke(pgs)) ? 0 : 1;", "return 1;")],
+    "location: any reportLocation is stock's (1.4.6)": [("if (m.getReturnType() != void.class || Modifier.isStatic(m.getModifiers())) return null;", "")],
+    "location: lines with no limit (1.4.6)": [("if (now - logAt >= LOG_MS) {", "if (true) {")],
+    "location: 20 deg apart logged (1.4.6)": [("} else if (d > LOG_DEG) {", "} else if (d >= LOG_DEG) {")],
+    "location: first line every time (1.4.6)": [("            firstSaid = true;\n            logAt = now;", "            logAt = now;")],
+    "location: no summary (1.4.6)": [("if (!end && now - summaryAt < SUMMARY_MS) return;", "if (true) return;")],
+    "location: session end doesn't flush the summary (1.4.6)": [("            if (summaryAt != Long.MIN_VALUE) summary(now, lines, true);\n", "")],
 }
 n = 0
 for target, test, src_file, muts in (("CretaRhd.java", "hmgapi.mods.wireless.CretaRhdTest", "src/hmgapi/mods/creta/CretaRhd.java", M),
                                      ("AaCompass.java", "hmgapi.mods.creta.AaCompassTest", "src/hmgapi/mods/creta/AaCompass.java", C),
-                                     ("CompassBand.java", "hmgapi.mods.creta.CompassBandTest", "src/hmgapi/mods/creta/CompassBand.java", B)):
+                                     ("CompassBand.java", "hmgapi.mods.creta.CompassBandTest", "src/hmgapi/mods/creta/CompassBand.java", B),
+                                     ("AaLocation.java", "hmgapi.mods.creta.AaLocationTest", "src/hmgapi/mods/creta/AaLocation.java", L)):
     src = open(src_file).read()
     for name, edits in muts.items():
         if only and only not in name:

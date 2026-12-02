@@ -309,6 +309,11 @@ public final class CompassReplay {
             }
 
             @Override
+            public boolean shows() {
+                return true;   // the logged frames say when the cluster showed something else (off)
+            }
+
+            @Override
             public void log(String line) {
                 if (verbose) System.out.println("  " + line);
             }
