@@ -1,3 +1,13 @@
+> **Hyundai Creta Electric India fork.** This branch adds wireless Android Auto and CarPlay
+> turn-by-turn for a right-hand-drive Gen5W cluster, EV routing for Google Maps and Apple Maps, and
+> Creta-only mods (climate, drive log, projection extras) on top of HMG-API. For the Creta Electric
+> sold in India (`SU2IEV.IND`, head unit software 260430) only. Install guide and findings:
+> [docs/creta](docs/creta/README.md). Upstream: [Open-HMG/HMG-API](https://github.com/Open-HMG/HMG-API).
+> Turn-by-turn builds on NEMESIS's `projection.tbt` Android Auto patch; EV routing on
+> [egmp-aa-ev-feat](https://github.com/willemcvu/egmp-aa-ev-feat) (with its author's permission) and
+> AwsomeFox's egmp-aa-ev-hmg-api; Apple Maps EV routing on isaacwisdom's
+> [egmp-carplay-ev-routing](https://github.com/isaacwisdom/egmp-carplay-ev-routing).
+
 <img src="docs/img/hmg-api.png" width="120" align="right" alt="HMG-API logo">
 
 # HMG-API

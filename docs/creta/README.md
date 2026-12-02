@@ -152,3 +152,19 @@ to a drive, plug it in, update HMG-API first, then the mods, remove the drive, *
 | Android won't start | Use a drive with the `nemesis.zip` contents and an empty file named `NEMESIS.emergency` at its top level |
 
 Uninstalling HMG-API puts every changed file and setting back to stock.
+
+## Findings
+
+What we measured on this car while building the mods, for anyone porting to another Gen5W car:
+
+- [Cluster turn-by-turn](cluster-turn-by-turn.md): turn symbols, near views, the countdown bar, lanes
+  and their distance, the head-this-way arrow, and what's still open.
+- [Compass](compass.md): the cluster compass with no route, the car's heading to Google Maps and to
+  CarPlay.
+- [EV routing energy model](ev-model.md): the model sent to Google Maps and how it compares with the
+  car's logs and Maps' own arrival %.
+- [Android Auto drops about 2 minutes in](bluetooth-aa-drops.md): a stock GPM wait on the car's
+  Bluetooth manager, and the fix.
+- [Known issues](known-issues.md): the rear camera's slow return, the TUNE knob, the USB reset on a
+  slow CarPlay start, and smaller items.
+- [MICOM frames](micom-frames.md): only the frames these mods send or decoded.

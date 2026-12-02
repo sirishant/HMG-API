@@ -58,9 +58,134 @@ So a left/right-hand-traffic option is a small switch: the roundabout family, mi
 angles and 0x20/0x21. The rest (near views, bar, trap frame, angle steps, 0x40) depends on
 the cluster, not the traffic side.
 
-## Not yet confirmed
+## Near views: how the timing was chosen and how it held up
+
+Android Auto's step data (maneuver, road, lanes, distance and seconds to go) reaches the head unit
+through the Android Auto library patch from NEMESIS's `projection.tbt` (the `aa-tbt` recipes, see
+`NOTICE.md`). The speed-timed near view and the countdown glide take ideas (no code) from
+ch0iiih's HMG_Phone_Projection_TBT (AGPL-3.0: speed thresholds, a bar relative to the start, a
+distance guard) and KSubedi's ultimate-wireless-projection (GPL-3.0: a time-ahead window, a capped
+glide, a latch).
+
+### Evidence behind the 1.4.0 rule
+
+| Source | Rule |
+|---|---|
+| The car's own navigation (14 near-view starts on one logged drive) | Fixed 300 m for turns (some 350-400 m), 400 m for roundabouts, at 9-46 km/h: 23-120 s ahead |
+| ch0iiih's HMG_Phone_Projection_TBT | Speed bands: 100 m under 20 km/h, 400 m under 60, 500 m above |
+| KSubedi's ultimate-wireless-projection | Time ahead: 15 s at the speed, within 200-457 m, then stays on |
+| Our Android Auto drives, 21-26 Nov (215 turn and roundabout approaches) | Speed 250-450 m before the turn: quartiles 18 / 28 / 39 km/h, p90 58; highway runs at 100-170 km/h |
+
+Replayed over those 215 approaches, the 1.4.0 rule (15 s / 20 s ahead, see the table above) moved
+turns from 10 / 36 / 66 s ahead (p10 / median / p90) to 13 / 25 / 55 s: later in town, earlier on the
+highway. Without the latch, 71 of the 215 would have flipped back to the far card as the car slowed.
+
+### On the car (Android Auto, 26-28 Nov, 67 near-view entries)
+
+| | Turns | Roundabouts |
+|---|---|---|
+| Entries | 47 (12 of them steps that began inside the window) | 20 (5) |
+| Speed at entry | 5-59 km/h, median 35 | 18-54, median 41 |
+| Distance at entry | 150-230 m, median 150 | 200-280 m, median 210 |
+| Seconds ahead at the speed of entry | median 15 (p90 32) | median 19 (p90 36) |
+| Real seconds on screen | median 29 (p10 18, p90 43) | median 29 |
+| Saved from flipping back by the latch | 15 of 35 | 9 of 15 |
+| Started under 8 s ahead (steps that began inside the window aside) | 0 | 0 |
+
+No late starts. Town views stay up a median 29 s because the car slows for the turn after entering,
+not because of the constants: lowering the 150 m floor to 100 m would only take the median from 28 to
+25 s and make quick turns tight. No highway drive since 1.4.0, so the 600/800 m ceilings are checked only
+by replays. Constants unchanged.
+
+CarPlay (one drive): entries 11-15 s ahead at the speed; CarPlay's distances come in 50 m steps. CarPlay
+has no step key, so the latch is keyed on the turn type, and CarPlay's route-list updates at a junction
+can start a new latch (inferred effect: the bar briefly restarts full). Not yet looked at further.
+
+### Countdown glide (Android Auto)
+
+Between Maps' distance messages (one a second) the shown distance glides with the car's speed:
+
+- Maps' rounding reproduced: 10 m steps below 295 m, 50 m steps up to 975 m (matches every logged pair).
+- Predicting Maps' next value from the speed over 11,683 logged pairs: median error 0.5 m, p90 2.0 m,
+  over 10 m in 0.1 %. Maps evidently dead-reckons with the speed the car gives Android Auto, so the gain
+  is 1.0 (KSubedi uses 0.8).
+- At most a frame every 250 ms, only on a change, stopping 1.5 s after Maps' last distance, never below
+  0 or above Maps' value; a step back up of up to 50 m is held (about 2 % of messages).
+- Cost: about +0.5 turn frames a second inside near views (about +9 % of all head-unit-to-MICOM
+  frames during guidance, which run about 12 a second).
+- Implausible distance drops: 3 in 21,280 pairs, so no guard. No glide on CarPlay (no exact metres).
+
+### Two fixes from the same review (rhd 1.4.0)
+
+- **A brief 0 m card between two turns.** The library's turn callback fired on a new step before Maps'
+  distance for it arrived (10-30 ms), so a frame went out with the previous step's 0 m. Now a step's frame
+  waits for its distance (at most 1 s, then it goes anyway, logged).
+- **The arrival screen cut short.** Once Maps ends guidance, the car's navigation is no longer held back,
+  and its compass frames (sent on every heading change while parking) replaced the 8 s arrival screen.
+  During the hold, a hook in the navigation's process rewrites those compass frames into the arrival
+  frame (capped at 10 s).
+
+## Lanes: the car's navigation, Android Auto and rhd
+
+### The car's own navigation (proven, all logs to 29 Nov)
+
+- It drew a lane strip in one guided episode and five with no route. The **distance beside the lanes
+  is to the lane junction, not to the next turn**: in the guided case the turn card said 12.1 km while
+  the lane distance counted 700 m down to 5 m.
+- Start: 700 m in the guided case, 280-300 m with no route. Steps: 100 m above 300 m, then 10 m, then
+  a last 5 m; a frame only on a change, every 0.6-2 s. The lane frame and its distance go out within
+  20 ms of each other and clear together at the junction.
+- Never seen together with a near view (about 70 near views on stock-guided drives had no lane strip),
+  so whether it keeps lanes through its own near view is not observed.
+- The navigation lets its own lane frames through even during a phone's route (without their distance):
+  on two early drives its no-route lanes appeared during Android Auto. The Wireless mod now holds back
+  the navigation's `update_lane_info` and `update_remain_dis` while a phone guides.
+
+### What Android Auto sends (proven)
+
+- 1,049 logged step instances, 40 with lanes (3.8 %). In 27 of the 40 Maps added the lanes later in the
+  step, about 30 s ahead of the maneuver at the current speed: 195-312 m in town (19-38 km/h),
+  421-1,413 m on highways (44-164 km/h). Once added, they stay until the maneuver (40 of 40).
+- Whether the phone's own screen shows its lane row at the same moment isn't known (the projected video
+  isn't logged); probably (guess).
+
+### 1.4.2 against 1.4.3 (replay of the 40 lane steps)
+
+| | 1.4.2 (as Maps sends them) | 1.4.3 (window timed like the near view) |
+|---|---|---|
+| On screen per step (min / median / max) | 15 / 33 / 203 s | 0 / 28 / 188 s |
+| Highway steps (19) | 17 / 30 / 40 s | 0 / 24 / 40 s |
+| Town steps (21) | 15 / 44 / 203 s | 15 / 36 / 188 s |
+| Lanes before the near view | median 14 s, up to 123 s | 4-17 s, median 8 s |
+| A km distance beside the lanes | 7 of 40 steps | none |
+
+- 26 of 40 steps change (13 of the 19 highway ones). In 7, Maps' lanes came after the window opened and
+  show at once.
+- One step never shows its lanes: lanes added at 350 m while crawling at 8-15 km/h (window 200 m) and a
+  reroute 17 s later. Expected from the rule: a slow start right before a junction may show no lanes
+  until 200 m.
+- Guesses to check on the road: the 25 s, the 500 m with no speed, the 200 m floor.
+
+## Open questions
 
 - Whether 0x12 (not 0x14) is the car's near view for a left highway exit; one sighting.
 - The 225° roundabout exit (0xc8 sent, a guess).
-- Whether the cluster loses the turn list after a popup or call (Enhanced Phone Projection 2.1
-  resends it at every update; ours resends an unchanged list every 2 s).
+- Whether the cluster loses the turn list after a popup or call (some other projection mods
+  resend it at every update; ours resends an unchanged list every 2 s).
+
+- **Google Maps alerts on the cluster: not possible from Android Auto's data.** Every field of the
+  NavigationState and NavigationCurrentPosition messages in the logs (about 1,200 distinct steps) was decoded: no
+  alert, incident, speed camera, speed limit or bearing; a keyword search of all road and cue text
+  (camera, accident, hazard, construction, police, slippery and others) found nothing. Maps draws its
+  incidents only in the projected video. The car's own navigation has hazard options (accident-prone
+  area, school zone, railway crossing and others, all off on this car) whose data comes from its own
+  map, not Google's; turning them on may make it send hazard distances (guess).
+- **Which field picks the cluster's warning text.** A parked test popped up "Slippery road ahead" from
+  a warning distance alone ([micom-frames.md](micom-frames.md)); the code table behind it is in the
+  cluster and unknown.
+- **Toll plaza view.** Distance-beside-the-lanes TG 1 (or the trap frame's own TG field) draws a
+  toll-gate style junction picture. No road or cue text in about 1,200 logged Maps step messages mentioned a toll, and Android Auto has
+  no toll maneuver type, so there is no trigger yet. Ending it: TG back to 0 or the clear restored the
+  normal card in the parked test.
+- **Head this way (0x02):** whether 90° points right on this arrow, and whether a distance on it is
+  drawn, need a short parked test. It is drawn at all sixteen 22.5° angles (symbol sweep).
