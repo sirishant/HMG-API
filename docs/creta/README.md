@@ -7,6 +7,32 @@ arrival in Google Maps (Android Auto) and Apple Maps (CarPlay, where iOS offers 
 `SU2IEV.IND`, head unit software `260430`, and nothing else. The mods refuse any other car, region
 or software. There is no guarantee, and you use it at your own risk.
 
+## What runs on our car (December 2026)
+
+Everything on the head unit, and whether it is stock, someone else's work used as is, our fork of
+someone else's work, or our own. Versions are what the car runs now.
+
+| Part | Version | Status | Source |
+|---|---|---|---|
+| Head unit software | SU2IEV.IND.0000.V102.001.260430 | **Stock.** No OTA updates taken; MICOM, bootloader and modem never touched | Hyundai |
+| NEMESIS (USB handler, LivePatch) | 1.17.2 | **Upstream, unmodified** | [xwtk/hmg_nemesis](https://github.com/xwtk/hmg_nemesis) |
+| HMG-API core | 1.1.0-rc.10 | **Forked**: Creta fixes (installer, vehicle service, crash fixes) and extra hook points | this branch |
+| Creta hook map (`maps/hyundai/su2iev/ind/260430`) | 521 points | **Forked**: upstream has the 351-point map from our earlier PR; the extra points are here | this branch |
+| Wireless CarPlay + Android Auto | 2.5.8 | **Forked** from HMG-API's Wireless mod: Creta car entry, USB-reset skip on a slow wireless CarPlay start, other fixes | this branch (`mods/wireless-carplay-aa`) |
+| Creta cluster display (`wireless-creta-rhd`) | 1.4.5 | **Ours**: turn-by-turn on the right-hand-drive cluster, lanes with distance, near scenes, head-this-way arrow, compass. Android Auto recipes credit NEMESIS `projection.tbt` | this branch |
+| Projection extras | 1.1.14 | **Ours**: Android Auto drop fix (Bluetooth manager off GPM's reader thread), Bluetooth watchdog, keys, USB-reset hook | this branch |
+| Climate (Creta) | 1.0.7 | **Ours**: climate buttons and readings | this branch |
+| Drive log (Creta) | 1.1.3 | **Ours**: logs to a USB drive for testing | this branch |
+| aa-dpi | 0.3.0 | **Third-party, unmodified** (eliotwass, AwsomeFox; GPL-3.0) | HMG-API catalogue |
+| EV routing for Google Maps (`ev-routing-creta`) | 1.0.8 | **Forked** from egmp-aa-ev-feat (via AwsomeFox's HMG-API port): Creta energy model, mass, charge curve | [sirishant/egmp-aa-ev-feat](https://github.com/sirishant/egmp-aa-ev-feat/tree/creta-hmgapi) |
+| EV routing for Apple Maps (`carplay-ev-routing-creta`) | 1.0.4 | **Forked** from isaacwisdom's egmp-carplay-ev-routing | [sirishant/egmp-carplay-ev-routing](https://github.com/sirishant/egmp-carplay-ev-routing/tree/creta) |
+| ccNC (home screen and apps) | 2.0.6.1 | **Forked** from ccNC 2.0.6: Creta climate encodings, right-hand drive, EV range and energy, start-up screen follows ACC, install gate | [sirishant/ccnc-gen5w](https://github.com/sirishant/ccnc-gen5w/tree/creta-206) |
+| EQ Engine | 0.7.8 | **Third-party, unmodified** NEMESIS package (no licence, so not redistributed here) | its author's repo |
+| Engine Sound (Creta) | 1.0.3 | **Forked** from NEMESIS's Engine Sound: same-mix alert on the Creta, quicker pedal response | not published yet |
+
+Also in this branch but not run day to day: small test mods used for investigations
+(`battery-test-creta`, `belt-test-creta`, `compass-test-creta`, `lamp-test-creta`, `stock-copy-creta`).
+
 ## Before you start
 
 - Download everything from the [latest release](https://github.com/sirishant/HMG-API/releases/latest).
