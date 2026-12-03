@@ -10,7 +10,12 @@ or software. There is no guarantee, and you use it at your own risk.
 ## What runs on our car (December 2026)
 
 Everything on the head unit, and whether it is stock, someone else's work used as is, our fork of
-someone else's work, or our own. Versions are what the car runs now.
+someone else's work, or our own.
+
+**4 December 2026:** our car is now on head unit software **260902** (`V103.001.260902`), stock, with
+only HMG-API 1.1.0 installed (hooks off until there is a 260902 map). Everything in the table was
+removed for the update; it is the 260430 setup, and the mods come back once they are ported to
+260902. Why the update needed a factory reflash first: [firmware-260902.md](firmware-260902.md).
 
 | Part | Version | Status | Source |
 |---|---|---|---|
@@ -203,3 +208,5 @@ What we measured on this car while building the mods, for anyone porting to anot
 - [Known issues](known-issues.md): the rear camera's slow return, the TUNE knob, the USB reset on a
   slow CarPlay start, and smaller items.
 - [MICOM frames](micom-frames.md): only the frames these mods send or decoded.
+- [Head unit software 260902](firmware-260902.md): why the OTA update fails safely on a car that
+  was ever modded, getting back to factory with the full USB update, and HMG-API's first look at 260902.
