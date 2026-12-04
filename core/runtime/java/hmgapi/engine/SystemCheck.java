@@ -324,11 +324,14 @@ public final class SystemCheck {
         return check(system, facts, false);
     }
 
-    /** does this mod.json ask HMG-API for the hotspot ("wifi": {"hotspot": true})? */
+    /** does this mod.json ask HMG-API for the hotspot ("wifi": {"hotspot": true}, or {"projection": true}, which
+     *  comes with it: Engine.wifiAsk)? */
     @SuppressWarnings("unchecked")
     public static boolean asksHotspot(Map<String, Object> mod) {
         Object w = mod == null ? null : mod.get("wifi");
-        return w instanceof Map && Boolean.TRUE.equals(((Map<String, Object>) w).get("hotspot"));
+        if (!(w instanceof Map)) return false;
+        Map<String, Object> m = (Map<String, Object>) w;
+        return Boolean.TRUE.equals(m.get("hotspot")) || Boolean.TRUE.equals(m.get("projection"));
     }
 
     /** powersWifi: the mod asks for the hotspot, so a chip that's only unpowered will do (hmgapi.wifi.unpowered) */
@@ -435,7 +438,7 @@ public final class SystemCheck {
                 if (!"hmgapi.wifi".equals(name)) return "needs " + name;
                 return "needs " + name + (unpowered
                         ? " (no Wi-Fi chip seen yet: this car's hotspot feature is off, so the unit never powers it; a mod that"
-                                + " asks HMG-API for the hotspot, \"wifi\": {\"hotspot\": true}, turns it on)"
+                                + " asks HMG-API for the hotspot, \"wifi\": {\"hotspot\": true} or {\"projection\": true}, turns it on)"
                         : " (no Wi-Fi chip or driver found on this unit)");
             }
         }

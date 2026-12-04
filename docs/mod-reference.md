@@ -407,7 +407,7 @@ check for updates.
   Android's Wi-Fi service is there, once each boot, so it's up before the phone's Bluetooth
   reconnects. Some builds' stock apps never start it for Android Auto (the US Sorento PHEV
   on 260507, #314), and they don't look again when it comes up later. It comes with
-  `"hotspot": true`. It's left alone when it's already up (in either mode), while a Wi-Fi
+  `"hotspot": true`, including its rule for an unpowered chip (`hmgapi.wifi.unpowered`). It's left alone when it's already up (in either mode), while a Wi-Fi
   client is on (the car's own, or home Wi-Fi's while parked, which brings it back itself),
   and once it's been up this boot: if the car turns it off later, that's the car's choice.
   The keeper checks Android's Wi-Fi state, waits out transitions, and lets a saved Wi-Fi

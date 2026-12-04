@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **A mod that asks for the projection AP installs on a unit whose Wi-Fi chip is only
+  unpowered.** `"wifi": {"projection": true}` comes with the hotspot, which powers the chip,
+  but the system check counted only `"hotspot": true`, so Wireless 2.2.0 was refused
+  (`needs hmgapi.wifi`) on units whose chip the stock software never powers
+  (hmgapi-wireless-cp-aa#116).
+
 - **The stock copy is on storage before the wrapper goes in.** The installer makes
   `app_process.hmgapi-stock` under a new name, and the kernel can keep a new file's data in
   memory for up to ~30 s; the wrapper then goes over `app_process` (or `.real`), which reaches

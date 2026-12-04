@@ -68,6 +68,15 @@ hot() {   # a mod that asks HMG-API for the hotspot
 }
 hot a '{"features": ["hmgapi.wifi"]}'; ok a "unpowered chip, a mod that asks for the hotspot: yes"
 hot a '[{"region": "CAN"}, {"features": ["hmgapi.wifi"]}]'; ok a "... in a list of setups too"
+ap() {    # a mod that asks for the projection AP, which comes with the hotspot (Wireless, wireless-cp-aa#116)
+    mkdir -p $R/data/hmgapi/mods/$1
+    printf '{"id": "%s", "version": "1.0.0", "wifi": {"projection": true}, "system": %s}\n' "$1" "$2" > $R/data/hmgapi/mods/$1/mod.json
+}
+ap a '{"features": ["hmgapi.wifi"]}'; ok a "unpowered chip, a mod that asks for the projection AP: yes"
+ap a '[{"region": "CAN"}, {"features": ["hmgapi.wifi"]}]'; ok a "... in a list of setups too"
+mkdir -p $R/data/hmgapi/mods/a
+printf '{"id": "a", "version": "1.0.0", "wifi": {"client": true}, "system": {"features": ["hmgapi.wifi"]}}\n' > $R/data/hmgapi/mods/a/mod.json
+no a "unpowered chip, a mod that only asks for the Wi-Fi client: no" "this car's hotspot feature is off, so the unit never powers it"
 sc; has "the facts say unpowered" "Wi-Fi chip not seen: the hotspot feature is off" "$out"
 # HMG-API's own hotspot file says nothing about a chip: only the chip showing on SDIO does
 printf '<permissions>\n    <feature name="com.hkmc.software.wifihotspot" />\n</permissions>\n' > $R/system/etc/permissions/com.hkmc.software.wifihotspot.xml
