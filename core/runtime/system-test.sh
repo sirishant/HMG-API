@@ -90,6 +90,7 @@ rm $R/system/etc/permissions/com.hkmc.software.wifihotspot.xml
 rm $R/system/etc/permissions/wifi.xml
 mod a '{"features": ["hmgapi.wifi"]}'; no a "driver without the wifi.module feature: no chip" "no Wi-Fi chip or driver found on this unit"
 hot a '{"features": ["hmgapi.wifi"]}'; no a "... even for a mod that asks for the hotspot" "no Wi-Fi chip or driver found on this unit"
+ap a '{"features": ["hmgapi.wifi"]}'; no a "... or for the projection AP" "no Wi-Fi chip or driver found on this unit"
 printf '<permissions><feature name="com.hkmc.software.wifi.module"/></permissions>\n' > $R/system/etc/permissions/wifi.xml
 rm -r $R/system/wifi
 
