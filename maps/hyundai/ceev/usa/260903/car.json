@@ -155,6 +155,7 @@
     "framework.datc_status.driver_only": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
     "framework.datc_status.driver_temp_c": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
     "framework.datc_status.passenger_temp_c": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
-    "framework.datc_listener_stub.temperature": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files"
+    "framework.datc_listener_stub.temperature": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_service.front_control": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files"
   }
 }

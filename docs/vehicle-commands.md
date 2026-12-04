@@ -24,6 +24,7 @@ charge_door open` or `api.command("charge_door", "open")`.
 | `conditioning` | `start` / `auto-start` (both optionally `<km> <minutes>`, then optionally `warm`) / `route <km> <minutes>` / `stop` / `status` |
 | `ambient_light` | `color <rrggbb>` / `brightness <0-10>` / `release` / `owner_change release\|keep` |
 | `guide_lines` | `on` / `off` / `restore` (cars with a plain rear camera; a 360-view car draws its own and refuses, EV6 2026-10-31) |
+| `climate` | `sync on` / `sync off` / `driver_only on` / `driver_only off` / `driver_temp up` / `driver_temp down` (proposed in #505, section 9) |
 | `startup_notice` | `dismiss` (only after the owner turns on "Startup notice" in the HMG-API app, or `hmgapid allow startup_notice on`) |
 
 To check on a car: `charge_door open` sends `false` (what Charge Port Button sends and
@@ -184,3 +185,25 @@ P (`ISystemService.getGearPStatus`, 36), HEV status flags (`IHEVService.getHEVSt
   seat: turning one on turns the other off, as on the climate screen. Checked on the
   EV6 (2026-10-31): `seat_vent driver medium` / `low` ventilate the seat; rear seat
   heat `high` sets step 8 on a two-level seat.
+
+## 9. Front climate: Sync, Driver Only, the driver's temperature (proposed, #505)
+
+- **What stock does:** the climate screen's own buttons call
+  `IDATCService.setFrontClimateControl(int control, int value)` with a `DATCControl`
+  id, one press per call: Sync `0x16` (2 on, 1 off), Driver Only `0x18` (1 on, 0 off),
+  the driver's temperature `0x32` (1 up, 2 down, one step). The ids are `DATCControl`'s
+  constants in the Creta Electric India's framework; the values are what Tilepad (Ioniq 5)
+  and ccNC (`ccnc-climate`'s `DatcSource`) send. On the Creta the car's own Driver Only
+  press logs `0x18` with 1 / 0, and a climate mod's Sync and Driver Only presses through
+  a fork of HMG-API took effect (drive logs, 10 November 2026).
+- **What a mod does with it:** a climate mod on the Creta switches to Sync when the
+  front passenger buckles up and back to Driver Only once they've got out (readings
+  `belt.passenger`, `climate.*`), and keeps the driver's temperature where it was.
+- **Risk:** low. The same presses as the screen, and the climate control unit
+  decides; nothing that isn't already one tap away on the screen. Not every car has a
+  Driver Only button; on one without it the unit ignores the press, as far as is
+  known (not seen on such a car).
+- **Guard:** only those three controls and those values; refused unless the ignition
+  is on (body control, `ignition`) and the climate is on (its last pushed status,
+  `climate.on`); at most 3 a second (one every 300 ms), so a mod in a loop can't flood
+  the climate unit; logged with the mod, as every command.

@@ -183,6 +183,15 @@
       "field": "TRANSACTION_onTemperatureInformation",
       "type": "int",
       "static": true
+    },
+    "framework.datc_service.front_control": {
+      "method": "setFrontClimateControl",
+      "params": [
+        "int",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
     }
   }
 }

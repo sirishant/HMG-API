@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Vehicle command `climate`** (#505, `docs/vehicle-commands.md` section 9): `climate sync
+  on|off`, `climate driver_only on|off`, `climate driver_temp up|down`, the climate screen's
+  own presses through `setFrontClimateControl` (new hook point
+  `framework.datc_service.front_control`). Refused unless the ignition and the climate are
+  on; 3 a second at most. Guards tested off the car (`commands-test.sh`); the same command
+  ran on a Creta Electric through a fork.
 - **New vehicle readings: the ignition, the front seat belts and the front climate** (#505):
   `ignition` (body control), `belt.driver` and `belt.passenger` (telematics CAN service),
   and from climate control's pushes `climate.on`, `climate.sync`, `climate.driver_only`,
