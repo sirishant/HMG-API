@@ -150,6 +150,10 @@ Each entry is `"<id>"`, `"<id> <range>"` or `{"id": …, "version": <range>}`; r
 | `seat_heat.<seat>` (driver, passenger, rear_left, rear_right), `seat_vent.<seat>` (driver, passenger: the rear seats have none) | level 0-3 | body control's seat climate step (one value per seat: off, ventilation 1-3 or heat 1-3) |
 | `wheel_heat`, `defogger` | raw | body control's heating status: steering wheel heat (0 off), rear defogger (1 on, 0 off); pushed by the car, `-` until it has said |
 | `seat_state.<seat>` | raw | that step: 2 off, 3-5 ventilation, 6-8 heat |
+| `ignition` | 0/1 | body control (`getIGNStatus`): ignition on; accessory reads 0 |
+| `belt.driver`, `belt.passenger` | 0/1 | telematics CAN service (`getDrvStBltSwSta`, `getAsstStBltSwSta`): the front seat belts buckled; the passenger's reads 0 with the ignition off (Creta Electric) |
+| `climate.on`, `climate.sync`, `climate.driver_only` | 0/1 | climate control's status (pushed): the front climate on, Sync on, Driver Only on; `-` until the car has said |
+| `climate.driver_temp`, `climate.passenger_temp` | °C | the front set temperatures (climate control's temperature report, pushed; seen on a car that shows Celsius) |
 | `outside_temp`, `outside_temp_f` | °C, °F | climate control's outside temperature (pushed by the car; converted on a car that shows the other unit) |
 | `parking_brake` | 0/1 | the electronic parking brake engaged |
 | `power` | text | the power service's status: `on`, `logic_on` (the car is off, the head unit still up), `adm`, `system_ready`, `delay_mode`, `preparing_off`, `off` |

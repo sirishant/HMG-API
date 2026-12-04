@@ -196,7 +196,16 @@
     "iap2.service.receive_disconnect": "0 methods match in com.tcc.iap2server.Iap2Service",
     "iap2.service.set_device_serial": "0 methods match in com.tcc.iap2server.Iap2Service",
     "panel.home.test_page": "0 fields match in com.mobis.splitscreen.right.SplitScreenHome",
-    "settings.split_screen.supported": "0 methods match in com.android.settings.util.SplitScreenUtils"
+    "settings.split_screen.supported": "0 methods match in com.android.settings.util.SplitScreenUtils",
+    "framework.hscan_service.driver_belt": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.hscan_service.passenger_belt": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.bcm_service.ignition": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.operation": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.sync": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.driver_only": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.driver_temp_c": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.passenger_temp_c": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_listener_stub.temperature": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files"
   },
   "by_reference": [
     "btsettings.projection_helper",

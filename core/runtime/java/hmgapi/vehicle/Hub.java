@@ -526,6 +526,16 @@ public final class Hub {
             if ("outside_temp_f".equals(name)) return dec(f10 / 10f);
             return dec(c10 != Integer.MIN_VALUE ? c10 / 10f : (f10 / 10f - 32f) * 5f / 9f);
         }
+        if ("ignition".equals(name)) {
+            if (!Points.has("framework.bcm_service.ignition")) return null;
+            return bool(Boolean.TRUE.equals(call(bcm(), "framework.bcm_service.ignition")));
+        }
+        if ("belt.driver".equals(name) || "belt.passenger".equals(name)) {
+            String id = "framework.hscan_service." + name.substring(5) + "_belt";
+            if (!Points.has(id)) return null;
+            return valid(num(call(hscan(), id)), 0, 1);
+        }
+        if (name.startsWith("climate.")) return callbacks.climate.read(name.substring(8));   // pushed: CarCallbacks
         if ("odometer".equals(name)) {
             int tenths = hev("framework.hev_flag.odometer");
             return tenths < 0 ? null : dec(tenths / 10f);

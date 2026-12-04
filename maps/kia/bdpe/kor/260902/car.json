@@ -185,7 +185,16 @@
     "iap2.service.on_bind": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
     "iap2.service.on_destroy": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
     "panel.test_gate.on": "not confirmed: this map's name (py) was borrowed from the US maps; on this build the borrowed split_item.type didn't fit either, as on the Korean 260902 builds read from stock files, where py is another method (the switch is pB there); a Car Report from HMG-API with code signatures maps it",
-    "themesettings.split_item.type": "0 methods match in com.android.themesettings.splitscreensettings.SplitScreenItem"
+    "themesettings.split_item.type": "0 methods match in com.android.themesettings.splitscreensettings.SplitScreenItem",
+    "framework.hscan_service.driver_belt": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.hscan_service.passenger_belt": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.bcm_service.ignition": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.operation": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.sync": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.driver_only": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.driver_temp_c": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.passenger_temp_c": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_listener_stub.temperature": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files"
   },
   "by_reference": [
     "btsettings.projection_helper",

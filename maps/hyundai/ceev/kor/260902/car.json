@@ -175,7 +175,16 @@
     "panel.test_gate.on": "not kept from the Car Report: its by-reference class came from the on-car mapper of HMG-API 1.0.2, before 1.1.0-rc.3, which could take a different class with the same name (stock files or a newer Car Report map it)",
     "panel.test_page": "not kept from the Car Report: its by-reference class came from the on-car mapper of HMG-API 1.0.2, before 1.1.0-rc.3, which could take a different class with the same name (stock files or a newer Car Report map it)",
     "panel.test_page.get_view": "not kept from the Car Report: its by-reference class came from the on-car mapper of HMG-API 1.0.2, before 1.1.0-rc.3, which could take a different class with the same name (stock files or a newer Car Report map it)",
-    "themesettings.split_item.type": "0 methods match in com.android.themesettings.splitscreensettings.SplitScreenItem"
+    "themesettings.split_item.type": "0 methods match in com.android.themesettings.splitscreensettings.SplitScreenItem",
+    "framework.hscan_service.driver_belt": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.hscan_service.passenger_belt": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.bcm_service.ignition": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.operation": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.sync": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.driver_only": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.driver_temp_c": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.passenger_temp_c": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_listener_stub.temperature": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files"
   },
   "by_reference": [
     "dipo.iap2.bt_address",

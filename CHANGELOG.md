@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **New vehicle readings: the ignition, the front seat belts and the front climate** (#505):
+  `ignition` (body control), `belt.driver` and `belt.passenger` (telematics CAN service),
+  and from climate control's pushes `climate.on`, `climate.sync`, `climate.driver_only`,
+  `climate.driver_temp` and `climate.passenger_temp` (`vehicle/Climate`, tested off the car
+  in `commands-test.sh`). Nine new framework hook points, by name; mapped on the Creta
+  Electric India 260430 from its stock files, and on every other car left for its next Car
+  Report (or `map-car.py` on its stock files): until then those readings are `-`. Read on a
+  Creta Electric through a fork since November; this code is tested off the car only.
 - **The stock copy is on storage before the wrapper goes in.** The installer makes
   `app_process.hmgapi-stock` under a new name, and the kernel can keep a new file's data in
   memory for up to ~30 s; the wrapper then goes over `app_process` (or `.real`), which reaches

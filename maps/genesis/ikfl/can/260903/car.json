@@ -139,7 +139,16 @@
     "gpm.receiver_service.on_create": "found by an rc.5 Car Report on a car whose DiPO, GPM and iAP2 are EPP builds, not stock (#231): stock files or a Car Report from a stock car map it",
     "gpm.receiver_service.wireless_explorer": "found by an rc.5 Car Report on a car whose DiPO, GPM and iAP2 are EPP builds, not stock (#231): stock files or a Car Report from a stock car map it",
     "gpm.wireless_explorer": "found by an rc.5 Car Report on a car whose DiPO, GPM and iAP2 are EPP builds, not stock (#231): stock files or a Car Report from a stock car map it",
-    "gpm.wireless_explorer.connected_device": "found by an rc.5 Car Report on a car whose DiPO, GPM and iAP2 are EPP builds, not stock (#231): stock files or a Car Report from a stock car map it"
+    "gpm.wireless_explorer.connected_device": "found by an rc.5 Car Report on a car whose DiPO, GPM and iAP2 are EPP builds, not stock (#231): stock files or a Car Report from a stock car map it",
+    "framework.hscan_service.driver_belt": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.hscan_service.passenger_belt": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.bcm_service.ignition": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.operation": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.sync": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.driver_only": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.driver_temp_c": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_status.passenger_temp_c": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files",
+    "framework.datc_listener_stub.temperature": "newer than this map: a Car Report from an HMG-API that has it maps it, or map-car.py on this build's stock files"
   },
   "names": {
     "btsettings.projection_helper": {

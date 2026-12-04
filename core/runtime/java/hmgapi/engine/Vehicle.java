@@ -69,6 +69,14 @@ public final class Vehicle {
         }
         add(m, "wheel_heat", "0/1", 200, "steering wheel heat on (body control, pushed)");
         add(m, "defogger", "0/1", 200, "rear defogger on (body control, pushed)");
+        add(m, "ignition", "0/1", 500, "ignition on (body control; accessory reads 0)");
+        add(m, "belt.driver", "0/1", 500, "driver's seat belt buckled (telematics CAN service)");
+        add(m, "belt.passenger", "0/1", 500, "front passenger's seat belt buckled (telematics CAN service; 0 with the ignition off on the Creta Electric)");
+        add(m, "climate.on", "0/1", 100, "the front climate is on (climate control's status, pushed)");
+        add(m, "climate.sync", "0/1", 100, "Sync is on (climate control's status, pushed)");
+        add(m, "climate.driver_only", "0/1", 100, "Driver Only is on (climate control's status, pushed)");
+        add(m, "climate.driver_temp", "C", 100, "the driver's set temperature (climate control's, pushed; seen in Celsius on a car that shows Celsius)");
+        add(m, "climate.passenger_temp", "C", 100, "the front passenger's set temperature (climate control's, pushed; seen in Celsius on a car that shows Celsius)");
         add(m, "outside_temp", "C", 1000, "outside temperature, Celsius (climate control's; converted on a car that shows Fahrenheit)");
         add(m, "outside_temp_f", "F", 1000, "outside temperature, Fahrenheit (climate control's, what the cluster shows)");
         add(m, "guide_lines", "raw", 1000, "rear camera guide lines (1 off, 2 on)");
