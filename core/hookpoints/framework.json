@@ -2947,6 +2947,20 @@
       "about": "(unit) whether climate control's temperature unit is Celsius"
     },
     {
+      "id": "framework.DatcService.setFrontClimateControl",
+      "kind": "method",
+      "of": "framework.DatcService",
+      "find": {
+        "name": "setFrontClimateControl",
+        "params": [
+          "int",
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "one front climate control, as the climate screen sends it (control id, value): Sync 0x16 (2 on, 1 off), Driver Only 0x18 (1 on, 0 off), driver's temperature 0x32 (1 up, 2 down)"
+    },
+    {
       "id": "framework.DatcStatus",
       "kind": "class",
       "find": {

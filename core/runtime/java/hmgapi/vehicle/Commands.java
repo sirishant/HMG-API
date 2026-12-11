@@ -76,6 +76,15 @@ final class Commands {
 
         void hideStartupNotice();
 
+        /** ignition (body control getIGNStatus; accessory reads off): 1 on, 0 off, -1 can't be read */
+        int ignition();
+
+        /** the front climate's operation status as climate control last pushed it (1 normal, i.e. on); -1 not heard yet */
+        int climateStatus();
+
+        /** one front climate control, as the climate screen sends it (setFrontClimateControl control, value) */
+        void climate(int control, int value);
+
         /** the owner's switch (HMG-API app, or hmgapid allow startup_notice on) */
         boolean noticeAllowed();
 
@@ -98,6 +107,15 @@ final class Commands {
         void log(String line);
     }
 
+    /**
+     * Front climate controls (DATCControl ids for setFrontClimateControl) and their values,
+     * as the climate screen sends them: Sync 2 on / 1 off, Driver Only 1 on / 0 off, the
+     * driver's temperature 1 up / 2 down, one step a press (docs/vehicle-commands.md 9:
+     * the Creta Electric's DATCControl ids, Tilepad's and ccNC's values, used on the Creta).
+     */
+    static final int CLIMATE_SYNC = 0x16, CLIMATE_DRIVER_ONLY = 0x18, CLIMATE_DRIVER_TEMP = 0x32;
+    static final int CLIMATE_ON = 1;   // DatcOperationState NORMAL
+    static final long CLIMATE_GAP_MS = 300;
     static final int SEAT_OFF = 2, SEAT_LOW = 6, SEAT_MEDIUM = 7, SEAT_HIGH = 8;   // the car's steps (Cold-start Heat, on a car)
     static final int VENT_LOW = 3, VENT_MEDIUM = 4, VENT_HIGH = 5;   // the same step's ventilation values (BCMConstants *SeatHeatState)
     static final int TWO_STEP = 1;   // body control's seat option HEATER_ONLY_2STEP
@@ -140,7 +158,7 @@ final class Commands {
     };
 
     final Car car;
-    long doorAt = -DOOR_GAP_MS, lightAt = -LIGHT_GAP_MS, keptAt;
+    long doorAt = -DOOR_GAP_MS, lightAt = -LIGHT_GAP_MS, keptAt, climateAt = -CLIMATE_GAP_MS;
     String conditioningBy, lightBy, linesBy, cameraBy;
     boolean manualStop, noticeDone;
     /** the conditioning request in force: an automatic one (auto-start), and its route values */
@@ -326,6 +344,25 @@ final class Commands {
             if (cameraBy != null && !cameraBy.equals(mod)) return "refused: " + cameraBy + " has the rear camera";
             cameraBy = mod;
             return "ok rear camera is yours (the car's reverse view still comes first: let go on reverse or CAMERA_APP_START)";
+        }
+        if ("climate".equals(cmd)) {
+            // a press of one of the climate screen's own buttons: Sync, Driver Only, the driver's temperature
+            boolean known = ("sync".equals(a0) || "driver_only".equals(a0)) && ("on".equals(a1) || "off".equals(a1))
+                    || "driver_temp".equals(a0) && ("up".equals(a1) || "down".equals(a1));
+            if (!known) return "refused: climate sync on|off, driver_only on|off, driver_temp up|down";
+            int ign = car.ignition();
+            if (ign < 0) return "refused: the ignition can't be read on this car";
+            if (ign != 1) return "refused: the car isn't on (ignition)";
+            int op = car.climateStatus();
+            if (op < 0) return "refused: the climate hasn't reported its state yet";
+            if (op != CLIMATE_ON) return "refused: the climate is off";
+            if (car.now() - climateAt < CLIMATE_GAP_MS) return "refused: 3 changes a second at most";
+            climateAt = car.now();
+            boolean up = "on".equals(a1) || "up".equals(a1);
+            if ("sync".equals(a0)) car.climate(CLIMATE_SYNC, up ? 2 : 1);
+            else if ("driver_only".equals(a0)) car.climate(CLIMATE_DRIVER_ONLY, up ? 1 : 0);
+            else car.climate(CLIMATE_DRIVER_TEMP, up ? 1 : 2);
+            return "ok climate " + a0 + " " + a1;
         }
         if ("startup_notice".equals(cmd)) {
             if (!"dismiss".equals(a0)) return "refused: startup_notice dismiss";

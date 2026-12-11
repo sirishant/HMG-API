@@ -55,6 +55,11 @@ final class Climate {
         return r == Math.round(r) ? String.valueOf(Math.round(r)) : String.valueOf(r);
     }
 
+    /** the operation status as last pushed (1 on), or -1: not heard yet (the climate command's guard) */
+    synchronized int op() {
+        return op == Integer.MIN_VALUE ? -1 : op;
+    }
+
     /** for the log */
     synchronized String describe() {
         return "operation " + op + ", sync " + sync + ", driver only " + driverOnly + ", " + driverTemp + " / " + passengerTemp;

@@ -476,6 +476,15 @@
     "ret": "float",
     "static": false
   },
+  "framework.DatcService.setFrontClimateControl": {
+    "method": "setFrontClimateControl",
+    "params": [
+      "int",
+      "int"
+    ],
+    "ret": "void",
+    "static": false
+  },
   "framework.DatcServiceStub": {
     "class": "com.hkmc.datc.IDATCService$Stub"
   },

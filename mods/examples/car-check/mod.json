@@ -158,7 +158,8 @@
       "conditioning",
       "ambient_light",
       "guide_lines",
-      "rear_camera"
+      "rear_camera",
+      "climate"
     ]
   },
   "car_events": {

@@ -254,6 +254,7 @@
     "framework.CarServices.vehicleOption": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
     "framework.DatcListenerStub.temperature": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
     "framework.DatcService.isUnitCelsius": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
+    "framework.DatcService.setFrontClimateControl": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
     "framework.DatcService.voiceClimateValue": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
     "framework.DatcStatus.driverOnly": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
     "framework.DatcStatus.driverTempCelsius": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",

@@ -833,6 +833,7 @@ public final class Hub {
                 if ("vr".equals(what)) return must(vr(), what);
                 if ("hev".equals(what)) return must(hev(), what);
                 if ("factory".equals(what)) return must(factory(), what);
+                if ("datc".equals(what)) return must(datc(), what);
                 return must(system(), what);
             } catch (RuntimeException e) {
                 throw e;
@@ -955,6 +956,20 @@ public final class Hub {
         }
 
         private final java.util.concurrent.atomic.AtomicInteger noticeGen = new java.util.concurrent.atomic.AtomicInteger();
+
+        public int ignition() {
+            try {
+                if (!Points.has("framework.BcmService.isIgnitionOn")) return -1;
+                Object v = call(get("bcm"), "framework.BcmService.isIgnitionOn");
+                return v instanceof Boolean ? ((Boolean) v ? 1 : 0) : -1;
+            } catch (RuntimeException e) {
+                return -1;
+            }
+        }
+
+        public int climateStatus() { return callbacks.climate.op(); }
+
+        public void climate(int control, int value) { run(get("datc"), "framework.DatcService.setFrontClimateControl", control, value); }
 
         public void hideStartupNotice() {
             final int gen = noticeGen.incrementAndGet();

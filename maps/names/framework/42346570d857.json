@@ -489,6 +489,15 @@
       "ret": "void",
       "static": false
     },
+    "framework.DatcService.setFrontClimateControl": {
+      "method": "setFrontClimateControl",
+      "params": [
+        "int",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
     "framework.DatcService.voiceClimateValue": {
       "method": "getVRClimateStatus",
       "params": [
