@@ -21,6 +21,8 @@ final class Park {
     static final int UNKNOWN = 76;
     static final String OVERRIDE = "--gear-unknown-ok";
     static final String STAY = "Keep the car in P until it's done.";
+    /** how long no gear reading is asked again before the owner is asked */
+    static final long WAIT_MS = 10000;
 
     interface Go {
         /** the step itself; unknownOk: add OVERRIDE (no gear reading, the owner said go on) */
@@ -32,8 +34,25 @@ final class Park {
         new Ui.Job<Integer>() {
             @Override
             Integer work() throws Exception {
-                Hmgapid.Result r = Hmgapid.call("vehicle", "gear.park");
-                return r.code == 0 ? parse(r.output) : -1;
+                // No reading yet is asked again for a few seconds before the owner is asked: the
+                // vehicle service starts a little after the head unit, and its first read after a
+                // start can miss hmgapid's 3 s. Still never taken for P.
+                long until = android.os.SystemClock.elapsedRealtime() + WAIT_MS;
+                for (boolean told = false;; ) {
+                    Hmgapid.Result r = Hmgapid.call("vehicle", "gear.park");
+                    int g = r.code == 0 ? parse(r.output) : -1;
+                    if (g >= 0 || android.os.SystemClock.elapsedRealtime() >= until) return g;
+                    if (!told) {
+                        told = true;
+                        a.runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                android.widget.Toast.makeText(a, "Reading the gear…", android.widget.Toast.LENGTH_SHORT).show();
+                            }
+                        });
+                    }
+                    Thread.sleep(2000);
+                }
             }
 
             @Override
