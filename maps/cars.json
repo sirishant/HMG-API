@@ -844,6 +844,35 @@
    "ev"
   ]
  },
+ "hyundai/su2iev/ind/260902": {
+  "ai3_in": [
+   "ev"
+  ],
+  "bi3pe_in": [
+   "ev"
+  ],
+  "bn7_in": [
+   "ev"
+  ],
+  "car_region": [],
+  "nx4_in": [
+   "ev"
+  ],
+  "qx23_in": [
+   "ev"
+  ],
+  "qxfl_in": [
+   "ev",
+   "rightscreen"
+  ],
+  "su2iev_in": [],
+  "su2ifl_in": [
+   "ev"
+  ],
+  "su2ilwbfl_in": [
+   "ev"
+  ]
+ },
  "hyundai/su2ifl/ind/260430": {
   "ai3_in": [
    "ev"
