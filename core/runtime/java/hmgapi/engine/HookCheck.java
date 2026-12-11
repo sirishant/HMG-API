@@ -17,6 +17,7 @@ import java.util.Set;
  *   - per declared point: not mapped here and why, a safety function, a mode above the
  *     point's "allow", mapped on this unit only, a replace another mod already has;
  *   - a point whose app this car doesn't install: its hook never runs here (idle);
+ *   - an optional point the mod can't hook here: it loads without that hook (skipped);
  *   - a point the catalogue says "needs" a feature this car has off (featurexml): the hook
  *     loads, but the app may never reach that code; a mod's "feature_flags" can turn it on;
  *   - a native recipe (hooks.native) that doesn't fit this unit's copy of the library.
@@ -78,7 +79,7 @@ final class HookCheck {
                         ? " (this car's map is older than the point: a newer HMG-API's map, or `hmgapid engine map-car --local` on this car, can add it)" : "";
                 out.add(WARN + id + " won't load here: " + why + hint);
             }
-            for (Map<String, Map<String, String>> m : java.util.Arrays.asList(plan.capped, plan.idle)) {
+            for (Map<String, Map<String, String>> m : java.util.Arrays.asList(plan.capped, plan.idle, plan.skipped)) {
                 Map<String, String> c = m.get(id);
                 if (c != null) for (String w : c.values()) if (seen.add(w)) out.add(NOTE + id + ": " + w);
             }
