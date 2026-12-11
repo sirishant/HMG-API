@@ -572,10 +572,22 @@ public final class Hub {
             if ("outside_temp_f".equals(name)) return dec(f10 / 10f);
             return dec(c10 != Integer.MIN_VALUE ? c10 / 10f : (f10 / 10f - 32f) * 5f / 9f);
         }
+        if ("can_db_generation".equals(name)) {
+            int g = canDbGenerationNow();
+            return g < 0 ? null : String.valueOf(g);
+        }
         if ("hv.energy".equals(name)) return scaled(hev("framework.HevFlag.energyMap"), 0xfffe, 2);
-        if ("hv.capacity_nominal".equals(name)) return scaled(hev("framework.HevFlag.energyCapacity"), 0xfffe, 2);
+        if ("hv.capacity_nominal".equals(name)) {
+            int raw = hev("framework.HevFlag.energyCapacity");
+            if (raw < 0 || raw > 0xfffe) return null;
+            int implied = BatteryInfo.impliedPackWh(hev("framework.HevFlag.energyMap"), hev("framework.HevFlag.displayStateOfCharge"));
+            return String.valueOf(raw * BatteryInfo.capacityWhPerUnit(canDbGeneration(), raw, implied));
+        }
         if ("range".equals(name)) {
             int km = callbacks.rangeKm(500);
+            if (km < 0 && BatteryInfo.rangeFromHev(canDbGeneration())) {
+                km = BatteryInfo.hevRangeKm(hev("framework.HevFlag.addedRangeClimateOff"), hev("framework.HevFlag.rangeHidden"));
+            }
             return km < 0 ? null : String.valueOf(km);
         }
         if ("charge.target_ac".equals(name) || "charge.target_dc".equals(name)) {
@@ -584,12 +596,23 @@ public final class Hub {
         }
         if ("charge.minutes_dc".equals(name)) return scaled(hev("framework.HevFlag.dcChargeMinutes"), 0xfffe, 1);
         if ("aux.climate_power".equals(name)) return scaled(hev("framework.HevFlag.climatePower"), 0xfffe, 20);
+        if ("aux.compressor_power".equals(name)) return scaled(hev("framework.HevFlag.compressorPower"), 0xfffe, 10);
         if ("aux.other_ecu_power".equals(name)) return scaled(hev("framework.HevFlag.otherElectronicsPower"), 0xfe, 10);
         if ("aux.battery_conditioning_power".equals(name)) return scaled(hev("framework.HevFlag.batteryCompressorPower"), 0xfe, 20);
         if ("drive_mode".equals(name)) {
             int m = callbacks.driveMode;
             return m < 0 ? null : String.valueOf(m);   // not heard yet (MIN_VALUE), or the car's "unknown" (-1, outside READY)
         }
+        if ("ignition".equals(name)) {
+            if (!Points.has("framework.BcmService.isIgnitionOn")) return null;
+            return bool(Boolean.TRUE.equals(call(bcm(), "framework.BcmService.isIgnitionOn")));
+        }
+        if ("belt.driver".equals(name) || "belt.passenger".equals(name)) {
+            String id = "framework.HscanService." + name.substring(5) + "SeatBelt";
+            if (!Points.has(id)) return null;
+            return valid(num(call(hscan(), id)), 0, 1);
+        }
+        if (name.startsWith("climate.")) return callbacks.climate.read(name.substring(8));   // pushed: CarCallbacks
         if ("odometer".equals(name)) {
             int tenths = hev("framework.HevFlag.odometer");
             return tenths < 0 ? null : dec(tenths / 10f);
@@ -600,8 +623,41 @@ public final class Hub {
     static int hev(String flag) throws Exception {
         if (!Points.has(flag)) return -1;   // not in this car's map yet: "-", without a failed call
         int f = (Integer) Points.get(null, flag, null);
-        int v = num(call(service("framework.CarServices.hev", "framework.HevServiceStub.asInterface", null), "framework.HevService.hevStatus", f));
+        int v = num(call(hevService(), "framework.HevService.hevStatus", f));
         return v == 0xffff ? -1 : v;   // the car's "invalid"
+    }
+
+    static Object hevService() throws Exception {
+        return service("framework.CarServices.hev", "framework.HevServiceStub.asInterface", null);
+    }
+
+    private static volatile int canDbGeneration = -1;
+    private static volatile long canDbReadAt;
+    /** how long the generation the readings go by is used before it's read again */
+    static final long CAN_DB_REFRESH_MS = 60000;
+
+    /**
+     * The car's CAN database generation (HEV getCanDBGenerationInfo) the readings go by. The HEV
+     * service answers -1 until MICOM's first car information arrives (stock 260902), then the
+     * car's value: 0 on the Creta Electric, 2 on E-GMP. Read again every CAN_DB_REFRESH_MS, so a
+     * MICOM restart is followed. A failed read or a -1 keeps the last answer; -1 until there is
+     * one, or when the car's map doesn't have the point.
+     */
+    static int canDbGeneration() throws Exception {
+        int g = canDbGeneration;
+        if (g >= 0 && android.os.SystemClock.elapsedRealtime() - canDbReadAt < CAN_DB_REFRESH_MS) return g;
+        int now = canDbGenerationNow();
+        return now >= 0 ? now : g;
+    }
+
+    /** the generation as the HEV service answers now (the reading); -1 if it doesn't or the map hasn't the point */
+    static int canDbGenerationNow() throws Exception {
+        if (!Points.has("framework.HevService.canDbGeneration")) return -1;
+        int g = num(call(hevService(), "framework.HevService.canDbGeneration"));
+        if (g < 0) return -1;
+        canDbGeneration = g;
+        canDbReadAt = android.os.SystemClock.elapsedRealtime();
+        return g;
     }
 
     static String hevRaw(String flag) throws Exception {

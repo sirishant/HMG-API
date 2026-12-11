@@ -202,6 +202,12 @@
     "ret": "int",
     "static": false
   },
+  "framework.BcmService.isIgnitionOn": {
+    "method": "getIGNStatus",
+    "params": [],
+    "ret": "boolean",
+    "static": false
+  },
   "framework.BcmService.passengerSeatHeatOption": {
     "method": "getAstSeatHeatOption",
     "params": [],
@@ -437,6 +443,11 @@
     "type": "int",
     "static": true
   },
+  "framework.DatcListenerStub.temperature": {
+    "field": "TRANSACTION_onTemperatureInformation",
+    "type": "int",
+    "static": true
+  },
   "framework.DatcService": {
     "class": "com.hkmc.datc.IDATCService"
   },
@@ -484,6 +495,24 @@
     "type": "android.os.Parcelable$Creator",
     "static": true
   },
+  "framework.DatcStatus.driverOnly": {
+    "method": "getDriverOnly",
+    "params": [],
+    "ret": "int",
+    "static": false
+  },
+  "framework.DatcStatus.driverTempCelsius": {
+    "method": "getDrTempC",
+    "params": [],
+    "ret": "float",
+    "static": false
+  },
+  "framework.DatcStatus.operation": {
+    "method": "getOperationStatus",
+    "params": [],
+    "ret": "int",
+    "static": false
+  },
   "framework.DatcStatus.outsideTempCelsius": {
     "method": "getAmbientTempC",
     "params": [],
@@ -500,6 +529,18 @@
     "method": "getAmbientTempF",
     "params": [],
     "ret": "float",
+    "static": false
+  },
+  "framework.DatcStatus.passengerTempCelsius": {
+    "method": "getPsTempC",
+    "params": [],
+    "ret": "float",
+    "static": false
+  },
+  "framework.DatcStatus.sync": {
+    "method": "getSyncDisp",
+    "params": [],
+    "ret": "int",
     "static": false
   },
   "framework.DestinationName": {
@@ -614,6 +655,11 @@
     "type": "int",
     "static": true
   },
+  "framework.HevFlag.addedRangeClimateOff": {
+    "field": "ADDED_DIST_DATC_OFF",
+    "type": "int",
+    "static": true
+  },
   "framework.HevFlag.batteryCompressorPower": {
     "field": "DATC_BATTERYCOMPPWRCON_W",
     "type": "int",
@@ -631,6 +677,11 @@
   },
   "framework.HevFlag.climatePower": {
     "field": "DATC_CLMTPWRCNSMPTN_W",
+    "type": "int",
+    "static": true
+  },
+  "framework.HevFlag.compressorPower": {
+    "field": "PWR_E_COMPRESSOR",
     "type": "int",
     "static": true
   },
@@ -674,6 +725,11 @@
     "type": "int",
     "static": true
   },
+  "framework.HevFlag.rangeHidden": {
+    "field": "DISPLAY_DTE_OFF",
+    "type": "int",
+    "static": true
+  },
   "framework.HevService": {
     "class": "com.hkmc.hev.IHEVService"
   },
@@ -700,6 +756,12 @@
       "int"
     ],
     "ret": "void",
+    "static": false
+  },
+  "framework.HevService.canDbGeneration": {
+    "method": "getCanDBGenerationInfo",
+    "params": [],
+    "ret": "int",
     "static": false
   },
   "framework.HevService.hevStatus": {
@@ -804,6 +866,12 @@
     "ret": "int",
     "static": false
   },
+  "framework.HscanService.driverSeatBelt": {
+    "method": "getDrvStBltSwSta",
+    "params": [],
+    "ret": "int",
+    "static": false
+  },
   "framework.HscanService.highVoltageBatteryHealth": {
     "method": "getXEV_Bms_GDS_SOH",
     "params": [],
@@ -814,6 +882,12 @@
     "method": "IsCarMoving",
     "params": [],
     "ret": "boolean",
+    "static": false
+  },
+  "framework.HscanService.passengerSeatBelt": {
+    "method": "getAsstStBltSwSta",
+    "params": [],
+    "ret": "int",
     "static": false
   },
   "framework.HscanService.steeringAngle": {

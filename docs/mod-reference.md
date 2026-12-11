@@ -136,7 +136,7 @@ it off (`hmgapi.engine.Protected`; `hmgapid engine plan` lists every rule under 
   `com.hkmc.micom.protocol.AVM`/`Camera`/`PGS`/`TMU` and `…protocol.camera.*`,
   `com.hkmc.tmu.*`. A hook there, declared or not, throws `IllegalStateException`
   and is logged as `protected: refused …`.
-- **Hook points no mod declares:** `framework.pgs_service*`, `framework.CarServices.pgs`
+- **Hook points no mod declares:** `framework.PgsService*`, `framework.CarServices.pgs`
   and `framework.tmu*`. A mod that declares one isn't loaded (the plan says why). Use
   the vehicle commands `guide_lines` and `rear_camera` instead.
 
@@ -262,16 +262,22 @@ Each entry is `"<id>"`, `"<id> <range>"` or `{"id": …, "version": <range>}`; r
 | `hv.conditioning_failure` | raw | the BMS's conditioning failure popup flag (HEV `BMS_BATTCONDFAILPOPUP`); meaning of the values not known yet |
 | `conditioning.state` | text | HMG-API's conditioning request: `off`, `requested` (the indicator can't be read), `waiting`, `active`, `stopping`, `ended` (by the car), `timed_out` |
 | `odometer` | km | HEV service, `ODOMETER` |
+| `can_db_generation` | raw | the car's CAN database generation (HEV `getCanDBGenerationInfo`). The stock apps (EV, navigation, launcher, settings) pick which signals to read by it, and so does HMG-API (`hv.capacity_nominal`, `range`); a mod can too, instead of by model code. 2 on E-GMP (Ioniq 5, Ioniq 6, EV6); the Creta Electric is below 2 and sends its range, climate power and capacity differently (see `range`, `aux.compressor_power`, `hv.capacity_nominal`). `-` if the car's map doesn't have it yet, and then HMG-API reads the car as E-GMP. The Creta Electric answers 0. Read as the car answers now; the readings that go by it read it again every minute |
 | `hv.energy` | Wh | usable energy left in the battery (HEV `ENERGYMAP_1000MS`, 2 Wh steps; the BMS's own figure, so it follows wear) |
-| `hv.capacity_nominal` | Wh | the battery's nominal energy (HEV `BMS_EVENERGYCAPA`, 77400 on a 77.4 kWh Ioniq 5); doesn't follow wear |
-| `range` | km | range as the cluster shows it (cluster battery info `VCU_DTE_BASE`, asked for at most every 2 s) |
+| `hv.capacity_nominal` | Wh | the battery's nominal energy (HEV `BMS_EVENERGYCAPA`, 77400 on a 77.4 kWh Ioniq 5; the Creta Electric's is in 1 Wh steps, not 2. Which step: the one whose pack agrees with the size `hv.energy` and `hv.soc` imply, else 1 below CAN database generation 2); doesn't follow wear |
+| `range` | km | range as the cluster shows it (cluster battery info `VCU_DTE_BASE`, asked for at most every 2 s; below CAN database generation 2, when the cluster doesn't send it, HEV `ADDED_DIST_DATC_OFF`, as the Creta Electric's EV app reads it) |
 | `charge.target_ac`, `charge.target_dc` | %, 0.5 steps | the AC and DC charge limits in the EV settings (HEV `TARGET_SOC_SLOW`, `TARGET_SOC_QUICK`) |
 | `charge.minutes_dc` | min | the car's estimate of a DC fast charge to the DC limit, as on the EV screen (HEV `NOT_CHAR_QUICK_REM_TIME_EV`) |
 | `aux.climate_power`, `aux.other_ecu_power`, `aux.battery_conditioning_power` | W | power drawn now by climate control (20 W steps), the electronics and accessories (10 W steps), and the compressor for the battery (20 W steps): HEV `DATC_CLMTPWRCNSMPTN_W`, `PWR_OTHER_ECU`, `DATC_BATTERYCOMPPWRCON_W` |
+| `aux.compressor_power` | W | the A/C compressor's power draw now, 10 W steps (HEV `PWR_E_COMPRESSOR`). The Creta Electric sends this and not `aux.climate_power`; its consumption screen's Climate and Electronics are `aux.compressor_power` and `aux.other_ecu_power` |
 | `drive_mode` | raw | body control's drive mode, pushed by the car (0 default, 1 normal, 2 sport, 3 eco, 4 snow); `-` until it has said, again after a wake from QuickBoot, and while the car doesn't know (its `-1`, outside READY). HMG-API never asks for it: asking can show the drive mode pop-up |
 | `seat_heat.<seat>` (driver, passenger, rear_left, rear_right), `seat_vent.<seat>` (driver, passenger: the rear seats have none) | level 0-3 | body control's seat climate step (one value per seat: off, ventilation 1-3 or heat 1-3) |
 | `wheel_heat`, `defogger` | raw | body control's heating status: steering wheel heat (0 off), rear defogger (1 on, 0 off); pushed by the car, `-` until it has said |
 | `seat_state.<seat>` | raw | that step: 2 off, 3-5 ventilation, 6-8 heat |
+| `ignition` | 0/1 | body control (`getIGNStatus`): ignition on; accessory reads 0 |
+| `belt.driver`, `belt.passenger` | 0/1 | telematics CAN service (`getDrvStBltSwSta`, `getAsstStBltSwSta`): the front seat belts buckled; the passenger's reads 0 with the ignition off (Creta Electric) |
+| `climate.on`, `climate.sync`, `climate.driver_only` | 0/1 | climate control's status (pushed): the front climate on, Sync on, Driver Only on; `-` until the car has said |
+| `climate.driver_temp`, `climate.passenger_temp` | °C | the front set temperatures (climate control's temperature report, pushed; seen on a car that shows Celsius) |
 | `outside_temp`, `outside_temp_f` | °C, °F | climate control's outside temperature (pushed by the car; converted on a car that shows the other unit) |
 | `parking_brake` | 0/1 | the electronic parking brake engaged |
 | `power` | text | the power service's status: `on`, `logic_on` (the car is off, the head unit still up), `adm`, `system_ready`, `delay_mode`, `preparing_off`, `off` |

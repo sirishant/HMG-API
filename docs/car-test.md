@@ -143,12 +143,13 @@ press SOS.
      what the cluster shows.
 3. EV readings, car in READY:
    ```
-   adb shell hmgapid vehicle hv.energy hv.capacity_nominal range charge.target_ac charge.target_dc charge.minutes_dc aux.climate_power aux.other_ecu_power aux.battery_conditioning_power drive_mode
+   adb shell hmgapid vehicle can_db_generation hv.energy hv.capacity_nominal range charge.target_ac charge.target_dc charge.minutes_dc aux.climate_power aux.compressor_power aux.other_ecu_power aux.battery_conditioning_power drive_mode
    ```
    - **Expect:** `range` matches the cluster (km; a US car shows miles: × 1.609),
      `charge.target_ac`/`charge.target_dc` the charge limits in the EV settings,
      `charge.minutes_dc` the EV screen's DC estimate, `hv.capacity_nominal` 77400 on a
-     77.4 kWh pack, `hv.energy` roughly `hv.soc` % of the usable capacity.
+     77.4 kWh pack (51400 on a 51.4 kWh Creta Electric), `hv.energy` roughly `hv.soc` % of the usable capacity,
+     `can_db_generation` 2 on E-GMP (below 2 on a Creta Electric: note the number).
    - Turn climate control on, fan high: `aux.climate_power` rises. Change the drive
      mode: `drive_mode` follows (0 default, 1 normal, 2 sport, 3 eco, 4 snow).
      **Note** all values and what the car shows.

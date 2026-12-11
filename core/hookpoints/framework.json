@@ -1101,6 +1101,17 @@
       "about": "one HEV value by its HEVFlag"
     },
     {
+      "id": "framework.HevService.canDbGeneration",
+      "kind": "method",
+      "of": "framework.HevService",
+      "find": {
+        "name": "getCanDBGenerationInfo",
+        "params": [],
+        "ret": "int"
+      },
+      "about": "the car's CAN database generation: the stock apps (EV, navigation, launcher, settings) pick which signals to read by it; 2 on E-GMP"
+    },
+    {
       "id": "framework.HevFlag",
       "kind": "class",
       "find": {
@@ -1226,6 +1237,39 @@
         "static": true
       },
       "about": "the electronics' and accessories' power draw now, 10 W steps"
+    },
+    {
+      "id": "framework.HevFlag.compressorPower",
+      "kind": "field",
+      "of": "framework.HevFlag",
+      "find": {
+        "name": "PWR_E_COMPRESSOR",
+        "type": "int",
+        "static": true
+      },
+      "about": "the A/C compressor's power draw now, 10 W steps (the Creta Electric's consumption screen shows it as Climate)"
+    },
+    {
+      "id": "framework.HevFlag.addedRangeClimateOff",
+      "kind": "field",
+      "of": "framework.HevFlag",
+      "find": {
+        "name": "ADDED_DIST_DATC_OFF",
+        "type": "int",
+        "static": true
+      },
+      "about": "bits 8-23: the range now, km; bits 0-7: the km the climate's off would add (the Creta Electric's EV app reads its range here)"
+    },
+    {
+      "id": "framework.HevFlag.rangeHidden",
+      "kind": "field",
+      "of": "framework.HevFlag",
+      "find": {
+        "name": "DISPLAY_DTE_OFF",
+        "type": "int",
+        "static": true
+      },
+      "about": "1 while the cluster hides its range"
     },
     {
       "id": "framework.HevFlag.batteryCompressorPower",
@@ -1475,6 +1519,28 @@
         "ret": "byte"
       },
       "about": "the Auxiliary Battery Saver option (raw)"
+    },
+    {
+      "id": "framework.HscanService.driverSeatBelt",
+      "kind": "method",
+      "of": "framework.HscanService",
+      "find": {
+        "name": "getDrvStBltSwSta",
+        "params": [],
+        "ret": "int"
+      },
+      "about": "driver's seat belt switch: 1 buckled"
+    },
+    {
+      "id": "framework.HscanService.passengerSeatBelt",
+      "kind": "method",
+      "of": "framework.HscanService",
+      "find": {
+        "name": "getAsstStBltSwSta",
+        "params": [],
+        "ret": "int"
+      },
+      "about": "front passenger's seat belt switch: 1 buckled (0 with the ignition off on the Creta Electric)"
     },
     {
       "id": "framework.CarServices",
@@ -2831,6 +2897,17 @@
       "about": "onDatcStatus(DatcStatus): the climate status, sent on registration and on change"
     },
     {
+      "id": "framework.DatcListenerStub.temperature",
+      "kind": "field",
+      "of": "framework.DatcListenerStub",
+      "find": {
+        "name": "TRANSACTION_onTemperatureInformation",
+        "type": "int",
+        "static": true
+      },
+      "about": "onTemperatureInformation's transaction code: (float, int) pairs, the driver's set temperature first, the front passenger's third"
+    },
+    {
       "id": "framework.DatcService.registerListener",
       "kind": "method",
       "of": "framework.DatcService",
@@ -2919,6 +2996,61 @@
       "about": "255: the Celsius value isn't valid (a US car fills Fahrenheit)"
     },
     {
+      "id": "framework.DatcStatus.operation",
+      "kind": "method",
+      "of": "framework.DatcStatus",
+      "find": {
+        "name": "getOperationStatus",
+        "params": [],
+        "ret": "int"
+      },
+      "about": "DatcOperationState: 0 off, 1 normal (on), 2 system off, 3 self-diagnosis, 4 AQS, 7 invalid"
+    },
+    {
+      "id": "framework.DatcStatus.sync",
+      "kind": "method",
+      "of": "framework.DatcStatus",
+      "find": {
+        "name": "getSyncDisp",
+        "params": [],
+        "ret": "int"
+      },
+      "about": "Sync shown: 1 on"
+    },
+    {
+      "id": "framework.DatcStatus.driverOnly",
+      "kind": "method",
+      "of": "framework.DatcStatus",
+      "find": {
+        "name": "getDriverOnly",
+        "params": [],
+        "ret": "int"
+      },
+      "about": "Driver Only shown: 1 on"
+    },
+    {
+      "id": "framework.DatcStatus.driverTempCelsius",
+      "kind": "method",
+      "of": "framework.DatcStatus",
+      "find": {
+        "name": "getDrTempC",
+        "params": [],
+        "ret": "float"
+      },
+      "about": "the driver's set temperature, Celsius"
+    },
+    {
+      "id": "framework.DatcStatus.passengerTempCelsius",
+      "kind": "method",
+      "of": "framework.DatcStatus",
+      "find": {
+        "name": "getPsTempC",
+        "params": [],
+        "ret": "float"
+      },
+      "about": "the front passenger's set temperature, Celsius"
+    },
+    {
       "id": "framework.BcmService.driverSeatHeatOption",
       "kind": "method",
       "of": "framework.BcmService",
@@ -2970,6 +3102,17 @@
         "ret": "int"
       },
       "about": "battery conditioning indicator: 1 conditioning, 0 not (as Launchpad reads it)"
+    },
+    {
+      "id": "framework.BcmService.isIgnitionOn",
+      "kind": "method",
+      "of": "framework.BcmService",
+      "find": {
+        "name": "getIGNStatus",
+        "params": [],
+        "ret": "boolean"
+      },
+      "about": "ignition on (accessory reads false)"
     },
     {
       "id": "framework.HevFlag.batteryConditioningFailure",

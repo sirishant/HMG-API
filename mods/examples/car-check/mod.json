@@ -137,9 +137,18 @@
       "charge.target_dc",
       "charge.minutes_dc",
       "aux.climate_power",
+      "aux.compressor_power",
       "aux.other_ecu_power",
       "aux.battery_conditioning_power",
-      "drive_mode"
+      "drive_mode",
+      "ignition",
+      "belt.driver",
+      "belt.passenger",
+      "climate.on",
+      "climate.sync",
+      "climate.driver_only",
+      "climate.driver_temp",
+      "climate.passenger_temp"
     ],
     "commands": [
       "charge_door",

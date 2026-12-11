@@ -13,7 +13,8 @@ import hmgapi.hook.Points;
  * (body control's onDriveModeChanged: getDriveMode would ask the car, which can show the
  * drive mode pop-up), and the outside
  * temperature (climate control's onDatcStatus: DatcStatus, sent on registration and on
- * change; the system service's own ambient callbacks send 0 on the EV6), and the
+ * change; the system service's own ambient callbacks send 0 on the EV6), the front climate's
+ * state and set temperatures (the same status, and onTemperatureInformation), and the
  * ambient light (the system service's SML_STATUS_CHANGED broadcast, passed on by
  * hmgapi.hook.LightRelay in system_server: a binder registered here as a receiver was
  * accepted but never got a broadcast on the EV6), and the battery info the cluster
@@ -29,6 +30,8 @@ import hmgapi.hook.Points;
 final class CarCallbacks {
     /** the outside temperature (climate control's status), with its -40 "no value yet": see Ambient */
     final Ambient outside = new Ambient();
+    /** the front climate's state and set temperatures (climate control's status and temperature report): see Climate */
+    final Climate climate = new Climate();
     volatile boolean saidNoAmbient;
     /** body control's heating status: steering wheel heat, rear defogger (raw); MIN_VALUE: not heard yet */
     volatile int wheelHeat = Integer.MIN_VALUE, defogger = Integer.MIN_VALUE;
@@ -201,11 +204,26 @@ final class CarCallbacks {
             try {
                 Object svc = Hub.datc();
                 if (svc != null) {
-                    int code = (Integer) Points.get(null, "framework.DatcListenerStub.status", null);
+                    final int code = (Integer) Points.get(null, "framework.DatcListenerStub.status", null);
                     final Object creator = Points.get(null, "framework.DatcStatus.creator", null);
-                    Listener l = new Listener(Points.cls(null, "framework.DatcListener").getName(), code) {
+                    // the climate's state and set temperatures: only on a car whose map has these points
+                    final boolean state = Points.has("framework.DatcStatus.operation") && Points.has("framework.DatcStatus.sync")
+                            && Points.has("framework.DatcStatus.driverOnly") && Points.has("framework.DatcStatus.driverTempCelsius")
+                            && Points.has("framework.DatcStatus.passengerTempCelsius");
+                    final int temps = state && Points.has("framework.DatcListenerStub.temperature")
+                            ? (Integer) Points.get(null, "framework.DatcListenerStub.temperature", null) : -1;
+                    Listener l = new Listener(Points.cls(null, "framework.DatcListener").getName(), code, temps) {
                         @Override
                         void got(int c, Parcel d) {
+                            if (c == temps && c != code) {
+                                // onTemperatureInformation: (float, int) pairs; the driver's set temperature first, the front passenger's third
+                                float driver = d.readFloat();
+                                d.readInt();
+                                d.readFloat();
+                                d.readInt();
+                                climate.temperatures(driver, d.readFloat());
+                                return;
+                            }
                             if (d.readInt() == 0) return;   // a null status
                             Object st = ((android.os.Parcelable.Creator<?>) creator).createFromParcel(d);
                             float f = (Float) Points.call(null, "framework.DatcStatus.outsideTempFahrenheit", st);
@@ -217,13 +235,21 @@ final class CarCallbacks {
                                 saidNoAmbient = true;
                             }
                             if ("first".equals(said)) System.out.println("vehicle: climate status, first outside temperature: " + f + " F, " + cc + " C (state " + stateC + ")");
+                            if (!state) return;
+                            if (climate.status((Integer) Points.call(null, "framework.DatcStatus.operation", st),
+                                    (Integer) Points.call(null, "framework.DatcStatus.sync", st),
+                                    (Integer) Points.call(null, "framework.DatcStatus.driverOnly", st),
+                                    (Float) Points.call(null, "framework.DatcStatus.driverTempCelsius", st),
+                                    (Float) Points.call(null, "framework.DatcStatus.passengerTempCelsius", st))) {
+                                System.out.println("vehicle: climate status, first state: " + climate.describe());
+                            }
                         }
                     };
                     Object proxy = Points.call(null, "framework.DatcListenerStub.asInterface", null, l);
                     Points.call(svc.getClass().getClassLoader(), "framework.DatcService.registerListener", svc, proxy, l);
                     system = l;
                     lastFailure = null;
-                    System.out.println("vehicle: listening to climate control (outside temperature)");
+                    System.out.println("vehicle: listening to climate control (outside temperature" + (state ? ", climate state" : "") + ")");
                 }
             } catch (Throwable t) {
                 String why = String.valueOf(t.getCause() != null ? t.getCause() : t);
