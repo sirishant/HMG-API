@@ -557,6 +557,48 @@
       "about": "turn-by-turn to the cluster/HUD"
     },
     {
+      "id": "framework.NavigationCluster.updateTbtTrapInfo",
+      "kind": "method",
+      "of": "framework.NavigationCluster",
+      "find": {
+        "name": "updateTBTTrapInfo",
+        "params": [
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "the navigation's warning frame (speed limit, cameras, the distance bar's level): turn-by-turn's bar"
+    },
+    {
+      "id": "framework.NavigationCluster.updateTbtTrapInfoNew",
+      "kind": "method",
+      "of": "framework.NavigationCluster",
+      "find": {
+        "name": "updateTBTTrapInfoNew",
+        "params": [
+          "com.hkmc.cluster.NavigationCluster$NaviTbtTrapInfo"
+        ],
+        "ret": "void"
+      },
+      "about": "the navigation's warning frame, the Parcelable form: turn-by-turn's bar"
+    },
+    {
       "id": "framework.NavigationCluster.updateCrossroadName",
       "kind": "method",
       "of": "framework.NavigationCluster",
@@ -733,6 +775,34 @@
       }
     },
     {
+      "id": "framework.NaviTbtTrapInfo",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.cluster.NavigationCluster$NaviTbtTrapInfo"
+      },
+      "about": "the warning frame as one Parcelable (updateTBTTrapInfoNew)"
+    },
+    {
+      "id": "framework.NaviTbtTrapInfo.new",
+      "kind": "ctor",
+      "of": "framework.NaviTbtTrapInfo",
+      "find": {
+        "params": [
+          "android.os.Parcel"
+        ]
+      }
+    },
+    {
+      "id": "framework.NaviTbtTrapInfo.barGraphLevel",
+      "kind": "field",
+      "of": "framework.NaviTbtTrapInfo",
+      "find": {
+        "name": "barGraphLevel",
+        "type": "int"
+      },
+      "about": "the distance bar's level, 0-100"
+    },
+    {
       "id": "framework.DestinationName",
       "kind": "class",
       "find": {
@@ -817,6 +887,17 @@
         "ret": "int"
       },
       "about": "the owner's distance unit: 0 km, 1 miles"
+    },
+    {
+      "id": "framework.UsmManager.getHudArView",
+      "kind": "method",
+      "of": "framework.UsmManager",
+      "find": {
+        "name": "getHUD_ARView",
+        "params": [],
+        "ret": "int"
+      },
+      "about": "the AR HUD's view setting: 1-6 and 0x11-0x15 are AR views, any other value means no AR HUD (250 on a Creta Electric), -1 no value yet (early after a start); turn-by-turn's format"
     },
     {
       "id": "framework.BuildInfo",

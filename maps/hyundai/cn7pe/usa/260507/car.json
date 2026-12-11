@@ -365,7 +365,13 @@
     "voice.VoiceHandlerService": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
     "voice.VoiceHandlerService.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
     "voice.VoiceHandlerService.onDestroy": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
-    "voice.VoiceHandlerService.onStartCommand": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it"
+    "voice.VoiceHandlerService.onStartCommand": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.NaviTbtTrapInfo": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.NaviTbtTrapInfo.barGraphLevel": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.NaviTbtTrapInfo.new": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.NavigationCluster.updateTbtTrapInfo": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.NavigationCluster.updateTbtTrapInfoNew": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.UsmManager.getHudArView": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it"
   },
   "unconfirmed": [
     "buttonsettings.Adapter.setBooleanList",
