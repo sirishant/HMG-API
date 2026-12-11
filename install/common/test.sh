@@ -479,6 +479,27 @@ env ROOT="$T" PATH="$T/fakebin:$PATH" $SH "$PWD/boot.sh" > /dev/null 2>&1
 n=0; until grep -q release-held "$T/hmgapid.calls" 2>/dev/null || [ $n -ge 50 ]; do sleep 0.1; n=$((n + 1)); done
 check "boot: apps left held: engine release-held once Android is up (no recover without a journal)" "engine release-held|" "$(calls)"
 rm -f "$D/state/held.txt"
+# an install cut off (a power cut): its progress file still says running
+mkdir -p "$D/public"
+pg() { printf 'op=install\nversion=2.0.0\nstep=3\nsteps=6\ntext=Putting files on /system\nstate=%s\nresult=\nrestart=no\nsource=usb\npid=4242\nshown=1\n' "$1" > "$D/public/progress"; }
+pgv() { while IFS='=' read -r k v; do [ "$k" = "$1" ] && echo "$v"; done < "$D/public/progress"; }
+pg running; env ROOT="$T" $SH "$PWD/boot.sh" > "$T/boot.out" 2>&1
+check "boot: a progress file left running by a cut-off install: marked failed" "failed no" "$(pgv state) $(pgv restart)"
+check "... saying it was cut off, run it again" "yes" "$(pgv result | grep -q 'cut off before it finished' && echo yes)"
+check "... the step it stopped at kept for the screen" "3 Putting files on /system" "$(pgv step) $(pgv text)"
+check "... readable by the app" "-rw-r--r--" "$(ls -l "$D/public/progress" | cut -c1-10)"
+pg done; env ROOT="$T" $SH "$PWD/boot.sh" > /dev/null 2>&1
+check "boot: a finished one is left alone" "done" "$(pgv state)"
+if [ -d /proc/$$ ]; then
+    sh -c 'sleep 30; :' x-install.sh & HOLDER=$!
+    mkdir -p "$T/dev/.hmgapi-install"; echo $HOLDER > "$T/dev/.hmgapi-install/pid"
+    pg running; env ROOT="$T" $SH "$PWD/boot.sh" > /dev/null 2>&1
+    check "boot: one that holds the install lock right now: left running" "running" "$(pgv state)"
+    kill $HOLDER; wait $HOLDER 2>/dev/null || :; rm -rf "$T/dev/.hmgapi-install"
+else
+    echo "skip  boot: a progress file whose install is running (no /proc here)"
+fi
+rm -f "$D/public/progress"
 
 
 # boot.sh, once after an install: opens the app (open.sh) when Android is up, the app is

@@ -27,6 +27,32 @@ H=$ROOT/system/bin/hmgapid
 echo "$(date) boot"
 rm -f $D/public/restart-needed   # a restart the last boot was waiting for: this start is it
 
+# An install, update or uninstall cut off (a power cut, a restart) leaves the progress file at
+# "running" until the next one rewrites it, and the app's progress screen would show it as still
+# going. Nothing can be running at this point unless it holds the install lock (lib.sh
+# install_lock: a live install.sh, or one just taking it, with no pid yet): otherwise it's
+# marked failed, saying it was cut off. Power cuts at every step left a unit that starts and a
+# second run that finishes (2026-12-10, an emulated US EV6), so the advice is to run it again.
+PG=$D/public/progress
+if [ -f "$PG" ] && grep -q '^state=running$' "$PG"; then
+    lp=$(cat $ROOT/dev/.hmgapi-install/pid 2>/dev/null)
+    if [ -n "$lp" ] && grep -q install.sh /proc/$lp/cmdline 2>/dev/null; then
+        :   # running now
+    elif [ -d $ROOT/dev/.hmgapi-install ] && [ -z "$lp" ]; then
+        :   # being taken right now
+    else
+        while IFS='=' read -r k v; do
+            case "$k" in
+                state) echo "state=failed" ;;
+                result) echo "result=It was cut off before it finished (the head unit lost power or restarted). Run it again to finish." ;;
+                restart) echo "restart=no" ;;
+                *) echo "$k=$v" ;;
+            esac
+        done < "$PG" > "$PG.new" && chmod 644 "$PG.new" && mv "$PG.new" "$PG" \
+            && echo "$(date) progress: an install or uninstall was cut off, marked failed for the app"
+    fi
+fi
+
 # The restart after a rollback, once the car is parked. A restart takes the reverse camera's
 # picture away for about a minute (Android shows it on these units), and right after power-on,
 # when this runs, the driver may be about to reverse: in P isn't enough then. So it waits, in
