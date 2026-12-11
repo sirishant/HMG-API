@@ -22,8 +22,10 @@ import java.util.Set;
 final class UsbUpdates {
     private UsbUpdates() {}
 
-    /** HMG-API's release key: only releases signed with it update HMG-API. */
-    static final String RELEASE_UUID = "7c8adfcb-bf60-88ac-9389-62e9d43728e1";
+    /** HMG-API's release key: only releases signed with it update HMG-API. The Creta fork's
+     *  builds trust the fork's own release key (upstream's is 7c8adfcb-bf60-88ac-9389-62e9d43728e1):
+     *  its app has another signer, so an upstream release can't update it in place anyway. */
+    static final String RELEASE_UUID = "4a60dd53-60b2-8cf8-a111-0f3884eaeba8";
     static final String[] MOUNTS = { "/storage/usb0", "/storage/usb1", "/storage/usb2",
         "/mnt/media_rw/usb0", "/mnt/media_rw/usb1", "/mnt/media_rw/usb2" };
 
