@@ -3129,6 +3129,28 @@
       "about": "ignition on (accessory reads false)"
     },
     {
+      "id": "framework.BcmService.battery12vStateOfCharge",
+      "kind": "method",
+      "of": "framework.BcmService",
+      "find": {
+        "name": "getBatSoc_M",
+        "params": [],
+        "ret": "int"
+      },
+      "about": "12V battery state of charge, % (body control's value; -1 or 0: none). battery12v.soc's second source, for cars whose telematics getBatSoc answers 0 (Creta Electric)"
+    },
+    {
+      "id": "framework.BcmService.battery12vSocStatus",
+      "kind": "method",
+      "of": "framework.BcmService",
+      "find": {
+        "name": "getSocStatus",
+        "params": [],
+        "ret": "int"
+      },
+      "about": "12V battery state of charge, % (the body bus's value; -1 or 0: none). battery12v.soc's third source; on the Creta Electric the only one with a value"
+    },
+    {
       "id": "framework.HevFlag.batteryConditioningFailure",
       "kind": "field",
       "of": "framework.HevFlag",

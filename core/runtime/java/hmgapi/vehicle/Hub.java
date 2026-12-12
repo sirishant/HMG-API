@@ -507,7 +507,7 @@ public final class Hub {
         }
         if ("pedal.accel".equals(name)) return dec((Float) call(hscan(), "framework.HscanService.acceleratorPedal"));
         if ("brake.pressure".equals(name)) return dec((Float) call(hscan(), "framework.HscanService.brakePressure"));
-        if ("battery12v.soc".equals(name)) return valid(num(call(hscan(), "framework.HscanService.battery12vStateOfCharge")), 0, 100);
+        if ("battery12v.soc".equals(name)) return battery12vSoc();
         if ("battery12v.sensor_state".equals(name)) return mapped(hscan(), "framework.HscanService.battery12vSensorState");
         if ("battery12v.sensor_invalid".equals(name)) return mapped(hscan(), "framework.HscanService.battery12vSensorInvalid");
         if ("battery12v.sensor_error".equals(name)) return mapped(hscan(), "framework.HscanService.battery12vSensorError");
@@ -763,6 +763,20 @@ public final class Hub {
 
     static Object audio() throws Exception {
         return service("framework.CarServices.audioSetup", "framework.MicomAudioServiceStub.asInterface", null);
+    }
+
+    /** battery12v.soc: telematics getBatSoc, then body control's getters (Battery12v: which wins and why) */
+    static String battery12vSoc() {
+        return Battery12v.pick(
+                new Battery12v.Source() { public int read() throws Exception { return num(call(hscan(), "framework.HscanService.battery12vStateOfCharge")); } },
+                bcmSource("framework.BcmService.battery12vStateOfCharge"),
+                bcmSource("framework.BcmService.battery12vSocStatus"));
+    }
+
+    /** a body control getter as a 12V source; null when this car's map hasn't got it */
+    static Battery12v.Source bcmSource(final String id) {
+        if (!Points.has(id)) return null;
+        return new Battery12v.Source() { public int read() throws Exception { return num(call(bcm(), id)); } };
     }
 
     static Object bcm() throws Exception {

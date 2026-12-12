@@ -252,7 +252,7 @@ Each entry is `"<id>"`, `"<id> <range>"` or `{"id": …, "version": <range>}`; r
 | `driving.restricted` | 0/1 | driving restriction (what stock video apps follow) |
 | `steering.angle` | degrees, left negative | telematics CAN service (`getSasAngleVal`) |
 | `pedal.accel`, `brake.pressure` | raw | telematics CAN service |
-| `battery12v.soc` | % | telematics CAN service (`getBatSoc`) |
+| `battery12v.soc` | % | the first with a value (1-100) of: telematics CAN service (`getBatSoc`), body control (`getBatSoc_M`), the body bus (`getSocStatus`); `-` when none has one. The Creta Electric answers 0 from `getBatSoc`: its level comes from `getSocStatus` |
 | `battery12v.sensor_state`, `battery12v.sensor_invalid`, `battery12v.sensor_error` | raw | the 12V battery sensor's flags, telematics CAN service (`getBATSNSRState`, `getBATSNSRInvalid`, `getBATSNSRError`); meanings not worked out yet |
 | `battery12v.saver` | raw | the Auxiliary Battery Saver option, telematics CAN service (`get_BAT_AuxBattOpt`) |
 | `hv.soc` | %, 0.5 steps | HEV service, `DISPLAY_SOC` |

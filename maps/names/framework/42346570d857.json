@@ -187,6 +187,18 @@
     "framework.BcmService": {
       "class": "com.hkmc.bcm.IBCMService"
     },
+    "framework.BcmService.battery12vSocStatus": {
+      "method": "getSocStatus",
+      "params": [],
+      "ret": "int",
+      "static": false
+    },
+    "framework.BcmService.battery12vStateOfCharge": {
+      "method": "getBatSoc_M",
+      "params": [],
+      "ret": "int",
+      "static": false
+    },
     "framework.BcmService.batteryConditioningIndicator": {
       "method": "getBattCondIndSta",
       "params": [],

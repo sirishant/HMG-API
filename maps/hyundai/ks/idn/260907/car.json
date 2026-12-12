@@ -222,6 +222,8 @@
     }
   },
   "missing": {
+    "framework.BcmService.battery12vSocStatus": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.BcmService.battery12vStateOfCharge": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
     "framework.BcmService.isIgnitionOn": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
     "framework.DatcListenerStub.temperature": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
     "framework.DatcService.setFrontClimateControl": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
