@@ -37,6 +37,26 @@ final class Gear {
         }
     }
 
+    /**
+     * The gear reading with the car's parking brake and reverse (the system service's
+     * onParkingStatus and onReverseStatus, pushed to a listener: CarCallbacks), each 1, 0 or -1
+     * (not heard / no reading). Reverse on: not in P, whatever else says. The system service sets
+     * gear P only from a status the car sends once it's READY (seen on the Creta Electric:
+     * getGearPStatus 0 after a head unit start in ACC, 1 as soon as it was READY), so with gear P
+     * reading 0 and the car switched off, ignition 0 and READY 0 (each read from the car; no
+     * answer is -1, never off), the parking brake on counts as P: a car that's off can't leave P
+     * (on the Creta shifting to P puts the parking brake on, putting it on in D shifts to P, and
+     * ignition reads 0 whenever the car isn't READY; an educated guess for other electric cars).
+     * Both must say off, so one reading that's wrong isn't enough; a car with no READY reading
+     * keeps its gear P reading. Otherwise the gear P reading as it is (no reading stays none).
+     */
+    static int withBrake(int gearP, int brake, int reverse, int ignition, int ready) {
+        if (reverse == 1) return 0;
+        if (gearP == 1) return 1;
+        if (gearP == 0 && brake == 1 && ignition == 0 && ready == 0) return 1;
+        return gearP;
+    }
+
     /** 1 and 0 as they are; anything else (an error, a value getGearPStatus never gives) none */
     static int of(int raw) {
         return raw == 1 ? 1 : raw == 0 ? 0 : -1;

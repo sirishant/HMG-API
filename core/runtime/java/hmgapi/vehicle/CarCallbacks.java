@@ -43,6 +43,34 @@ final class CarCallbacks {
     /** the ambient light's last status: r, g, b (2 bytes each), brightness, dimmed while driving, drive mode; null until heard */
     volatile byte[] sml;
 
+    /**
+     * The system service's parking brake and reverse (onParkingStatus, onReverseStatus: no getter
+     * has them; addListener sends the current values at once, then each change): 1, 0, or -1 not
+     * heard yet. Read by the gear reading (Gear.withBrake) and parking_brake.
+     */
+    volatile int parkingBrake = -1, reverse = -1;
+    private Object micom;
+    /** the system service the listener is registered with (its own: a reading's error clears Hub.services, not this) */
+    private IBinder micomService;
+    private String lastMicomFailure;
+
+    /** the listener; com.hkmc.micom.SystemListener is the framework's own empty one (automotive.jar) */
+    final class MicomListener extends com.hkmc.micom.SystemListener {
+        @Override
+        public void onParkingStatus(boolean on) {
+            int v = on ? 1 : 0;
+            if (v != parkingBrake) System.out.println("vehicle: parking brake " + (on ? "on" : "off"));
+            parkingBrake = v;
+        }
+
+        @Override
+        public void onReverseStatus(boolean on) {
+            int v = on ? 1 : 0;
+            if (v != reverse) System.out.println("vehicle: reverse " + (on ? "on" : "off"));
+            reverse = v;
+        }
+    }
+
     private Listener system, bcm;
     private volatile Listener cluster;
     private String lastFailure, lastBcmFailure, lastClusterFailure;   // logged once, not every tick
@@ -114,6 +142,7 @@ final class CarCallbacks {
     /** (re)registers when not registered or the car's service went away; called every tick */
     synchronized void ensure() {
         ensureLight();
+        ensureMicom();
         if (bcm != null && !alive("framework.CarServices.bcm")) {   // the service restarted: look it up again
             Hub.services.remove("framework.CarServices.bcm");
             bcm = null;
@@ -396,6 +425,34 @@ final class CarCallbacks {
         if (sml == null) System.out.println("vehicle: ambient light status heard");
         sml = s;
         if (Hub.commands != null) Hub.commands.lightReported(Hub.CarServices.light(s));
+    }
+
+    /** the system service's listener (parking brake, reverse), on a map that has addListener */
+    private void ensureMicom() {
+        if (micom != null && (micomService == null || !micomService.isBinderAlive())) {   // the service restarted: its values went with it
+            Hub.services.remove("framework.CarServices.system");
+            micom = null;
+            micomService = null;
+            parkingBrake = -1;
+            reverse = -1;
+        }
+        if (micom != null || !Points.ready() || !Points.has("framework.SystemService.addListener")) return;
+        try {
+            Object svc = Hub.system();
+            if (svc == null) return;
+            IBinder b = (IBinder) svc.getClass().getMethod("asBinder").invoke(svc);
+            Object l = new MicomListener();
+            Points.call(svc.getClass().getClassLoader(), "framework.SystemService.addListener", svc, l);
+            micom = l;
+            micomService = b;
+            lastMicomFailure = null;
+            System.out.println("vehicle: listening to the system service (parking brake, reverse)");
+        } catch (Throwable t) {
+            String why = String.valueOf(t.getCause() != null ? t.getCause() : t);
+            if (!why.equals(lastMicomFailure)) System.out.println("vehicle: system service listener: " + why + " (trying again every few seconds)");
+            lastMicomFailure = why;
+            Hub.services.remove("framework.CarServices.system");
+        }
     }
 
     /** asks the car once for its light's status, so the owner's light is known before a mod changes it */

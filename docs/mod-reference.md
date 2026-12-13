@@ -246,7 +246,7 @@ Each entry is `"<id>"`, `"<id> <range>"` or `{"id": …, "version": <range>}`; r
 
 | Name | Unit | From the car's |
 |---|---|---|
-| `gear.park` | 0/1 | system service, gear P |
+| `gear.park` | 0/1 | system service, gear P; reverse on is never P, and with gear P 0 and the car off (`ignition` 0 and `hv.ready` 0, both answered by the car) the parking brake on counts as P, since the car sets gear P only once it's READY (Creta Electric) |
 | `speed` | km/h | telematics CAN service (`getCarSpeed`) |
 | `moving` | 0/1 | telematics CAN service |
 | `driving.restricted` | 0/1 | driving restriction (what stock video apps follow) |
@@ -279,7 +279,7 @@ Each entry is `"<id>"`, `"<id> <range>"` or `{"id": …, "version": <range>}`; r
 | `climate.on`, `climate.sync`, `climate.driver_only` | 0/1 | climate control's status (pushed): the front climate on, Sync on, Driver Only on; `-` until the car has said |
 | `climate.driver_temp`, `climate.passenger_temp` | °C | the front set temperatures (climate control's temperature report, pushed; seen on a car that shows Celsius) |
 | `outside_temp`, `outside_temp_f` | °C, °F | climate control's outside temperature (pushed by the car; converted on a car that shows the other unit) |
-| `parking_brake` | 0/1 | the electronic parking brake engaged |
+| `parking_brake` | 0/1 | the electronic parking brake engaged (the system service's status, or before READY, when the car hasn't set it yet, the parking brake it pushes to listeners) |
 | `power` | text | the power service's status: `on`, `logic_on` (the car is off, the head unit still up), `adm`, `system_ready`, `delay_mode`, `preparing_off`, `off` |
 | `doors.closed` | 0/1 | all four doors closed (body control, pushed; the trunk and hood don't count); `-` until the car has said |
 | `parked` | 0/1 | HMG-API's parked state, by the owner's rule (the `parked` / `unparked` car events) |

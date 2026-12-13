@@ -471,9 +471,19 @@ public final class Hub {
     }
 
     static String read(String name) throws Exception {
-        if ("gear.park".equals(name)) {   // on every car: no map needed (gearP)
+        if ("gear.park".equals(name)) {   // on every car: no map needed (gearP); the parking brake with the car off (Gear.withBrake)
             int g = gearP();
-            return g < 0 ? null : bool(g == 1);
+            int b = callbacks.parkingBrake, r = callbacks.reverse;
+            int ign = -1, ready = -1;
+            if (g == 0 && b == 1 && r != 1) {
+                ign = flag("ignition");
+                if (ign == 0) ready = flag("hv.ready");
+            }
+            int v = Gear.withBrake(g, b, r, ign, ready);
+            String why = v == g ? null : v == 1 ? "gear P reads " + g + " with the car off (ignition 0, READY " + ready + "), parking brake on: in P" : "reverse on: not in P";
+            if (why != null && !why.equals(gearWhy)) System.out.println("vehicle: " + why);
+            gearWhy = why;
+            return v < 0 ? null : bool(v == 1);
         }
         if (!Points.ready()) return null;
         if ("power".equals(name)) {
@@ -493,8 +503,12 @@ public final class Hub {
             }
         }
         if ("parking_brake".equals(name)) {   // EPB status: 2 engaged, 1 released (EV6, 2026-10-31)
-            int st = num(call(system(), "framework.SystemService.parkingBrakeStatus"));
-            return st == 2 ? "1" : st == 1 ? "0" : null;
+            int st = -1;
+            if (Points.has("framework.SystemService.parkingBrakeStatus")) st = num(call(system(), "framework.SystemService.parkingBrakeStatus"));
+            if (st == 2 || st == 1) return st == 2 ? "1" : "0";
+            // the status is set only once the car is READY (Creta Electric): the listener's
+            int b = callbacks.parkingBrake;
+            return b < 0 ? null : String.valueOf(b);
         }
         if ("speed".equals(name)) return dec(((Float) call(hscan(), "framework.HscanService.carSpeed", (byte) 0)).floatValue());
         if ("moving".equals(name)) return bool(Boolean.TRUE.equals(call(hscan(), "framework.HscanService.isMoving")));
@@ -605,7 +619,8 @@ public final class Hub {
         }
         if ("ignition".equals(name)) {
             if (!Points.has("framework.BcmService.isIgnitionOn")) return null;
-            return bool(Boolean.TRUE.equals(call(bcm(), "framework.BcmService.isIgnitionOn")));
+            Object on = call(bcm(), "framework.BcmService.isIgnitionOn");
+            return on instanceof Boolean ? bool((Boolean) on) : null;   // no answer (no body control service yet) isn't "off"
         }
         if ("belt.driver".equals(name) || "belt.passenger".equals(name)) {
             String id = "framework.HscanService." + name.substring(5) + "SeatBelt";
@@ -663,6 +678,19 @@ public final class Hub {
     static String hevRaw(String flag) throws Exception {
         int v = hev(flag);
         return v < 0 ? null : String.valueOf(v);
+    }
+
+    /** the last time the gear reading differed from gear P, and why (logged on change) */
+    private static volatile String gearWhy;
+
+    /** a 0/1 reading read now: 1, 0, or -1 (no such reading on this car, or it didn't answer) */
+    static int flag(String name) {
+        try {
+            String v = read(name);
+            return "1".equals(v) ? 1 : "0".equals(v) ? 0 : -1;
+        } catch (Throwable t) {
+            return -1;
+        }
     }
 
     /**
