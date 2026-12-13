@@ -90,6 +90,7 @@ RULES = [
     # the mod SDK and the reusable mod workflow
     (['tools/build-mod.sh', 'tools/check-points.py', 'tools/sdk/*', 'tools/sdk-test.sh', 'tools/mkrecipe.py', 'tools/mkdelta.py', 'tools/mkmemrecipe.py', 'tools/mkicon.sh', 'tools/mod-draft.py', 'tools/check-scripts.sh', '.github/workflows/mod.yml'], SDK),
     (['tools/mod-draft*'], ['tools/mod-draft-test.sh']),
+    (['tools/env-test.sh'], ['tools/env-test.sh']),
     # every tool that orders versions, against Version (docs/releasing.md)
     (['tools/nemesis-version.py', 'tools/check-points.py', 'tools/catalog.py', 'tools/version-test.sh'], ['tools/version-test.sh']),
     (['tools/mkicon.sh', 'tools/mkicon-hmgapi.sh', 'tools/mkicon-test.sh'], ['tools/mkicon-test.sh']),

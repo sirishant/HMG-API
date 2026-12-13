@@ -15,10 +15,11 @@ java -cp "$CP" hmgapi.engine.MapProbeMethodTest "$T/probe-method" "$(python3 -I 
 # a field's accesses: tools/map-car.py and MapProbe agree on a real dex (the engine's own classes,
 # and a bridge method: the same name and parameters as another, another return type)
 D8=$(. tools/env.sh; echo "$D8"); AJ=$(. tools/env.sh; echo "$ANDROID_JAR")
+JC=$(. tools/env.sh; echo "$JAVAC")   # JDK 17 where there is one: d8 can't read javac 21+ output
 if [ -x "$D8" ] && [ -f "$AJ" ]; then
     javac --release 8 -cp "$CP" -d "$CP" core/runtime/test/hmgapi/engine/AccessDump.java
     mkdir "$T/dexin" "$T/dex"
-    javac --release 8 -d "$T/dexin" core/runtime/test/dex/Bridge.java
+    "$JC" --release 8 -d "$T/dexin" core/runtime/test/dex/Bridge.java
     cp -r "$CP/hmgapi" "$T/dexin/"
     "$D8" --min-api 19 --lib "$AJ" --output "$T/dex" $(find "$T/dexin" -name '*.class') 2>/dev/null
     java -cp "$CP" hmgapi.engine.AccessDump "$T/dex/classes.dex" > "$T/acc-java.txt"
