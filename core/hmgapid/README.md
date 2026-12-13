@@ -32,7 +32,7 @@ Started from NEMESIS's daemon (`native/su.c`, `util.c`); what reviewing it turne
 - `umask 0` left files world-writable → `umask 077`, and `/data/hmgapi` folders are set to `0700` at every start
 - `/system` remounted rw at every start and left rw → only on request
 - output buffered until the command exits, silently cut at 512 KB → streamed
-- a client that sent nothing held a forked worker forever → 30 s request timeout, at most 8 workers
+- a client that sent nothing held a forked worker forever → 30 s request timeout, at most 8 workers (more wait their turn in hmgapid's own queue, up to 32; root callers, HMG-API's own, get up to 4 more workers instead of waiting; an op whose client gave up meanwhile isn't run, nor a vehicle command that waited 3 s or more)
 - started from adb it ran with adbd's capability set (CapEff `0xc0`) → refuses to start without full root
 
 `./build.sh` → `out/hmgapid`. `./test.sh` runs the real daemon and client under qemu-arm against a temp root (the four caller kinds, streaming, 220 KB output, mod and settings ops, services (start, backoff, restart, stop, removal, identity by session), USB folders, bad ids, single instance, oversized and malformed requests).

@@ -68,6 +68,18 @@ check "sh: a job holding a copy of the pipe doesn't hold the client either" "yes
 check "... and the exit code still comes back" "5" "$(code root sh "($SLEEP 6) 9>&1 </dev/null >/dev/null 2>&1 & exit 5")"
 big=$(run root sh 'i=0; while [ $i -lt 20000 ]; do echo 0123456789; i=$((i+1)); done' | wc -c)
 check "220 KB of output, not cut" "220000" "$big"
+# every worker busy (8): more clients wait their turn instead of being turned away (75, or
+# "Broken pipe" while sending), and one that gives up while waiting isn't run late
+for i in 1 2 3 4 5 6 7 8 9 10; do run root sh "$SLEEP 2; echo done" > "$T/q$i" & done
+wait
+check "10 at once with 8 workers: every one runs" "10" "$(cat "$T"/q* | grep -c '^done$')"
+rm -f "$T"/q* "$T/late"
+for i in 1 2 3 4 5 6 7 8; do run root sh "$SLEEP 3" >/dev/null & done
+$SLEEP 0.5
+set +e; timeout 1 "$T/root/hmgapid" sh "touch $T/late" >/dev/null 2>&1; set -e
+wait
+$SLEEP 1.5
+check "... a client that gave up while waiting: its op not run" "no" "$([ -e "$T/late" ] && echo yes || echo no)"
 mkdir -p "$T/root/root/mods/demo" "$T/root/root/mods/other"
 check "mods list" "demo	enabled other	enabled" "$(run root mods | sort | tr '\n' ' ' | sed 's/ $//')"
 check "disable" "disabled (apply to change files; its hooks stop now)" "$(run root disable demo)"

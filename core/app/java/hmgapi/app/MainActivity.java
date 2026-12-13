@@ -194,7 +194,7 @@ public class MainActivity extends Activity {
         new Ui.Job<Boolean>() {
             @Override
             Boolean work() throws Exception {
-                Hmgapid.Result r = Hmgapid.call(600000, "engine", "plan");
+                Hmgapid.Result r = Hmgapid.shared(600000, "engine", "plan");   // back again while one runs: that one's answer
                 return r.code == 0 && changes(r.output);
             }
 

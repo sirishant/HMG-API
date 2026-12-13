@@ -35,7 +35,7 @@ public class UpdatesActivity extends Activity {
         Ui.button(list, "Check the USB stick again", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                scan();
+                scan(true);   // asked again (another stick, new zips): a scan of its own
             }
         });
         rows = new LinearLayout(this);
@@ -51,12 +51,18 @@ public class UpdatesActivity extends Activity {
     }
 
     private void scan() {
+        scan(false);
+    }
+
+    /** fresh: a scan of its own, never one already running */
+    private void scan(final boolean fresh) {
         message.setText("Looking at the USB stick…");
         rows.removeAllViews();
         new Ui.Job<Hmgapid.Result>() {
             @Override
             Hmgapid.Result work() throws Exception {
-                return Hmgapid.call(300000, "engine", "usb-scan");
+                return fresh ? Hmgapid.call(300000, "engine", "usb-scan")
+                        : Hmgapid.shared(300000, "engine", "usb-scan");   // opened again while one runs: that one's answer
             }
 
             @Override

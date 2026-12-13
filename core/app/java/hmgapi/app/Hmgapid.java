@@ -42,6 +42,110 @@ final class Hmgapid {
 
     /** timeoutMs: how long to wait for output (the engine prints only when it's done). */
     static Result call(int timeoutMs, String... args) throws IOException {
+        if (looksOnly(args)) return once(timeoutMs, args);
+        changed();   // at the start and at the end: a look started while it ran isn't joined after it
+        try {
+            return once(timeoutMs, args);
+        } finally {
+            changed();
+        }
+    }
+
+    /** bumped by every op that may change something: shared() joins only an op started since */
+    private static long generation;
+
+    private static void changed() {
+        synchronized (flights) {
+            generation++;
+        }
+    }
+
+    /** ops that only look; anything else (or new) counts as a change */
+    static boolean looksOnly(String... a) {
+        if (a.length == 0) return true;
+        String op = a[0];
+        if (op.equals("mods") || op.equals("mod-file") || op.equals("log") || op.equals("service-log") || op.equals("usb")
+                || op.equals("vehicle") || op.equals("setting-get") || op.equals("services")) return true;
+        if (op.equals("allow") || op.equals("park-rule")) return a.length <= 2 && !(op.equals("park-rule") && a.length == 2);
+        if (op.equals("wifi")) return a.length == 2 && (a[1].equals("saved") || a[1].equals("seen") || a[1].equals("status"));
+        if (op.equals("engine") && a.length >= 2) {
+            String sub = a[1];
+            return sub.equals("plan") || sub.equals("usb-scan") || sub.equals("map") || (sub.equals("boot-guard") && a.length == 2);
+        }
+        return false;
+    }
+
+    /** the ops shared() has running, by their arguments */
+    private static final java.util.Map<String, Flight> flights = new java.util.HashMap<String, Flight>();
+
+    private static final class Flight {
+        long generation;
+        Result result;
+        IOException error;
+        boolean done;
+    }
+
+    /**
+     * A read-only op that only looks (engine plan, engine usb-scan): when the same one is already
+     * running, for any screen, and nothing has changed since it started (no op other than
+     * looking ones through call()), this waits for its answer instead of starting another. Each one
+     * is a Java process of its own that holds one of hmgapid's workers until it's done, and the
+     * engine runs them one at a time, so screens opened again and again (the main screen checks
+     * at each return to it) stacked up copies that all waited, slow after a drive, while the mods'
+     * own requests waited behind them. Not for anything that changes something.
+     */
+    static Result shared(int timeoutMs, String... args) throws IOException {
+        StringBuilder k = new StringBuilder();
+        for (String a : args) k.append(a).append('\0');
+        String key = k.toString();
+        Flight f;
+        boolean mine = false;
+        synchronized (flights) {
+            f = flights.get(key);
+            if (f == null || f.generation != generation) {   // none, or one started before a change: a new one
+                f = new Flight();
+                f.generation = generation;
+                flights.put(key, f);
+                mine = true;
+            }
+        }
+        if (mine) {
+            Result r = null;
+            IOException e = null;
+            try {
+                r = once(timeoutMs, args);
+            } catch (IOException x) {
+                e = x;
+            } catch (Throwable x) {
+                e = new IOException(String.valueOf(x));
+            } finally {
+                synchronized (flights) {
+                    if (flights.get(key) == f) flights.remove(key);
+                }
+                synchronized (f) {
+                    f.result = r;
+                    f.error = e != null || r != null ? e : new IOException("no answer");
+                    f.done = true;
+                    f.notifyAll();
+                }
+            }
+        } else {
+            synchronized (f) {
+                while (!f.done) {
+                    try {
+                        f.wait();
+                    } catch (InterruptedException x) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException("interrupted waiting for HMG-API");
+                    }
+                }
+            }
+        }
+        if (f.error != null) throw f.error;
+        return f.result;
+    }
+
+    private static Result once(int timeoutMs, String... args) throws IOException {
         LocalSocket s = new LocalSocket();
         try {
             s.connect(new LocalSocketAddress("hmgapid", LocalSocketAddress.Namespace.ABSTRACT));

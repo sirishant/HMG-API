@@ -28,7 +28,7 @@
  *   - /system remounted rw at every start and left rw: only on request
  *   - output buffered until exit and silently cut at 512 KB: streamed frames
  *   - no limits: a silent client held a forked worker forever: request
- *     timeout, at most MAX_WORKERS at once
+ *     timeout, at most MAX_WORKERS at once (more wait their turn, root's get a few more)
  *   - started from adb it ran with adbd's capability set (no remount, no
  *     DAC override): refuses to start without full root
  *
@@ -174,6 +174,7 @@ static long clock_sec(int clk)
 #define x_connect(fd, a, l) S3(283, fd, a, l)
 #define x_listen(fd, n) S2(284, fd, n)
 #define x_accept(fd) S3(285, fd, 0, 0)
+#define x_fcntl(fd, cmd, arg) S3(55, fd, cmd, arg)   /* EABI fcntl */
 #define x_setsockopt(fd, l, o, v, n) S5(294, fd, l, o, v, n)
 #define x_getsockopt(fd, l, o, v, n) S5(295, fd, l, o, v, n)
 #define x_umount2(t, f) S2(52, t, f)
@@ -212,6 +213,7 @@ static long clock_sec(int clk)
 #define SIGALRM 14
 #define WNOHANG 1
 #define POLLIN 1
+#define POLLHUP 0x10
 #define MS_RDONLY 1
 #define MS_NOSUID 2
 #define MS_NODEV 4
@@ -2150,6 +2152,20 @@ static int handle(int fd, int whoami, int argc, char **argv)
 
 static char req[MAX_REQ + MAX_ARGS];
 
+/* Clients beyond MAX_WORKERS wait here (accepted, so their connect and request never block),
+   oldest first; HMG-API's own root callers get up to ROOT_WORKERS more workers instead (enough
+   for its own ops waiting for the engine lock and the lock holder's nested calls). A
+   vehicle command that waited WAIT_DO_MAX seconds or more isn't sent: its mod has likely given
+   up on it (HmgApi's own default is 10 s, a climate mod's 3), and a retry would send it twice. */
+#define MAX_PENDING 32
+#define ROOT_WORKERS 16
+#define WAIT_DO_MAX 3
+static int pend[MAX_PENDING], npend;
+static sl pend_at[MAX_PENDING];
+static sl g_waited;
+static long peer_uid(int c);
+static int worker(int s, int c, sl waited);
+
 static void serve(int fd)
 {
     struct ucred cr;
@@ -2170,8 +2186,16 @@ static void serve(int fd)
     }
     argv[argc] = 0;
     x_alarm(0);
+    {   /* it waited for a worker and its client gave up meanwhile (closed): don't run it late */
+        struct { int fd; short ev, rev; } q;
+        q.fd = fd; q.ev = POLLIN; q.rev = 0;
+        if (x_poll(&q, 1, 0) > 0 && (q.rev & POLLHUP)) return;
+    }
     whoami = who(cr.uid, cr.pid);
-    code = handle(fd, whoami, (int)argc, argv);
+    if (g_waited >= WAIT_DO_MAX && seq(argv[0], "vehicle-do")) {
+        say(fd, "HMG-API was busy: the command waited too long and wasn't sent; try again\n");
+        code = 75;
+    } else code = handle(fd, whoami, (int)argc, argv);
     if (!seq(argv[0], "ping")) {   /* "<time> uid <n> (<who>) <op> -> <code>" */
         line_t l; l.n = 0; l.b[0] = 0;
         lnum(&l, cr.uid);
@@ -2282,6 +2306,24 @@ static int daemon_main(void)
             if (!svc_exited(k, st, x_time()) && workers > 0) workers--;
         }
         svc_tick();
+        /* clients waiting for a worker: those that gave up (closed) go, then the oldest first */
+        if (npend > 0) {
+            int k2, kept = 0;
+            for (k2 = 0; k2 < npend; k2++) {
+                struct { int fd; short ev, rev; } q;
+                q.fd = pend[k2]; q.ev = POLLIN; q.rev = 0;
+                if (x_poll(&q, 1, 0) > 0 && (q.rev & POLLHUP)) { x_close(pend[k2]); continue; }
+                pend[kept] = pend[k2]; pend_at[kept++] = pend_at[k2];
+            }
+            npend = kept;
+        }
+        while (npend > 0 && workers < MAX_WORKERS) {
+            int k2;
+            if (!worker((int)s, pend[0], x_time() - pend_at[0])) break;   /* no fork: it stays first, next tick */
+            workers++;
+            for (k2 = 1; k2 < npend; k2++) { pend[k2 - 1] = pend[k2]; pend_at[k2 - 1] = pend_at[k2]; }
+            npend--;
+        }
         /* the socket, and every service's output pipe */
         p[0].fd = (int)s; p[0].ev = POLLIN; p[0].rev = 0;
         for (i = 0; i < nsvc; i++) {
@@ -2289,21 +2331,56 @@ static int daemon_main(void)
             p[np].fd = svcs[i].outfd; p[np].ev = POLLIN; p[np].rev = 0;
             of[np++] = i;
         }
-        if (x_poll(p, np, 1000) <= 0) continue;
+        if (x_poll(p, np, npend ? 100 : 1000) <= 0) continue;   /* clients waiting: look for a worker done sooner */
         for (i = 1; i < np; i++) if (p[i].rev) svc_read(&svcs[of[i]], x_time());
         if (!(p[0].rev & POLLIN)) continue;
         c = x_accept(s);
         if (c < 0) continue;
-        if (workers >= MAX_WORKERS) { done((int)c, 75); x_close(c); continue; }   /* busy */
-        r = x_fork();
-        if (r == 0) {
-            x_close(s);
-            serve((int)c);
-            x_exit(0);
+        x_fcntl(c, 2 /* F_SETFD */, 1 /* FD_CLOEXEC */);   /* a waiting client's fd stays out of what the daemon starts */
+        if (peer_uid((int)c) == 0) {
+            /* root (HMG-API's own: the engine's remount and binds from inside an apply, boot.sh,
+               the gear check) never waits behind the others: an apply holding its worker and the
+               engine lock while its own remount waited for a worker would wait for ops that
+               wait for that lock, so up to ROOT_WORKERS more, and past that busy (75) at once */
+            if (workers < MAX_WORKERS + ROOT_WORKERS && worker((int)s, (int)c, 0)) workers++;
+            else { done((int)c, 75); x_close(c); }
+        } else if (npend == 0 && workers < MAX_WORKERS && worker((int)s, (int)c, 0)) {
+            workers++;
+        } else if (npend < MAX_PENDING) {
+            pend[npend] = (int)c;
+            pend_at[npend++] = x_time();
+        } else {
+            done((int)c, 75);   /* busy, and too many waiting already */
+            x_close(c);
         }
-        if (r > 0) workers++;
-        x_close(c);
     }
+}
+
+/* the connecting process's uid, or -1 */
+static long peer_uid(int c)
+{
+    struct ucred cr;
+    u32 len = sizeof cr;
+    if (x_getsockopt(c, 1 /* SOL_SOCKET */, 17 /* SO_PEERCRED */, &cr, &len) < 0) return -1;
+    return (long)cr.uid;
+}
+
+/* a worker for client c, which waited `waited` seconds for it: 1 if it started (c is the
+   worker's, closed here), 0 if it couldn't fork (c stays the caller's) */
+static int worker(int s, int c, sl waited)
+{
+    sl r = x_fork();
+    if (r < 0) return 0;
+    if (r == 0) {
+        int i;
+        x_close(s);
+        for (i = 0; i < npend; i++) if (pend[i] != c) x_close(pend[i]);   /* the others' clients aren't this worker's (c may still be listed) */
+        g_waited = waited;
+        serve(c);
+        x_exit(0);
+    }
+    x_close(c);
+    return 1;
 }
 
 /* The boot hook's one line (install-recovery.sh, qb_runtime.sh) and HMG-API's NEMESIS
