@@ -1060,6 +1060,19 @@
       ]
     },
     {
+      "id": "framework.SystemService.addListener",
+      "kind": "method",
+      "of": "framework.SystemService",
+      "find": {
+        "name": "addListener",
+        "params": [
+          "com.hkmc.micom.ISystemListener"
+        ],
+        "ret": "void"
+      },
+      "about": "a listener for the car system service's events (ISystemListener: parking brake, reverse, gear P, speed...); it hears the current values at once. HMG-API's own (AaVehicle), read only"
+    },
+    {
       "id": "framework.HevService",
       "kind": "class",
       "find": {

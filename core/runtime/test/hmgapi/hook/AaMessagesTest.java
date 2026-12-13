@@ -19,6 +19,7 @@ public final class AaMessagesTest {
 
     public static void main(String[] a) throws Exception {
         sensors();
+        vehicle();
         navigation();
         sends();
         endWaitsForSend();
@@ -33,6 +34,19 @@ public final class AaMessagesTest {
         dropped.clear();
         check("the mod's recipe in place: its types above 21 too", Arrays.equals(AaMessages.offerable(add, true, dropped), add) && dropped.isEmpty());
         check("the offered list: speed left out, types added once", Arrays.equals(AaMessages.sensors(new int[] { 1, 3, 6, 10 }, 3, new int[] { 6, 23 }), new int[] { 1, 6, 10, 23 }));
+    }
+
+    static void vehicle() {
+        final int P = 101, D = 100, R = 102;
+        check("gear: reverse wins", AaMessages.gear(1, 0, 0, P, D, R) == R && AaMessages.gear(1, 1, 1, P, D, R) == R);
+        check("gear: P is park", AaMessages.gear(0, 1, 0, P, D, R) == P && AaMessages.gear(-1, 1, -1, P, D, R) == P);
+        check("gear: the parking brake on is park (the Creta's P reading is 0 until READY)", AaMessages.gear(0, 0, 1, P, D, R) == P && AaMessages.gear(-1, -1, 1, P, D, R) == P);
+        check("gear: otherwise drive", AaMessages.gear(0, 0, 0, P, D, R) == D && AaMessages.gear(0, -1, -1, P, D, R) == D && AaMessages.gear(-1, 0, -1, P, D, R) == D);
+        check("gear: nothing known, nothing sent", AaMessages.gear(-1, -1, -1, P, D, R) == -1);
+        check("parking brake: the car's reading, whatever the gear", AaMessages.brake(1, 0) == 1 && AaMessages.brake(0, 1) == 0);
+        check("parking brake: not heard yet, on in P, off out of P, nothing without a reading",
+                AaMessages.brake(-1, 1) == 1 && AaMessages.brake(-1, 0) == 0 && AaMessages.brake(-1, -1) == -1);
+        check("gear and parking brake added to the offered list once", Arrays.equals(AaMessages.sensors(new int[] { 1, 3, 7, 13 }, -1, new int[] { 7, 8 }), new int[] { 1, 3, 7, 13, 8 }));
     }
 
     static void navigation() {

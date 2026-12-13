@@ -261,6 +261,7 @@
     "framework.HevService.canDbGeneration": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
     "framework.HscanService.driverSeatBelt": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
     "framework.HscanService.passengerSeatBelt": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.SystemService.addListener": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
     "framework.UsbHostManager.usbDeviceAddedWithoutSerial": "0 methods match in com.android.server.usb.UsbHostManager",
     "generalsettings.GeneralSettingService": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
     "generalsettings.GeneralSettingService.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",

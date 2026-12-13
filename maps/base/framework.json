@@ -2116,5 +2116,13 @@
     "params": [],
     "ret": "int",
     "static": false
+  },
+  "framework.SystemService.addListener": {
+    "method": "addListener",
+    "params": [
+      "com.hkmc.micom.ISystemListener"
+    ],
+    "ret": "void",
+    "static": false
   }
 }

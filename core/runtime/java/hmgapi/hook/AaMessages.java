@@ -5,7 +5,8 @@ import java.util.List;
 /**
  * The parts of ProjectionHooks that don't touch Android or the hooks (tested off the car,
  * AaMessagesTest): raw sends guarded by the Android Auto session, which sensor types
- * can be offered, and the Wireless mod's navigation message lines.
+ * can be offered, the gear and parking brake the phone is told (AaVehicle), and the
+ * Wireless mod's navigation message lines.
  */
 final class AaMessages {
     /** Android Auto's native library: a mod's recipe for it makes raw sends and types above 21 work */
@@ -107,6 +108,29 @@ final class AaMessages {
         int[] out = new int[n];
         System.arraycopy(tmp, 0, out, 0, n);
         return out;
+    }
+
+    /**
+     * Android Auto's gear (AaVehicle), from the car's reverse, gear-P and parking brake
+     * readings (1 on, 0 off, -1 none yet): reverse in reverse; park in P or with the parking
+     * brake on (the Creta's P reading says 0 until the car is READY, while its brake is
+     * already on); drive otherwise (these units say only P or nothing for the other gears).
+     * -1: nothing known, nothing to send.
+     */
+    static int gear(int reverse, int gearP, int brake, int park, int drive, int rev) {
+        if (reverse == 1) return rev;
+        if (gearP == 1 || brake == 1) return park;
+        if (reverse == 0 || gearP == 0 || brake == 0) return drive;
+        return -1;
+    }
+
+    /**
+     * Android Auto's parking brake (1 on, 0 off, -1 nothing to send): the car's own parking
+     * brake reading; until it has been heard, on in P.
+     */
+    static int brake(int parking, int gearP) {
+        if (parking == 0 || parking == 1) return parking;
+        return gearP == 1 ? 1 : gearP == 0 ? 0 : -1;
     }
 
     /**

@@ -506,6 +506,14 @@ A car without a button ignores bindings to it. The key names are the car's own
   time; `data`: the message). Navigation messages come from the turn-by-turn
   library patch (the Wireless CarPlay/AA mod): require it to get them.
 
+HMG-API itself also completes what GPM leaves out, with no mod asking: in every
+Android Auto session (USB or wireless) it offers the phone the gear and parking brake
+sensors and reports them from the car's system service (`AaVehicle`): the parking
+brake as the car reports it; reverse in reverse, park in P or with the parking brake
+on, drive otherwise (these units' gear message says only P or nothing for the other
+gears). A sensor a mod adds with `aa_sensors` needs that mod to send its values; gear
+and parking brake are HMG-API's.
+
 Settings apply through hooks when GPM starts, and every mod's asks are combined.
 
 ## Native patches

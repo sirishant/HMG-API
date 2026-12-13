@@ -1883,6 +1883,14 @@
     "framework.SystemService": {
       "class": "com.hkmc.micom.ISystemService"
     },
+    "framework.SystemService.addListener": {
+      "method": "addListener",
+      "params": [
+        "com.hkmc.micom.ISystemListener"
+      ],
+      "ret": "void",
+      "static": false
+    },
     "framework.SystemService.ambientLightColor": {
       "method": "setSMLRGB",
       "params": [

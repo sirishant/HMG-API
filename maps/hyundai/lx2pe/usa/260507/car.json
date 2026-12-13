@@ -332,6 +332,7 @@
     "framework.PowerService.unregisterSystemOffResponder": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
     "framework.PowerServiceStub": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
     "framework.PowerServiceStub.asInterface": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
+    "framework.SystemService.addListener": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
     "framework.SystemService.vehicleTrimInfo": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
     "framework.UsmManager.getHudArView": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
     "framework.VehicleOptionManager": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",

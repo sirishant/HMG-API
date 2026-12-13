@@ -23,6 +23,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  *   is offered only where the mod that asks for it has its own recipe for Android Auto's
  *   library in place (hooks.native): the stock library can't read the phone's requests
  *   for those. HMG-API ships no recipe: native patches stay in the mods
+ * - gear and parking brake (AaVehicle): offered and reported from the car in every
+ *   session, USB or wireless; GPM hears the parking brake but never tells the phone
  * - raw sensor batches from a mod's hook code (sendRaw, rawReady; mod.json "aa_raw"):
  *   through SensorSource.nativeReportDiagnosticsData, which the mod's own recipe turns
  *   into a send of the whole message
@@ -215,6 +217,7 @@ public final class ProjectionHooks {
                             + " isn't in place, and the stock library can't read them):" + dropNote);
                 }
                 if (sensors != null && (noSpeed || more.length > 0)) m.args[2] = AaMessages.sensors(sensors, noSpeed ? speed : -1, more);
+                m.args[2] = AaVehicle.offer((int[]) m.args[2]);
                 if (fuel.length > 0) m.args[4] = fuel;
                 if (conn.length > 0) m.args[5] = conn;
             }
@@ -230,7 +233,9 @@ public final class ProjectionHooks {
         MethodHook started = new MethodHook() {
             @Override
             protected void afterHookedMethod(Param m) {
-                if (Boolean.TRUE.equals(m.getResult())) raw.start(m.thisObject);
+                if (!Boolean.TRUE.equals(m.getResult())) return;
+                raw.start(m.thisObject);
+                AaVehicle.start(m.thisObject);
             }
         };
         started.priority = 2;
@@ -242,10 +247,14 @@ public final class ProjectionHooks {
             @Override
             protected void beforeHookedMethod(Param m) {
                 raw.stop();
+                AaVehicle.stop(m.thisObject);
             }
         };
-        if (Points.has("androidauto.SensorSource.shutdown") && !Points.localOnly("androidauto.SensorSource.shutdown"))
+        if (Points.has("androidauto.SensorSource.shutdown") && !Points.localOnly("androidauto.SensorSource.shutdown")) {
             Points.hook(cl, "androidauto.SensorSource.shutdown", rawEnd);
+            // only once the shutdown hook that stops its sends is in place
+            AaVehicle.setup(cl);
+        }
         // a clean end calls destroy; a phone that's just gone (Wi-Fi off, ping timeout) only
         // onDisconnected. One aa_disconnected per session either way
         MethodHook ended = new MethodHook() {
