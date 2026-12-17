@@ -101,15 +101,24 @@ public class ProgressActivity extends Activity {
         LinearLayout page = Ui.column(this);
         panel.addView(page, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         outer.addView(panel, new LinearLayout.LayoutParams(Ui.wide(this, 1240, 0.9f), LinearLayout.LayoutParams.WRAP_CONTENT));
-        // scrolls: six steps, a wrapped result and the buttons are about the screen's height
+        // Keep controls outside the scrollable steps. A one-shot fullScroll can
+        // run before layout, especially when a replacement APK reopens here.
+        LinearLayout root = Ui.column(this);
+        root.setBackground(Ui.glow());
         scroll = new android.widget.ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setBackground(Ui.glow());
+
         outer.setBackground(null);
         outer.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 16));
         scroll.addView(outer, new android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                 android.widget.FrameLayout.LayoutParams.WRAP_CONTENT));
-        setContentView(scroll);
+        root.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        buttons = Ui.row(this);
+        buttons.setGravity(Gravity.CENTER);
+        buttons.setPadding(0, 0, 0, Ui.dp(this, 12));
+        root.addView(buttons, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        setContentView(root);
         Ui.text(page, "HMG-API", 18, true, Ui.GREY).setPadding(0, 0, 0, 0);
         title = Ui.text(page, "", 34, true, Ui.TEXT);
         Ui.gap(page, 12);
@@ -130,8 +139,7 @@ public class ProgressActivity extends Activity {
         result = Ui.text(page, "", 22, true, Ui.TEXT);
         note = Ui.text(page, "", 20, false, Ui.WARN);
         Ui.gap(page, 8);
-        buttons = Ui.row(this);
-        page.addView(buttons);
+
     }
 
     /**
@@ -258,7 +266,7 @@ public class ProgressActivity extends Activity {
             stepText.setText("");
             result.setText("");
             note.setText("");
-            if (since == 0) end("none", "no");
+            end(since == 0 ? "none" : "running", "no");
             return;
         }
         String op = get(m, "op"), v = get(m, "version"), state = get(m, "state"), source = get(m, "source");
@@ -274,7 +282,9 @@ public class ProgressActivity extends Activity {
         }
         String[] names = Steps.of(op, steps, step, "running".equals(state) ? get(m, "text") : null);
         boolean alive = "running".equals(state) && gone < 3;
-        steps(names, step, alive ? "running" : "running".equals(state) ? "stopped" : state);
+        // A successful result replaces the checklist, including when the file
+        // was already complete at onCreate after package replacement.
+        steps("done".equals(state) ? null : names, step, alive ? "running" : "running".equals(state) ? "stopped" : state);
         mark.status(alive ? Rail.UPDATING : "done".equals(state) ? Rail.OK : "running".equals(state) ? Rail.APPLY : Rail.PROBLEM);
         if (alive) {
             // Keep the caller for early Park/lock refusals. Once this install
@@ -333,7 +343,7 @@ public class ProgressActivity extends Activity {
                     : "owner".equals(restart) && "none".equals(rescue)
                         ? "No recovery copy was made: HMG-API's Settings can make a recovery stick later. Restart the head unit to finish."
                     : "owner".equals(restart) ? "Restart the head unit to finish." : "");
-            end("done", restart);
+            end("app".equals(source) && "update".equals(op) ? "updated" : "done", restart);
         } else {
             title.setText("HMG-API wasn't " + ("update".equals(op) ? "updated" : "uninstall".equals(op) ? "uninstalled" : "installed"));
             stepLine.setText(step > 0 ? "At step " + step + " of " + steps : "");
@@ -367,7 +377,7 @@ public class ProgressActivity extends Activity {
             Ui.button(buttons, "Restart now", true, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    restart();
+                    restart(v);
                 }
             });
         }
@@ -380,7 +390,16 @@ public class ProgressActivity extends Activity {
                 }
             });
         }
-        if (!"auto".equals(restart)) {
+        if ("updated".equals(state) && "owner".equals(restart)) {
+            Ui.button(buttons, "Back to HMG-API", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(new Intent(ProgressActivity.this, MainActivity.class)
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
+                    finish();
+                }
+            });
+        } else if (!"auto".equals(restart)) {
             Ui.button(buttons, "owner".equals(restart) ? "Later" : "Close", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -388,17 +407,13 @@ public class ProgressActivity extends Activity {
                 }
             });
         }
-        // the result and its buttons in view (the page may be taller than the screen)
-        scroll.post(new Runnable() {
-            @Override
-            public void run() {
-                scroll.fullScroll(View.FOCUS_DOWN);
-            }
-        });
+        scroll.scrollTo(0, 0);
     }
 
-    private void restart() {
-        note.setText("Restarting…");
+    private void restart(final View button) {
+        // Keep the strict hmgapid Park check. The poll replaces note every
+        // 500 ms, so show a refusal in a dialog that survives the next poll.
+        button.setEnabled(false);
         new Ui.Job<Hmgapid.Result>() {
             @Override
             Hmgapid.Result work() throws Exception {
@@ -408,8 +423,10 @@ public class ProgressActivity extends Activity {
             @Override
             void done(Hmgapid.Result r, Exception e) {
                 if (e != null || r.code != 0) {
-                    note.setText("Couldn't restart: " + (e != null ? e.getMessage() : r.output.trim())
-                            + ". Restart the head unit yourself.");
+                    button.setEnabled(true);
+                    new Ui.Ask(ProgressActivity.this).setTitle("Couldn't restart")
+                            .setMessage(e != null ? e.getMessage() : r.output.trim())
+                            .setPositiveButton("OK", null).show();
                 }
             }
         }.start(this);

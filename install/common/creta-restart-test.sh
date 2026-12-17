@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 ROOT=$(mktemp -d)
 trap 'rm -rf "$ROOT"' EXIT
-export ROOT D=$ROOT/data/hmgapi HMGAPI_TEST_SHOW=1 VERSION=2.0.0-alpha.16 HMGAPI_SOURCE=app LOG=$ROOT/log PATH=$ROOT/bin:$PATH
+export ROOT D=$ROOT/data/hmgapi HMGAPI_TEST_SHOW=1 VERSION=2.0.0-alpha.17 HMGAPI_SOURCE=app LOG=$ROOT/log PATH=$ROOT/bin:$PATH
 mkdir -p "$D/public" "$ROOT"/{bin,system/bin,system/framework,data/data/hmgapi.app}
 # A build outside the direct stock gear allowlist takes the vehicle-service path.
 echo unknown >"$ROOT/system/framework/automotive.odex"
