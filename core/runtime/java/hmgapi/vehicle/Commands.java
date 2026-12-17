@@ -172,6 +172,18 @@ final class Commands {
         0x10f4fc, 0x10e6fc, 0x10d2fc, 0x10bbfc, 0x10a3fc, 0x108afc, 0x106ffc, 0x1059f8,
     };
 
+    // SU2IEV IND 260902, stock CustomColorActivity and util.ac HM/HN/HO.
+    static final int[] SU2IEV_PALETTE = {
+        0xf7ffb6, 0xe6feba, 0xd2ffbc, 0xaffebf, 0x77fec4, 0x3affc6, 0x0affeb, 0x00d9f5,
+        0x00b4ff, 0x00a1ff, 0x008cff, 0x007dff, 0x0073fe, 0x0063ff, 0x0055ff, 0x003eff,
+        0x1900ff, 0x3700ff, 0x5100ff, 0x6400ff, 0x6d2aff, 0x7a34ff, 0x7d19ff, 0x8000ff,
+        0x8200ff, 0x8f00ff, 0x9c00ff, 0xa700ff, 0xb000ff, 0xc300fe, 0xcd00fe, 0xe800fe,
+        0xff00f1, 0xff00c3, 0xff009e, 0xff0089, 0xff0075, 0xff006f, 0xff006a, 0xff0065,
+        0xfe005f, 0xff0048, 0xfe003a, 0xfe001e, 0xff030a, 0xfe2200, 0xff3017, 0xff3c2a,
+        0xff4131, 0xff4949, 0xff5858, 0xff606a, 0xff6b74, 0xff7171, 0xff7d73, 0xff896b,
+        0xff9477, 0xffa06f, 0xffac71, 0xffb16c, 0xffbf7b, 0xfecf8a, 0xffd893, 0xfeeda5,
+    };
+
     final Car car;
     private final long[] targetAt = { -3000L, -3000L };
     long doorAt = -DOOR_GAP_MS, lightAt = -LIGHT_GAP_MS, keptAt, climateAt = -CLIMATE_GAP_MS;
@@ -366,9 +378,9 @@ final class Commands {
             if (car.now() - lightAt < LIGHT_GAP_MS) return "refused: 10 changes a second at most";
             if ("color".equals(a0)) {
                 if (!a1.matches("[0-9a-f]{6}")) return "refused: color rrggbb (hex)";
-                int rgb = nearest(Integer.parseInt(a1, 16));
+                int rgb = nearest(Integer.parseInt(a1, 16), "SU2IEV".equalsIgnoreCase(car.model()) ? SU2IEV_PALETTE : PALETTE);
                 String sent = String.format("%06x", rgb);
-                takeLight(mod);
+                if (!takeLight(mod)) return "refused: no ambient light status to restore";
                 lightAt = car.now();
                 sent(0, rgb);
                 car.lightColor(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255);
@@ -377,7 +389,7 @@ final class Commands {
             if ("brightness".equals(a0)) {
                 int b = a1.matches("[0-9]{1,2}") ? Integer.parseInt(a1) : -1;
                 if (b < 0 || b > 10) return "refused: brightness 0-10 (0: off)";
-                takeLight(mod);
+                if (!takeLight(mod)) return "refused: no ambient light status to restore";
                 lightAt = car.now();
                 sent(1, b + 1);
                 car.lightBrightness(b + 1);   // the car's value: 1 off, 2-11 the settings app's levels 1-10
@@ -579,10 +591,10 @@ final class Commands {
     }
 
     /** the palette colour closest to rgb */
-    static int nearest(int rgb) {
-        int best = PALETTE[0];
+    static int nearest(int rgb, int[] palette) {
+        int best = palette[0];
         long bestD = Long.MAX_VALUE;
-        for (int c : PALETTE) {
+        for (int c : palette) {
             int dr = (c >> 16 & 255) - (rgb >> 16 & 255), dg = (c >> 8 & 255) - (rgb >> 8 & 255), db = (c & 255) - (rgb & 255);
             long d = (long) dr * dr + dg * dg + db * db;
             if (d < bestD) {
@@ -593,7 +605,7 @@ final class Commands {
         return best;
     }
 
-    void takeLight(String mod) {
+    boolean takeLight(String mod) {
         if (lightBy == null) {
             lightSaved = car.lightState();
             if (lightSaved == null) {   // not heard yet: ask, and wait for the answer a little
@@ -604,7 +616,9 @@ final class Commands {
                 }
             }
         }
+        if (lightSaved == null && "SU2IEV".equalsIgnoreCase(car.model())) return false;
         lightBy = mod;
+        return true;
     }
 
     void sent(long kind, int value) {

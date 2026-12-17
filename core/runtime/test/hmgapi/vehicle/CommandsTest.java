@@ -277,6 +277,20 @@ public final class CommandsTest {
         b.tick(declared("pad conditioning"));
         check("... and no deadline", "requested", b.conditioningState);
 
+        FakeCar creta = new FakeCar();
+        creta.model = "su2iev";
+        Commands lights = new Commands(creta);
+        check("Creta without SML readback", "refused: no ambient light status to restore",
+                lights.handle("amb", "ambient_light", new String[] { "color", "f7ffb6" }));
+        check("no unverified light write", "light status", calls(creta));
+        creta.light = new int[] { 17, 21, 22, 8 };
+        check("no leaked hold after refusal", "ok color f7ffb6",
+                lights.handle("other", "ambient_light", new String[] { "color", "f7ffb6" }));
+        check("Creta RGB remains exact", "rgb 247,255,182", calls(creta));
+        check("64 Creta swatches", true, 64 == Commands.SU2IEV_PALETTE.length);
+        for (int rgb : Commands.SU2IEV_PALETTE)
+            check("Creta colour unchanged", true, rgb == Commands.nearest(rgb, Commands.SU2IEV_PALETTE));
+
         check("ambient light: first mod holds it; sent as the car's nearest colour", "ok color ff6930 (the car's nearest to ff8000)", c.handle("amb", "ambient_light", new String[] { "color", "ff8000" }));
         check("... the car asked for its light first (not heard yet), then {0,r},{0,g},{0,b}", "light status | rgb 255,105,48", calls(car));
         car.now += 200;
