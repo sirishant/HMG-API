@@ -637,6 +637,128 @@
       },
       "about": "(state, source, position, shuffle, repeat, repeat one)",
       "allow": "observe"
+    },
+    {
+      "id": "androidauto.KeyListener",
+      "kind": "class",
+      "find": {
+        "name": "com.google.android.projection.service.GalReceiverService$6"
+      },
+      "about": "Android Auto key listener in the receiver service"
+    },
+    {
+      "id": "androidauto.KeyListener.keyForService",
+      "kind": "method",
+      "of": "androidauto.KeyListener",
+      "find": {
+        "name": "onKeyForService",
+        "params": [
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "boolean"
+        ],
+        "ret": "void",
+        "static": false
+      },
+      "about": "Per-service key callback, key code at index 3",
+      "allow": "observe"
+    },
+    {
+      "id": "androidauto.KeyListener.allKeyForService",
+      "kind": "method",
+      "of": "androidauto.KeyListener",
+      "find": {
+        "name": "onAllKeyForService",
+        "params": [
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "boolean"
+        ],
+        "ret": "void",
+        "static": false
+      },
+      "about": "All-key observer, key code at index 3",
+      "allow": "observe"
+    },
+    {
+      "id": "androidauto.Util",
+      "kind": "class",
+      "find": {
+        "name": "com.google.android.projection.sink.d.d"
+      },
+      "about": "Android Auto feature checks"
+    },
+    {
+      "id": "androidauto.Util.specStep",
+      "kind": "method",
+      "of": "androidauto.Util",
+      "find": {
+        "name": "bG",
+        "params": [],
+        "ret": "int",
+        "static": true
+      },
+      "about": "Reads ro.product.opt.stepofspec for Android Auto feature selection",
+      "allow": "change"
+    },
+    {
+      "id": "androidauto.MainActivity",
+      "kind": "class",
+      "find": {
+        "name": "com.google.android.projection.sink.ui.MainActivity"
+      },
+      "about": "Android Auto projection screen"
+    },
+    {
+      "id": "androidauto.MainActivity.keyUp",
+      "kind": "method",
+      "of": "androidauto.MainActivity",
+      "find": {
+        "name": "onKeyUp",
+        "params": [
+          "int",
+          "android.view.KeyEvent"
+        ],
+        "ret": "boolean",
+        "static": false
+      },
+      "about": "Key release on the foreground Android Auto screen"
+    },
+    {
+      "id": "androidauto.MainActivity.resume",
+      "kind": "method",
+      "of": "androidauto.MainActivity",
+      "find": {
+        "name": "onResume",
+        "params": [],
+        "ret": "void",
+        "static": false
+      },
+      "about": "Android Auto projection screen resumed",
+      "allow": "observe"
+    },
+    {
+      "id": "androidauto.ReceiverService.startNaviView",
+      "kind": "method",
+      "of": "androidauto.ReceiverService",
+      "find": {
+        "name": "onStartNaviView",
+        "params": [],
+        "ret": "void",
+        "static": false
+      },
+      "about": "Requests the navigation view in Android Auto",
+      "allow": "observe"
     }
   ]
 }

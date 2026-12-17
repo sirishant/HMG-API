@@ -78,6 +78,57 @@
       "ret": "void",
       "static": false
     },
+    "androidauto.KeyListener": {
+      "class": "com.google.android.projection.service.GalReceiverService$6"
+    },
+    "androidauto.KeyListener.allKeyForService": {
+      "params": [
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "boolean"
+      ],
+      "ret": "void",
+      "static": false,
+      "method": "onAllKeyForService"
+    },
+    "androidauto.KeyListener.keyForService": {
+      "params": [
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "boolean"
+      ],
+      "ret": "void",
+      "static": false,
+      "method": "onKeyForService"
+    },
+    "androidauto.MainActivity": {
+      "class": "com.google.android.projection.sink.ui.MainActivity"
+    },
+    "androidauto.MainActivity.keyUp": {
+      "params": [
+        "int",
+        "android.view.KeyEvent"
+      ],
+      "ret": "boolean",
+      "static": false,
+      "method": "onKeyUp"
+    },
+    "androidauto.MainActivity.resume": {
+      "params": [],
+      "ret": "void",
+      "static": false,
+      "method": "onResume"
+    },
     "androidauto.MediaPlaybackStatus": {
       "class": "com.google.android.projection.protocol.MediaPlaybackStatus"
     },
@@ -227,6 +278,12 @@
       "ret": "void",
       "static": false
     },
+    "androidauto.ReceiverService.startNaviView": {
+      "params": [],
+      "ret": "void",
+      "static": false,
+      "method": "onStartNaviView"
+    },
     "androidauto.ReceiverService.wirelessExplorer": {
       "field": "mWirelessExplorer",
       "type": "com.google.android.projection.protocol.WirelessExplorer",
@@ -342,6 +399,15 @@
       "field": "SENSOR_TYPE_SPEED",
       "type": "int",
       "static": true
+    },
+    "androidauto.Util": {
+      "class": "com.google.android.projection.sink.d.d"
+    },
+    "androidauto.Util.specStep": {
+      "params": [],
+      "ret": "int",
+      "static": true,
+      "method": "bG"
     },
     "androidauto.VideoSink": {
       "class": "com.google.android.projection.protocol.VideoSink"

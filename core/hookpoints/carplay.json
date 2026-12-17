@@ -487,6 +487,70 @@
         "ret": "void"
       },
       "about": "sends a Siri button action to the phone"
+    },
+    {
+      "id": "carplay.DipoActivity",
+      "kind": "class",
+      "find": {
+        "name": "com.daudio.app.dipo.ui.DipoActivity"
+      },
+      "about": "CarPlay projection screen"
+    },
+    {
+      "id": "carplay.DipoActivity.dispatchKeyEvent",
+      "kind": "method",
+      "of": "carplay.DipoActivity",
+      "find": {
+        "name": "dispatchKeyEvent",
+        "params": [
+          "android.view.KeyEvent"
+        ],
+        "ret": "boolean",
+        "static": false
+      },
+      "about": "Key events on the CarPlay projection screen"
+    },
+    {
+      "id": "carplay.DipoService.callKey",
+      "kind": "method",
+      "of": "carplay.DipoService",
+      "find": {
+        "name": "a",
+        "params": [
+          "com.daudio.app.dipo.service.DipoService",
+          "int",
+          "int"
+        ],
+        "ret": "void",
+        "static": true
+      },
+      "about": "Handles the CALL key with the service, action and flags",
+      "allow": "observe"
+    },
+    {
+      "id": "carplay.DipoService.noCallMessage",
+      "kind": "method",
+      "of": "carplay.DipoService",
+      "find": {
+        "name": "dd",
+        "params": [],
+        "ret": "void",
+        "static": false
+      },
+      "about": "Displays the no-call notification on the vehicle screen"
+    },
+    {
+      "id": "carplay.DipoService.displayPhone",
+      "kind": "method",
+      "of": "carplay.DipoService",
+      "find": {
+        "name": "q",
+        "params": [],
+        "ret": "void",
+        "static": false
+      },
+      "about": "Request the CarPlay Phone screen via the stock UI queue",
+      "allow": "observe"
     }
   ]
 }

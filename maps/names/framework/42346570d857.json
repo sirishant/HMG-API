@@ -808,17 +808,6 @@
       "ret": "void",
       "static": false
     },
-    "framework.HevService.setChargeTargets": {
-      "method": "setTargetSOCext",
-      "params": [
-        "int",
-        "int",
-        "int",
-        "int"
-      ],
-      "ret": "void",
-      "static": false
-    },
     "framework.HevService.canDbGeneration": {
       "method": "getCanDBGenerationInfo",
       "params": [],
@@ -831,6 +820,17 @@
         "int"
       ],
       "ret": "int",
+      "static": false
+    },
+    "framework.HevService.setChargeTargets": {
+      "method": "setTargetSOCext",
+      "params": [
+        "int",
+        "int",
+        "int",
+        "int"
+      ],
+      "ret": "void",
       "static": false
     },
     "framework.HevServiceStub": {
@@ -1184,8 +1184,35 @@
       "ret": "void",
       "static": false
     },
+    "framework.ModeInfo": {
+      "class": "com.hkmc.micom.ModeManagerState$ModeInfo"
+    },
+    "framework.ModeInfo.isAvailable": {
+      "params": [],
+      "ret": "boolean",
+      "static": false,
+      "method": "isAvailable"
+    },
     "framework.ModeKeyDispatcher": {
       "class": "com.hkmc.micom.ModeKeyDispatcher"
+    },
+    "framework.ModeKeyDispatcher.broadcastKey": {
+      "params": [
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "boolean"
+      ],
+      "ret": "void",
+      "static": false,
+      "method": "sendBroadcastKeyEvent"
+    },
+    "framework.ModeKeyDispatcher.context": {
+      "type": "android.content.Context",
+      "static": false,
+      "field": "mContext"
     },
     "framework.ModeKeyDispatcher.interceptKey": {
       "method": "interceptKeyFromAndroid",
@@ -1202,6 +1229,45 @@
       ],
       "ret": "int",
       "static": false
+    },
+    "framework.ModeKeyDispatcher.manager": {
+      "type": "com.hkmc.micom.ModeManagerService",
+      "static": false,
+      "field": "mModeManagerService"
+    },
+    "framework.ModeKeyDispatcher.modeState": {
+      "type": "com.hkmc.micom.ModeManagerState",
+      "static": false,
+      "field": "mModeManagerState"
+    },
+    "framework.ModeKeyDispatcher.requestShortcut": {
+      "params": [
+        "java.lang.String",
+        "int",
+        "int"
+      ],
+      "ret": "void",
+      "static": false,
+      "method": "requestBroadcastShortcutEvent"
+    },
+    "framework.ModeKeyListeners": {
+      "class": "com.hkmc.micom.ModeKeyDispatcher$ModeToKeyListenersMap"
+    },
+    "framework.ModeKeyListeners.dispatch": {
+      "params": [
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "boolean"
+      ],
+      "ret": "void",
+      "static": false,
+      "method": "sendKeyEventToListenerOfSpecificMode"
     },
     "framework.ModeManager": {
       "class": "com.hkmc.mode.ModeManager"
@@ -1220,6 +1286,12 @@
     "framework.ModeManagerService": {
       "class": "com.hkmc.micom.ModeManagerService"
     },
+    "framework.ModeManagerService.currentMode": {
+      "params": [],
+      "ret": "int",
+      "static": false,
+      "method": "getCurrentMode"
+    },
     "framework.ModeManagerService.handleAvOff": {
       "method": "handleAvOff",
       "params": [
@@ -1227,6 +1299,15 @@
       ],
       "ret": "void",
       "static": false
+    },
+    "framework.ModeManagerService.handleKey": {
+      "params": [
+        "int",
+        "int[]"
+      ],
+      "ret": "void",
+      "static": false,
+      "method": "handleKeyForModeManager"
     },
     "framework.ModeManagerService.interceptKeyDispatching": {
       "method": "interceptKeyBeforeDispatching",
@@ -1267,6 +1348,17 @@
       ],
       "ret": "void",
       "static": false
+    },
+    "framework.ModeManagerState": {
+      "class": "com.hkmc.micom.ModeManagerState"
+    },
+    "framework.ModeManagerState.getModeInfo": {
+      "params": [
+        "int"
+      ],
+      "ret": "com.hkmc.micom.ModeManagerState$ModeInfo",
+      "static": false,
+      "method": "getModeInfo"
     },
     "framework.ModeService": {
       "class": "com.hkmc.mode.IModeManager"

@@ -192,8 +192,41 @@
       "ret": "void",
       "static": false
     },
+    "carplay.DipoActivity": {
+      "class": "com.daudio.app.dipo.ui.DipoActivity"
+    },
+    "carplay.DipoActivity.dispatchKeyEvent": {
+      "params": [
+        "android.view.KeyEvent"
+      ],
+      "ret": "boolean",
+      "static": false,
+      "method": "dispatchKeyEvent"
+    },
     "carplay.DipoService": {
       "class": "com.daudio.app.dipo.service.DipoService"
+    },
+    "carplay.DipoService.callKey": {
+      "params": [
+        "com.daudio.app.dipo.service.DipoService",
+        "int",
+        "int"
+      ],
+      "ret": "void",
+      "static": true,
+      "method": "a"
+    },
+    "carplay.DipoService.displayPhone": {
+      "params": [],
+      "ret": "void",
+      "static": false,
+      "method": "q"
+    },
+    "carplay.DipoService.noCallMessage": {
+      "params": [],
+      "ret": "void",
+      "static": false,
+      "method": "dd"
     },
     "carplay.DipoService.resetUsb": {
       "method": "cv",

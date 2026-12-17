@@ -4264,6 +4264,178 @@
         "ret": "int"
       },
       "about": "active MICOM audio mode (14 Bluetooth Audio, 22 CarPlay, 23 Android Auto on US Ioniq 5 260507/260903); read-only query, do not hook as change/replace"
+    },
+    {
+      "id": "framework.ModeKeyDispatcher.broadcastKey",
+      "kind": "method",
+      "of": "framework.ModeKeyDispatcher",
+      "find": {
+        "name": "sendBroadcastKeyEvent",
+        "params": [
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "boolean"
+        ],
+        "ret": "void",
+        "static": false
+      },
+      "about": "Head unit key broadcast from the mode dispatcher",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.ModeKeyDispatcher.requestShortcut",
+      "kind": "method",
+      "of": "framework.ModeKeyDispatcher",
+      "find": {
+        "name": "requestBroadcastShortcutEvent",
+        "params": [
+          "java.lang.String",
+          "int",
+          "int"
+        ],
+        "ret": "void",
+        "static": false
+      },
+      "about": "Dispatch a shortcut to the stock mode service"
+    },
+    {
+      "id": "framework.ModeKeyDispatcher.context",
+      "kind": "field",
+      "of": "framework.ModeKeyDispatcher",
+      "find": {
+        "name": "mContext",
+        "type": "android.content.Context",
+        "static": false
+      },
+      "about": "Context used by the mode dispatcher"
+    },
+    {
+      "id": "framework.ModeManagerState",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.micom.ModeManagerState"
+      },
+      "about": "In-process state used by the mode dispatcher"
+    },
+    {
+      "id": "framework.ModeInfo",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.micom.ModeManagerState$ModeInfo"
+      },
+      "about": "One mode in the dispatcher state"
+    },
+    {
+      "id": "framework.ModeKeyDispatcher.modeState",
+      "kind": "field",
+      "of": "framework.ModeKeyDispatcher",
+      "find": {
+        "name": "mModeManagerState",
+        "type": "@framework.ModeManagerState",
+        "static": false
+      },
+      "about": "Local state of the mode dispatcher"
+    },
+    {
+      "id": "framework.ModeManagerState.getModeInfo",
+      "kind": "method",
+      "of": "framework.ModeManagerState",
+      "find": {
+        "name": "getModeInfo",
+        "params": [
+          "int"
+        ],
+        "ret": "@framework.ModeInfo",
+        "static": false
+      },
+      "about": "Return the local mode entry for a mode number",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.ModeInfo.isAvailable",
+      "kind": "method",
+      "of": "framework.ModeInfo",
+      "find": {
+        "name": "isAvailable",
+        "params": [],
+        "ret": "boolean",
+        "static": false
+      },
+      "about": "Whether this mode is available according to local service state",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.ModeKeyListeners",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.micom.ModeKeyDispatcher$ModeToKeyListenersMap"
+      },
+      "about": "Listeners receiving keys after the mode dispatcher routes them"
+    },
+    {
+      "id": "framework.ModeKeyListeners.dispatch",
+      "kind": "method",
+      "of": "framework.ModeKeyListeners",
+      "find": {
+        "name": "sendKeyEventToListenerOfSpecificMode",
+        "params": [
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "boolean"
+        ],
+        "ret": "void",
+        "static": false
+      },
+      "about": "Delivers a key to a mode listener under lock, mode at index 0 and key at index 4"
+    },
+    {
+      "id": "framework.ModeKeyDispatcher.manager",
+      "kind": "field",
+      "of": "framework.ModeKeyDispatcher",
+      "find": {
+        "name": "mModeManagerService",
+        "type": "com.hkmc.micom.ModeManagerService",
+        "static": false
+      },
+      "about": "Service that owns the key dispatcher"
+    },
+    {
+      "id": "framework.ModeManagerService.currentMode",
+      "kind": "method",
+      "of": "framework.ModeManagerService",
+      "find": {
+        "name": "getCurrentMode",
+        "params": [],
+        "ret": "int",
+        "static": false
+      },
+      "about": "Current media mode",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.ModeManagerService.handleKey",
+      "kind": "method",
+      "of": "framework.ModeManagerService",
+      "find": {
+        "name": "handleKeyForModeManager",
+        "params": [
+          "int",
+          "int[]"
+        ],
+        "ret": "void",
+        "static": false
+      },
+      "about": "Process a mode key action and its parameters",
+      "allow": "observe"
     }
   ]
 }
