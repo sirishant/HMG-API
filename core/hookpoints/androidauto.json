@@ -748,6 +748,21 @@
       "allow": "observe"
     },
     {
+      "id": "androidauto.MainActivity.newIntent",
+      "kind": "method",
+      "of": "androidauto.MainActivity",
+      "find": {
+        "name": "onNewIntent",
+        "params": [
+          "android.content.Intent"
+        ],
+        "ret": "void",
+        "static": false
+      },
+      "about": "New activity intent received by the existing projection screen",
+      "allow": "observe"
+    },
+    {
       "id": "androidauto.ReceiverService.startNaviView",
       "kind": "method",
       "of": "androidauto.ReceiverService",

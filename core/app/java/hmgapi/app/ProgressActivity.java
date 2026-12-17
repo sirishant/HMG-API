@@ -51,8 +51,13 @@ public class ProgressActivity extends Activity {
     private String shownEnd = "";
 
     /** open the screen for a run that's about to start (the app's own update) */
-    static void openFor(Activity a) {
-        openFor(a, System.currentTimeMillis() - 2000);
+    private static java.lang.ref.WeakReference<UpdatesActivity> previous;
+    private static long previousSince;
+
+    static void openFor(UpdatesActivity a) {
+        previous = new java.lang.ref.WeakReference<UpdatesActivity>(a);
+        previousSince = System.currentTimeMillis() - 2000;
+        openFor(a, previousSince);
     }
 
     /** since: only a progress file written at or after this time (ms) is this run's */
@@ -272,6 +277,15 @@ public class ProgressActivity extends Activity {
         steps(names, step, alive ? "running" : "running".equals(state) ? "stopped" : state);
         mark.status(alive ? Rail.UPDATING : "done".equals(state) ? Rail.OK : "running".equals(state) ? Rail.APPLY : Rail.PROBLEM);
         if (alive) {
+            // Keep the caller for early Park/lock refusals. Once this install
+            // has started, remove the stale USB activity from the back stack
+            // before pm replaces the app. Never finish the progress screen.
+            if (previous != null && since == previousSince && "app".equals(source)
+                    && "update".equals(op) && step >= 2 && gone == 0 && num(m, "pid") > 0) {
+                UpdatesActivity caller = previous.get();
+                previous = null;
+                if (caller != null && !caller.isFinishing() && !caller.isDestroyed()) caller.finish();
+            }
             title.setText("update".equals(op) ? "Updating HMG-API" + (v.isEmpty() ? "" : " to " + v)
                     : "uninstall".equals(op) ? "Uninstalling HMG-API" : "Installing " + name);
             stepLine.setText(step > 0 ? "Step " + step + " of " + steps : "");

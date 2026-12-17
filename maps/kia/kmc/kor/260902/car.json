@@ -259,6 +259,7 @@
     "androidauto.KeyListener.keyForService": "not checked on this build: mapped on SU2IEV India 260902 only",
     "androidauto.MainActivity": "not checked on this build: mapped on SU2IEV India 260902 only",
     "androidauto.MainActivity.keyUp": "not checked on this build: mapped on SU2IEV India 260902 only",
+    "androidauto.MainActivity.newIntent": "not checked on this build: mapped on SU2IEV India 260902 only",
     "androidauto.MainActivity.resume": "not checked on this build: mapped on SU2IEV India 260902 only",
     "androidauto.ReceiverService.startNaviView": "not checked on this build: mapped on SU2IEV India 260902 only",
     "androidauto.Util": "not checked on this build: mapped on SU2IEV India 260902 only",

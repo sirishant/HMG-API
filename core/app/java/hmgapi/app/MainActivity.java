@@ -33,7 +33,7 @@ public class MainActivity extends Activity {
     private LinearLayout pills;
     private FrameLayout content;
     private Rail rail;
-    private TextView heading;
+    private TextView heading, restartButton;
     private LinearLayout banner;
     int current;   // the tab shown (ProblemPage redraws only its own)
     private boolean pendingChanges;
@@ -89,7 +89,7 @@ public class MainActivity extends Activity {
         pills.setPadding(Ui.dp(this, 28), 0, Ui.dp(this, 12), 0);
         top.addView(pills, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         LinearLayout actions = Ui.row(this);
-        Ui.button(actions, "Restart unit", new View.OnClickListener() {
+        restartButton = Ui.button(actions, "Restart unit", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 Park.confirmRestart(MainActivity.this);
@@ -221,12 +221,12 @@ public class MainActivity extends Activity {
         changesPill = null;
         hooksDown = false;
         hooksOff = false;
+        if (restartNeeded()) Ui.pill(pills, "Restart needed", Ui.WARN);
         hooksPill(run);
         gearPill(run);
         afterNemesisPill();
         boolean safe = safeMode();
         if (safe) Ui.pill(pills, "Safe mode: mods off", Ui.WARN);
-        if (restartNeeded()) Ui.pill(pills, "Restart needed", Ui.WARN);
         banner(safe);
         mark();
         if (planning) return;   // back from Updates: plan() asks already (two at once only wait on each other)
@@ -321,6 +321,10 @@ public class MainActivity extends Activity {
         rail.status(hooksDown ? Rail.PROBLEM : markSafe ? Rail.SAFE : markInstalling ? Rail.UPDATING
                 : pendingChanges || hooksOff || markRestart ? Rail.APPLY : Rail.OK);
         rail.badge(GET, markUpdates);
+        // Also visible on narrow screens, or if the app was reopened mid-update.
+        boolean ready = markRestart && !markInstalling;
+        restartButton.setText(ready ? "Restart now" : "Restart unit");
+        restartButton.setTextColor(ready ? Ui.WARN : Ui.TEXT);
         // while an install runs, look again every 5 s: the light stops cycling when it ends
         rail.removeCallbacks(remark);
         if (markInstalling) rail.postDelayed(remark, 5000);

@@ -123,6 +123,14 @@
       "static": false,
       "method": "onKeyUp"
     },
+    "androidauto.MainActivity.newIntent": {
+      "params": [
+        "android.content.Intent"
+      ],
+      "ret": "void",
+      "static": false,
+      "method": "onNewIntent"
+    },
     "androidauto.MainActivity.resume": {
       "params": [],
       "ret": "void",

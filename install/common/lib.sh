@@ -280,10 +280,20 @@ progress_end() {   # done|failed <result> [no|owner|auto]
     [ -n "$PROGRESS" ] || return 0
     P_STATE=$1 P_RESULT=$2 P_RESTART=${3:-no}
     [ "$1" = done ] && P_N=$P_M
-    progress_write || return 0
-    if [ "$P_APP_UPDATED" = 1 ] && [ "$1" = done ] && [ "$P_RESTART" = owner ]; then
+    # The APK replacement killed the old UI. The existing boot script clears this
+    # marker. Keep a pending recovery notice intact, even if the screen can't open.
+    if [ "$P_APP_UPDATED" = 1 ] && [ "$P_OP" = update ] && [ "$P_STATE" = done ] && [ "$P_RESTART" = owner ]; then
         P_APP_UPDATED=
-        progress_show
+        if [ ! -f "$D/public/restart-needed" ]; then
+            (umask 022; echo "HMG-API $VERSION updated. Restart to finish." > "$D/public/restart-needed.new" &&
+                chmod 644 "$D/public/restart-needed.new" &&
+                mv "$D/public/restart-needed.new" "$D/public/restart-needed") ||
+                log "Unable to save the restart reminder"
+        fi
+        progress_write || return 0
+        progress_show retry
+    else
+        progress_write || return 0
     fi
 }
 progress_write() {
@@ -298,20 +308,47 @@ progress_write() {
 progress_show() {
     [ -n "$PROGRESS" ] || return 0
     [ -z "$ROOT" ] || [ "$HMGAPI_TEST_SHOW" = 1 ] || return 0
-    [ "$(getprop sys.boot_completed 2>/dev/null)" = 1 ] || return 0
-    [ -d "$ROOT/data/data/hmgapi.app" ] || return 0
-    in_park || { log "progress screen: not shown (the car isn't in P by a reading)"; return 0; }
-    am start -n hmgapi.app/.ProgressActivity >/dev/null 2>&1 || return 0
-    P_SHOWN=1; progress_write
+    # Retry one transient package/service failure only on the final handoff.
+    # An explicit non-P result ends the attempt immediately. Never retry a launch
+    # Android has accepted, even if saving the 'shown' field fails.
+    local retry=${1:-} gear result
+    while :; do
+        if [ "$(getprop sys.boot_completed 2>/dev/null)" = 1 ] && [ -d "$ROOT/data/data/hmgapi.app" ]; then
+            gear=$(progress_park)
+            case "$gear" in
+                0) log "progress screen: not shown (the car isn't in P by a reading)"; return 0 ;;
+                1)
+                    if result=$(am start -n hmgapi.app/.ProgressActivity 2>&1); then
+                        case "$result" in
+                            *Error:*|*"Error type "*|*Exception*) ;;
+                            *) P_SHOWN=1; progress_write || :; return 0 ;;
+                        esac
+                    fi
+                    log "progress screen: Android rejected the launch"
+                    ;;
+                *) log "progress screen: no confirmed Park reading" ;;
+            esac
+        else
+            log "progress screen: Android or the app isn't ready"
+        fi
+        [ "$retry" = retry ] || return 0
+        retry=
+        sleep 1
+    done
 }
-# in P by an explicit reading: the car's own system service, else HMG-API's vehicle service
-in_park() {
-    local g
+# Read again on every attempt. Only a successful, unambiguous answer counts.
+progress_park() {
+    local g answer
     g=$(stock_gear_park)
-    if [ -z "$g" ] && [ -x "$ROOT/system/bin/hmgapid" ]; then
-        case "$("$ROOT/system/bin/hmgapid" vehicle gear.park 2>/dev/null)" in *"gear.park 1"*) g=1 ;; esac
+    case "$g" in 0|1) echo "$g"; return 0 ;; esac
+    if [ -x "$ROOT/system/bin/hmgapid" ] &&
+            answer=$("$ROOT/system/bin/hmgapid" vehicle gear.park 2>/dev/null); then
+        case "$answer" in
+            "gear.park 1") echo 1 ;;
+            "gear.park 0") echo 0 ;;
+        esac
     fi
-    [ "$g" = 1 ]
+    return 0
 }
 # Installer versions: the release forms emitted by HMG-API (x.y.z and
 # x.y.z-alpha.N/-beta.N/-rc.N). Unknown forms keep the on-unit uninstaller.
