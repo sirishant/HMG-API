@@ -2,6 +2,8 @@
 
 # HMG-API
 
+> **Creta Electric development branch** · [Source changes and validation](docs/creta-260902.md) for SU2IEV India 260902. The instructions below describe upstream HMG-API.
+
 > [!IMPORTANT]
 > **HMG-API is separating from NEMESIS.** Soon, having both installed will no longer be supported. On NEMESIS 1.17? Update HMG-API to [1.1.0](https://github.com/Open-HMG/HMG-API/releases/tag/v1.1.0) and don't uninstall an older HMG-API. Read [the statement](https://github.com/Open-HMG/HMG-API/discussions/444) and [#397](https://github.com/Open-HMG/HMG-API/issues/397).
 
