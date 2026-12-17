@@ -103,6 +103,44 @@ final class Ui {
         return l;
     }
 
+    /**
+     * A column no taller than the screen allows (fitHeight, less "less": the padding of what it's
+     * in): when its content is taller, its weighted child (a ScrollView added with weight 1) gives
+     * up the difference and scrolls, so the rows above and below it (a title, the buttons) always
+     * show. For a dialog, whose window is as tall as its content. Worked out at each measure, when
+     * the window's size is known.
+     */
+    static final class FitColumn extends LinearLayout {
+        private final int less;
+
+        FitColumn(Context c, int less) {
+            super(c);
+            setOrientation(VERTICAL);
+            this.less = less;
+        }
+
+        @Override
+        protected void onMeasure(int w, int h) {
+            int max = fitHeight(getContext()) - less;
+            int mode = MeasureSpec.getMode(h), size = MeasureSpec.getSize(h);
+            if (max > 0 && (mode == MeasureSpec.UNSPECIFIED || size > max)) {
+                h = MeasureSpec.makeMeasureSpec(max, mode == MeasureSpec.EXACTLY ? MeasureSpec.EXACTLY : MeasureSpec.AT_MOST);
+            }
+            super.onMeasure(w, h);
+        }
+    }
+
+    /**
+     * The most a dialog may take on c's screen: the window's visible part (the head unit's status
+     * bar takes some of it), less a margin above and below
+     */
+    static int fitHeight(Context c) {
+        android.graphics.Rect win = new android.graphics.Rect();
+        if (c instanceof Activity) ((Activity) c).getWindow().getDecorView().getWindowVisibleDisplayFrame(win);
+        int tall = win.height() > 0 ? win.height() : c.getResources().getDisplayMetrics().heightPixels;
+        return Math.max(dp(c, 200), tall - 2 * dp(c, 24));
+    }
+
     /** a scrolling column inside a parent, filling it */
     static LinearLayout scrolling(LinearLayout parent, float weight, int width) {
         ScrollView s = new ScrollView(parent.getContext());
@@ -580,7 +618,8 @@ final class Ui {
         Dialog show() {
             final Dialog d = new Dialog(c, android.R.style.Theme_Holo_Dialog_NoActionBar);
             d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-            LinearLayout box = panel(column(c), 32);
+            // no taller than the screen: the title and the buttons stay, the middle scrolls
+            LinearLayout box = panel(new FitColumn(c, 0), 32);
             if (lead != null) {
                 LinearLayout top = row(c);
                 top.addView(lead);
@@ -593,17 +632,9 @@ final class Ui {
             } else if (title != null) {
                 title(box, String.valueOf(title));
             }
-            // of the window, not the screen: the head unit's status bar takes part of it
-            android.graphics.Rect win = new android.graphics.Rect();
-            if (c instanceof Activity) ((Activity) c).getWindow().getDecorView().getWindowVisibleDisplayFrame(win);
-            int tall = win.height() > 0 ? win.height() : c.getResources().getDisplayMetrics().heightPixels;
-            final int max = Math.round(tall * 0.58f);
-            ScrollView sv = new ScrollView(c) {
-                @Override
-                protected void onMeasure(int w, int h) {
-                    super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(max, View.MeasureSpec.AT_MOST));
-                }
-            };
+            ScrollView sv = new ScrollView(c);
+            sv.setVerticalFadingEdgeEnabled(false);
+            sv.setScrollbarFadingEnabled(false);   // a bar that stays: there's more below
             LinearLayout body = column(c);
             sv.addView(body);
             if (message != null) {
@@ -628,7 +659,10 @@ final class Ui {
                 if (view.getParent() != null) ((ViewGroup) view.getParent()).removeView(view);
                 body.addView(view);
             }
-            box.addView(sv);
+            // weight 1: the part that shrinks (FitColumn) when the whole is taller than the screen
+            final LinearLayout.LayoutParams fill = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+            box.addView(sv, fill);
             boolean any = labels[POS] != null || labels[NEG] != null || labels[NEU] != null;
             if (!any) {
                 // "please wait": HMG-API's mark with its cells going round (as the rail while an install runs)
@@ -641,7 +675,7 @@ final class Ui {
                 ml.rightMargin = dp(c, 22);
                 wait.addView(mark, ml);
                 wait.addView(sv, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-                box.addView(wait);
+                box.addView(wait, fill);
             } else {
                 LinearLayout buttons = row(c);
                 buttons.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);

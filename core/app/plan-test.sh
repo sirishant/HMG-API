@@ -177,3 +177,21 @@ else
     printf 'want:\n%s\ngot:\n%s\n' "$want" "$got"
     exit 1
 fi
+
+# a full-screen panel with action buttons (ProgressActivity, AskActivity) and a dialog (Ui.Ask)
+# keep the buttons out of the scrolling middle, so a panel taller than the screen can't push the
+# restart/allow buttons off it.
+# Ui.FitColumn caps the column at the screen height and its weighted child (the scroll) gives up
+# the room; the buttons are added to the FitColumn after it, not into the ScrollView's page.
+fit=$(grep -c 'class FitColumn' core/app/java/hmgapi/app/Ui.java || true)
+if [ "$fit" = 1 ] \
+    && grep -q 'new Ui.FitColumn' core/app/java/hmgapi/app/ProgressActivity.java \
+    && grep -q 'side.addView(buttons' core/app/java/hmgapi/app/ProgressActivity.java \
+    && grep -q 'new Ui.FitColumn' core/app/java/hmgapi/app/AskActivity.java \
+    && grep -q 'side.addView(buttons' core/app/java/hmgapi/app/AskActivity.java \
+    && grep -q 'new FitColumn' core/app/java/hmgapi/app/Ui.java; then
+    echo "ok    the panel/dialog buttons are pinned below a FitColumn scroll, not inside it"
+else
+    echo "FAIL  a full-screen panel's buttons must sit below a Ui.FitColumn scroll (see ProgressActivity), so a tall panel can't clip them"
+    exit 1
+fi

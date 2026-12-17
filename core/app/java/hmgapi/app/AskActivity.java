@@ -47,8 +47,15 @@ public class AskActivity extends Activity {
         LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(Ui.dp(this, 84), Ui.dp(this, 84));
         ml.rightMargin = Ui.dp(this, 26);
         box.addView(mark, ml);
+        // the words scroll when they don't fit (a large font size, a long mod name); the buttons stay
+        LinearLayout side = new Ui.FitColumn(this, box.getPaddingTop() + box.getPaddingBottom());
+        box.addView(side, new LinearLayout.LayoutParams(Ui.wide(this, 820, 0.8f), LinearLayout.LayoutParams.WRAP_CONTENT));
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.setVerticalFadingEdgeEnabled(false);
+        sv.setScrollbarFadingEnabled(false);
         LinearLayout list = Ui.column(this);
-        box.addView(list, new LinearLayout.LayoutParams(Ui.wide(this, 820, 0.8f), LinearLayout.LayoutParams.WRAP_CONTENT));
+        sv.addView(list);
+        side.addView(sv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         setContentView(box);
         final android.widget.TextView q = Ui.title(list, "Allow " + mod + " to " + what + "?");
         Ui.text(list, "A mod asked for this car command for the first time. Your answer is kept for this mod and command; "
@@ -82,7 +89,7 @@ public class AskActivity extends Activity {
                 answer(mod, cmd, true);
             }
         });
-        list.addView(buttons, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        side.addView(buttons, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
     }
 
     private LinearLayout buttons;
