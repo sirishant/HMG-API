@@ -270,10 +270,24 @@ static void lnum(line_t *l, sl v)
 }
 
 /* ---------------- log ---------------- */
+/* hmgapid.log: LOG_MAX, then .1 (the old .1 goes). One far past the cap grew before it had one
+ * (older releases never rotated it): emptied, not kept as .1, so /data gets the room back now.
+ * Returns that old size, 0 otherwise. */
+static long long log_room(void)
+{
+    unsigned long long st[16];
+    if (x_stat64(LOGFILE, st) != 0 || (long long)st[6] < LOG_MAX) return 0;   /* st_size at 48 */
+    if ((long long)st[6] > 2LL * LOG_MAX) { x_unlink(LOGFILE); return (long long)st[6]; }
+    x_rename(LOGFILE, LOGFILE ".1");
+    return 0;
+}
+
 static void logline(const char *a, const char *b, sl n1, const char *c)
 {
     line_t l; sl fd;
+    long long big = log_room();
     l.n = 0; l.b[0] = 0;
+    if (big) { lput(&l, "[hmgapid] this log was "); lnum(&l, (sl)(big >> 10)); lput(&l, " KB: emptied\n"); }
     lnum(&l, x_walltime()); lput(&l, " ");
     lput(&l, a);
     if (b) { lput(&l, " "); lput(&l, b); }
@@ -2166,6 +2180,19 @@ static sl g_waited;
 static long peer_uid(int c);
 static int worker(int s, int c, sl waited);
 
+/* Requests that only read, answered: not in hmgapid.log. Keepers and mods poll them every few
+ * seconds (home Wi-Fi's "vehicle parked"/"power"), which filled the log with nothing and wrote the
+ * flash for it. A refusal or a failure is still logged. */
+static int quiet_op(const char *op, int code)
+{
+    static const char *const reads[] = { "version", "whoami", "vehicle", "setting-get", "log", "service-log", "micom-log", 0 };
+    int i;
+    if (seq(op, "ping")) return 1;
+    if (code != 0) return 0;
+    for (i = 0; reads[i]; i++) if (seq(op, reads[i])) return 1;
+    return 0;
+}
+
 static void serve(int fd)
 {
     struct ucred cr;
@@ -2196,7 +2223,7 @@ static void serve(int fd)
         say(fd, "HMG-API was busy: the command waited too long and wasn't sent; try again\n");
         code = 75;
     } else code = handle(fd, whoami, (int)argc, argv);
-    if (!seq(argv[0], "ping")) {   /* "<time> uid <n> (<who>) <op> -> <code>" */
+    if (!quiet_op(argv[0], code)) {   /* "<time> uid <n> (<who>) <op> -> <code>" */
         line_t l; l.n = 0; l.b[0] = 0;
         lnum(&l, cr.uid);
         lput(&l, whoami == WHO_ROOT ? " (root) " : whoami == WHO_APP ? " (app) " : " (other) ");

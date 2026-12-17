@@ -46,9 +46,9 @@ final class CarCallbacks {
     /**
      * The system service's parking brake and reverse (onParkingStatus, onReverseStatus: no getter
      * has them; addListener sends the current values at once, then each change): 1, 0, or -1 not
-     * heard yet. Read by the gear reading (Gear.withBrake) and parking_brake.
+     * heard yet. Read by the gear reading (Gear.confirm) and parking_brake.
      */
-    volatile int parkingBrake = -1, reverse = -1;
+    volatile int parkingBrake = -1, reverse = -1, gearMessage = -1;
     private Object micom;
     /** the system service the listener is registered with (its own: a reading's error clears Hub.services, not this) */
     private IBinder micomService;
@@ -56,6 +56,11 @@ final class CarCallbacks {
 
     /** the listener; com.hkmc.micom.SystemListener is the framework's own empty one (automotive.jar) */
     final class MicomListener extends com.hkmc.micom.SystemListener {
+        @Override
+        public void onGearStatus(int raw) {
+            gearMessage = raw;
+        }
+
         @Override
         public void onParkingStatus(boolean on) {
             int v = on ? 1 : 0;
@@ -81,6 +86,7 @@ final class CarCallbacks {
      * so they cannot carry over to the next drive.
      */
     synchronized void onWake() {
+        gearMessage = -1;
         wheelHeat = Integer.MIN_VALUE;
         defogger = Integer.MIN_VALUE;
         driveMode = Integer.MIN_VALUE;   // the last drive's mode until the car pushes one
@@ -433,6 +439,7 @@ final class CarCallbacks {
             Hub.services.remove("framework.CarServices.system");
             micom = null;
             micomService = null;
+            gearMessage = -1;
             parkingBrake = -1;
             reverse = -1;
         }

@@ -791,9 +791,28 @@
       "ret": "void",
       "static": false
     },
+    "framework.HevService.batteryConditioningSetting": {
+      "method": "setBatteryConditioning",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
     "framework.HevService.batteryConditioningStation": {
       "method": "setBattCondEvStation",
       "params": [
+        "int",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "framework.HevService.setChargeTargets": {
+      "method": "setTargetSOCext",
+      "params": [
+        "int",
+        "int",
         "int",
         "int"
       ],

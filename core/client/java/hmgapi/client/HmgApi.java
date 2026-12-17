@@ -177,9 +177,11 @@ public final class HmgApi {
 
     /**
      * A vehicle command the mod declared ("vehicle": {"commands": [...]}):
+     * command("charge_target", "ac", "80") (confirm with charge.target_ac),
      * command("charge_door", "open"), command("seat_heat", "driver", "low"),
      * command("conditioning", "start"), command("conditioning", "auto-start", "37", "25"),
-     * command("conditioning", "route", "30", "20"), command("ambient_light", "color", "ff8000"),
+     * command("conditioning", "route", "30", "20"), command("conditioning_setting", "on"),
+     * command("ambient_light", "color", "ff8000"),
      * command("guide_lines", "off"). Each has the guard its review gave it (park only,
      * one holder ...); a refusal throws HmgApiException with the reason. Returns the
      * car's "ok ..." line.

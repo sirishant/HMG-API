@@ -16,6 +16,14 @@ public final class CommandsTest {
         int[] light;
         final List<String> calls = new ArrayList<String>();
 
+        int slow = 160, quick = 180;
+        boolean reflect;
+        public int targetHalf(boolean dc) { return dc ? quick : slow; }
+        public void setTargets(int ac, int dc, int gps, int winter) {
+            calls.add(ac + "," + dc + "," + gps + "," + winter);
+            if (reflect && ac != 255) slow = ac;
+            if (reflect && dc != 255) quick = dc;
+        }
         public boolean park() { return park; }
         public void chargeDoor(boolean close) { calls.add("door " + close); }
         public void seatStep(String seat, int step) { calls.add(seat + " " + step); }
@@ -28,6 +36,9 @@ public final class CommandsTest {
         String model = "CVEV";
         public int ready() { return ready; }
         public int conditioningSetting() { return setting; }
+        boolean settingIgnored, settable = true;
+        public boolean conditioningSettable() { return settable; }
+        public void setConditioningSetting(int value) { calls.add("setting " + value); if (!settingIgnored) setting = value; }
         public int conditioningIndicator() { return indicator; }
         public int packTempMin() { return packC; }
         public String model() { return model; }
@@ -94,7 +105,40 @@ public final class CommandsTest {
         return m;
     }
 
+    static void targets() {
+        FakeCar car = new FakeCar();
+        Commands c = new Commands(car);
+        for (String invalid : new String[] {"ac", "ac 49", "dc 110", "ac 75", "ac 080", "both 90", "ac 60 extra"})
+            check("charge limit refuses " + invalid, true, c.handle("ev", "charge_target", invalid.split(" ")).startsWith("refused:"));
+        car.park = false;
+        String[] ac = {"ac", "50"}, dc = {"dc", "100"};
+        check("limit requires Park", true, c.handle("ev", "charge_target", ac).startsWith("refused:"));
+        car.park = true;
+        for (int invalid : new int[]{-1, 0, 179, 255, 65535}) {
+            car.slow = invalid;
+            check("unreadable / unknown units " + invalid, true, c.handle("ev", "charge_target", ac).startsWith("refused:"));
+        }
+        car.slow = 100;
+        check("no change", "ok charge limit already set", c.handle("ev", "charge_target", ac));
+        check("no writes on refusal or unchanged", "", calls(car));
+        car.slow = 160;
+        car.askFirst = true;
+        check("asks first", true, c.handle("ev", "charge_target", ac).startsWith("refused:"));
+        check("owner prompt", "ask ev charge_target", calls(car));
+        car.answers.put("ev charge_target", "yes");
+        check("delayed readback not called confirmed", "ok charge limit requested", c.handle("ev", "charge_target", ac));
+        check("AC 50 only", "100,255,255,255", calls(car));
+        check("duplicate throttled", true, c.handle("ev", "charge_target", ac).startsWith("refused:"));
+        car.reflect = true;
+        check("DC readback", "ok charge limit confirmed", c.handle("ev", "charge_target", dc));
+        check("DC 100 only", "255,200,255,255", calls(car));
+        car.now += 3000;
+        check("retry after gap", "ok charge limit confirmed", c.handle("ev", "charge_target", ac));
+        check("one AC retry", "100,255,255,255", calls(car));
+    }
+
     public static void main(String[] a) {
+        targets();
         FakeCar car = new FakeCar();
         Commands c = new Commands(car);
         check("charge door opens (false, as Charge Port Button)", "ok charge door open", c.handle("port", "charge_door", new String[] { "open" }));
@@ -491,6 +535,109 @@ public final class CommandsTest {
         check("entered <= 18 min window: times out after 2 min on Ioniq 5", "timed_out", routed.conditioningState);
         calls(rc);
         check("timed out blocks auto-start in same session", true, routed.handle("egmp", "conditioning", new String[] { "auto-start", "10", "10" }).startsWith("refused:"));
+
+        FakeCar cs = new FakeCar();
+        Commands cset = new Commands(cs);
+        cs.park = false;
+        check("conditioning setting requires Park", "refused: the car isn't in P", cset.handle("cond", "conditioning_setting", new String[]{"off"}));
+        cs.park = true;
+        check("reject extra arguments", true, cset.handle("cond", "conditioning_setting", new String[]{"off","extra"}).startsWith("refused:"));
+        cs.setting = 2;
+        check("conditioning_setting: already on, nothing sent", "ok already on", cset.handle("cond", "conditioning_setting", new String[] { "on" }));
+        check("... nothing reached the car", "", calls(cs));
+        cs.setting = 1;
+        check("conditioning_setting on: sent as 2 and read back", "ok conditioning setting on", cset.handle("cond", "conditioning_setting", new String[] { "on" }));
+        check("... the car got 2", "setting 2", calls(cs));
+        check("... read back after one short wait", true, cs.now == 100000 + Commands.SETTING_POLL_MS);
+        cs.setting = 1;
+        check("conditioning_setting: once every 10 s", "refused: changed less than 10 s ago", cset.handle("cond", "conditioning_setting", new String[] { "on" }));
+        cs.now += 10000;
+        cs.settingIgnored = true;
+        long before = cs.now;
+        check("conditioning_setting: the car didn't take it", "refused: sent, but the car still reports off", cset.handle("cond", "conditioning_setting", new String[] { "on" }));
+        check("... read back 5 times, 100 ms apart", true, cs.now - before == Commands.SETTING_TRIES * Commands.SETTING_POLL_MS);
+        calls(cs);
+        cs.settingIgnored = false;
+        cs.now += 10000;
+        cs.setting = -1;
+        check("conditioning_setting: unreadable setting refused", "refused: the car's Battery Conditioning setting can't be read", cset.handle("cond", "conditioning_setting", new String[] { "on" }));
+        check("... nothing reached the car", "", calls(cs));
+        cs.setting = 1;
+        cs.settable = false;
+        check("conditioning_setting: not on this car's map, refused", "refused: this car's map doesn't have setBatteryConditioning yet", cset.handle("cond", "conditioning_setting", new String[] { "on" }));
+        check("... nothing reached the car", "", calls(cs));
+        cs.settable = true;
+        cs.setting = 2;
+        check("conditioning_setting: odd word refused", "refused: conditioning_setting on|off", cset.handle("cond", "conditioning_setting", new String[] { "toggle" }));
+        check("conditioning_setting off: sent as 1", "ok conditioning setting off", cset.handle("cond", "conditioning_setting", new String[] { "off" }));
+        check("... the car got 1", "setting 1", calls(cs));
+        cs.now += 10000;
+        cs.setting = 2;
+        cs.askFirst = true;
+        check("conditioning_setting off waits for the owner's OK (it changes an owner setting)", true, cset.handle("cond", "conditioning_setting", new String[] { "off" }).startsWith("refused: waiting for the owner"));
+        check("... asked", "ask cond conditioning_setting", calls(cs));
+        cs.answers.put("cond conditioning_setting", "yes");
+        check("... allowed: sent", "ok conditioning setting off", cset.handle("cond", "conditioning_setting", new String[] { "off" }));
+
+        // off doesn't end a conditioning run: a mod's, or the car's own
+        FakeCar rcs = new FakeCar();
+        Commands runc = new Commands(rcs);
+        rcs.setting = 2;
+        check("a mod starts conditioning", true, runc.handle("trip", "conditioning", new String[] { "start" }).startsWith("ok"));
+        calls(rcs);
+        rcs.now += 20000;
+        check("conditioning_setting off while a mod conditions: refused", "refused: battery conditioning is running (trip)", runc.handle("cond", "conditioning_setting", new String[] { "off" }));
+        check("... nothing reached the car", "", calls(rcs));
+        check("... the owner may still", "ok conditioning setting off", runc.handle("-", "conditioning_setting", new String[] { "off" }));
+        FakeCar ocs = new FakeCar();
+        Commands ownc = new Commands(ocs);
+        ocs.setting = 2;
+        ocs.indicator = 1;
+        check("conditioning_setting off while the car conditions by itself: refused", "refused: battery conditioning is running", ownc.handle("cond", "conditioning_setting", new String[] { "off" }));
+        check("... nothing reached the car", "", calls(ocs));
+        check("... on is still fine", "ok already on", ownc.handle("cond", "conditioning_setting", new String[] { "on" }));
+        ocs.indicator = 0;
+        check("... off once it's over", "ok conditioning setting off", ownc.handle("cond", "conditioning_setting", new String[] { "off" }));
+
+        // the refusal comes before the owner's question: Allow would change nothing
+        FakeCar qcs = new FakeCar();
+        Commands askc = new Commands(qcs);
+        qcs.setting = 2;
+        qcs.indicator = 1;
+        qcs.askFirst = true;
+        check("a mod's off while conditioning runs: refused without asking", "refused: battery conditioning is running", askc.handle("cond", "conditioning_setting", new String[] { "off" }));
+        check("... no question on the screen, nothing sent", "", calls(qcs));
+        // an indicator the car doesn't give (a map without its point): a mod's off fails closed
+        qcs.indicator = -1;
+        check("a mod's off with no indicator reading: refused", "refused: can't tell whether battery conditioning is running (the car gives no reading)",
+                askc.handle("cond", "conditioning_setting", new String[] { "off" }));
+        check("... nothing asked or sent", "", calls(qcs));
+        check("... the owner may still", "ok conditioning setting off", askc.handle("-", "conditioning_setting", new String[] { "off" }));
+        // already off: nothing to write, so neither the running guard nor the owner's question
+        FakeCar acs = new FakeCar();
+        Commands alc = new Commands(acs);
+        acs.setting = 1;   // SETTING_OFF
+        acs.askFirst = true;
+        acs.indicator = -1;
+        check("a mod's off when it's already off, no indicator reading: ok", "ok already off", alc.handle("cond", "conditioning_setting", new String[] { "off" }));
+        acs.indicator = 1;
+        check("... and while the car's own conditioning runs: ok", "ok already off", alc.handle("cond", "conditioning_setting", new String[] { "off" }));
+        check("... nothing asked or sent", "", calls(acs));
+        // refusals an Allow can't change come before the question too
+        FakeCar bcs = new FakeCar();
+        Commands bfc = new Commands(bcs);
+        bcs.askFirst = true;
+        check("a mod's odd word: refused without asking", "refused: conditioning_setting on|off", bfc.handle("cond", "conditioning_setting", new String[] { "toggle" }));
+        bcs.setting = 0;
+        check("a setting that can't be read: refused without asking", "refused: the car's Battery Conditioning setting can't be read",
+                bfc.handle("cond", "conditioning_setting", new String[] { "on" }));
+        bcs.settable = false;
+        check("a map without the method: refused without asking", "refused: this car's map doesn't have setBatteryConditioning yet",
+                bfc.handle("cond", "conditioning_setting", new String[] { "on" }));
+        check("... nothing asked or sent", "", calls(bcs));
+        qcs.now += 20000;
+        qcs.setting = 1;
+        check("... and a mod's on is still asked as before", true, askc.handle("cond", "conditioning_setting", new String[] { "on" }).startsWith("refused: waiting for the owner"));
 
         System.exit(fail);
     }

@@ -179,6 +179,7 @@
   "framework.hev_service": "framework.HevService",
   "framework.hev_service.batt_cond_remain_time": "framework.HevService.batteryConditioningRemainingTime",
   "framework.hev_service.batt_cond_route_distance": "framework.HevService.batteryConditioningRouteDistance",
+  "framework.hev_service.batt_cond_setting": "framework.HevService.batteryConditioningSetting",
   "framework.hev_service.batt_cond_station": "framework.HevService.batteryConditioningStation",
   "framework.hev_service.hev_status": "framework.HevService.hevStatus",
   "framework.hev_service_stub": "framework.HevServiceStub",

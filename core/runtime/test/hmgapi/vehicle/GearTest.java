@@ -39,19 +39,17 @@ public final class GearTest {
     }
 
     public static void main(String[] args) {
-        // the parking brake and reverse (gearP, brake, reverse, ignition, ready)
-        check("P: P", 1, Gear.withBrake(1, -1, -1, -1, -1));
-        check("P but reverse on: not in P", 0, Gear.withBrake(1, 1, 1, 0, 0));
-        check("not P, brake on, ignition off, not READY (Creta after a start in ACC): P", 1, Gear.withBrake(0, 1, 0, 0, 0));
-        check("no gear reading, brake on, off, not READY: still no reading", -1, Gear.withBrake(-1, 1, -1, 0, 0));
-        check("not P, brake on, ignition off, no READY reading (none on this car, or no answer): not in P", 0, Gear.withBrake(0, 1, 0, 0, -1));
-        check("not P, brake on, ignition off but READY: not in P", 0, Gear.withBrake(0, 1, 0, 0, 1));
-        check("not P, brake on, ignition on, not READY (ready 0 before the car sent it): not in P", 0, Gear.withBrake(0, 1, 0, 1, 0));
-        check("not P, brake on, no ignition reading (no answer): not in P", 0, Gear.withBrake(0, 1, 0, -1, 0));
-        check("not P, brake off, off: not in P", 0, Gear.withBrake(0, 0, 0, 0, 0));
-        check("not P, brake not heard, off: not in P", 0, Gear.withBrake(0, -1, -1, 0, 0));
-        check("no gear reading, brake off: no reading", -1, Gear.withBrake(-1, 0, 0, 0, 0));
-        check("not P, brake on, off, reverse on: not in P", 0, Gear.withBrake(0, 1, 1, 0, 0));
+        check("dedicated P", 1, Gear.confirm(1,-1,-1,-1,-1,false));
+        check("reverse wins", 0, Gear.confirm(1,1,1,0,0,true));
+        check("P message with UI, brake and speed confirming", 1, Gear.confirm(0,1,0,0,0,true));
+        check("missing primary", -1, Gear.confirm(-1,1,0,0,0,true));
+        check("moving or no speed", 0, Gear.confirm(0,1,0,0,0,false));
+        for (int raw : new int[] {-1, 1, 2, 5, 6, 7, 255}) {
+            check("no P message " + raw, 0, Gear.confirm(0,1,0,raw,0,true));
+            check("restricted or unknown " + raw, 0, Gear.confirm(0,1,0,0,raw,true));
+            check("reverse or unknown " + raw, 0, Gear.confirm(0,1,raw,0,0,true));
+        }
+        for (int raw : new int[] {-1, 0, 2}) check("brake off or unknown " + raw, 0, Gear.confirm(0,raw,0,0,0,true));
         check("the map's point in P: P", 1, Gear.pick(true, says(1), says(0)));
         check("the map's point not in P: not in P (the stock one isn't asked)", 0, Gear.pick(true, says(0), says(1)));
         check("no map point: the stock service", 1, Gear.pick(false, says(0), says(1)));

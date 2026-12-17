@@ -1114,6 +1114,23 @@
       "about": "one HEV value by its HEVFlag"
     },
     {
+      "id": "framework.HevService.setChargeTargets",
+      "kind": "method",
+      "of": "framework.HevService",
+      "find": {
+        "name": "setTargetSOCext",
+        "params": [
+          "int",
+          "int",
+          "int",
+          "int"
+        ],
+        "ret": "void"
+      },
+      "allow": "observe",
+      "about": "Stock EV charge targets. Use the guarded charge_target command for writes."
+    },
+    {
       "id": "framework.HevService.canDbGeneration",
       "kind": "method",
       "of": "framework.HevService",
@@ -2526,6 +2543,19 @@
         ],
         "ret": "void"
       }
+    },
+    {
+      "id": "framework.HevService.batteryConditioningSetting",
+      "kind": "method",
+      "of": "framework.HevService",
+      "find": {
+        "name": "setBatteryConditioning",
+        "params": [
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "the owner's Battery Conditioning setting (EV settings): 2 on, 1 off, as the EV settings screen (HKMC_TAppEV3) sends it; the car reports it back as HEV status EV_BATTERYCONDITIONING"
     },
     {
       "id": "framework.PgsService",

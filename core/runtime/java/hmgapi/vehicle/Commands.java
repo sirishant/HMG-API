@@ -17,6 +17,8 @@ final class Commands {
         boolean park();
 
         void chargeDoor(boolean close);
+        int targetHalf(boolean dc);
+        void setTargets(int slow, int quick, int gps, int winter);
 
         /** a seat's climate step (driver, passenger, rear_left, rear_right): 2 off, 3-5 ventilation, 6-8 heat */
         void seatStep(String seat, int step);
@@ -31,6 +33,12 @@ final class Commands {
         void conditioningTime(int minutes);
 
         void conditioningStation(int a, int b);
+
+        /** the owner's Battery Conditioning setting, as the EV settings screen sets it: 2 on, 1 off */
+        void setConditioningSetting(int value);
+
+        /** this car's map has setBatteryConditioning (every name set; a map that lists it missing doesn't) */
+        boolean conditioningSettable();
 
         /** EV ready (HEV status EV_RDY): 1 ready; -1 unknown */
         int ready();
@@ -128,7 +136,14 @@ final class Commands {
      * heating from them, so a mod routing to a real charger sends the real ones.
      */
     static final int ROUTE_KM = 9, ROUTE_MIN = 18, KM_MAX = 2046, MIN_MAX = 1022;
-    static final int READY = 1, SETTING_ON = 2;
+    static final int READY = 1, SETTING_ON = 2, SETTING_OFF = 1;
+    /**
+     * conditioning_setting: at most one change per SETTING_GAP_MS; the car's answer comes back in
+     * about 150 ms, read every SETTING_POLL_MS up to SETTING_TRIES times (handle() holds the lock)
+     */
+    static final long SETTING_GAP_MS = 10000, SETTING_POLL_MS = 100;
+    static final int SETTING_TRIES = 5;
+    long settingAt = -SETTING_GAP_MS;
     /**
      * Per model (Launchpad's PreconditioningProfile): the minimum pack temperature at or
      * above which the car usually won't heat (°C; a Kia bulletin and owners' reports, not
@@ -158,6 +173,7 @@ final class Commands {
     };
 
     final Car car;
+    private final long[] targetAt = { -3000L, -3000L };
     long doorAt = -DOOR_GAP_MS, lightAt = -LIGHT_GAP_MS, keptAt, climateAt = -CLIMATE_GAP_MS;
     String conditioningBy, lightBy, linesBy, cameraBy;
     boolean manualStop, noticeDone;
@@ -210,14 +226,14 @@ final class Commands {
      * The owner's OK for a mod's commands: the first time a mod uses one, it's refused
      * and the owner is asked (Allow / Don't allow, kept per mod and command). Undoing
      * (release, stop, restore, off) never waits: a mod can always give back what it took.
-     * Not guide_lines off: that turns the owner's guide lines off, a change like "on"
-     * (its undo is restore).
+     * Not guide_lines off or conditioning_setting off: those turn an owner's setting off,
+     * a change like "on" (guide_lines' undo is restore).
      */
     String owner(String mod, String cmd, String a0) {
         // "-" is the owner (root over adb, HMG-API's app): their own request needs no OK from themselves
         if (!car.askFirst() || mod == null || mod.isEmpty() || "hmgapi".equals(mod) || "-".equals(mod)) return null;
         if ("release".equals(a0) || "stop".equals(a0) || "restore".equals(a0)) return null;
-        if ("off".equals(a0) && !"guide_lines".equals(cmd)) return null;
+        if ("off".equals(a0) && !"guide_lines".equals(cmd) && !"conditioning_setting".equals(cmd)) return null;
         String a = car.answer(mod, cmd);
         if ("yes".equals(a)) return null;
         if ("no".equals(a)) return "refused: the owner didn't allow " + cmd + " for " + mod + " (HMG-API app: Settings, Vehicle)";
@@ -230,17 +246,74 @@ final class Commands {
         return "refused: waiting for the owner to allow " + cmd + " for " + mod + " (a question is on the screen)";
     }
 
+    /**
+     * conditioning_setting's answers that the owner's OK can't change, before their question
+     * (else Allow is shown, then refused, or asked about a change that sends nothing): a wrong
+     * argument, a map without the method, a setting that can't be read, "ok already" when it
+     * matches, and a mod's off while conditioning may run. Null: a real change, ask as usual.
+     */
+    private String settingBefore(String mod, String a0) {
+        if (!"on".equals(a0) && !"off".equals(a0)) return "refused: conditioning_setting on|off";
+        if (!car.conditioningSettable()) return "refused: this car's map doesn't have setBatteryConditioning yet";
+        int now = car.conditioningSetting();
+        if (now != SETTING_ON && now != SETTING_OFF) return "refused: the car's Battery Conditioning setting can't be read";
+        if (now == ("on".equals(a0) ? SETTING_ON : SETTING_OFF)) return "ok already " + a0;
+        return settingRunning(mod, a0);
+    }
+
+    /**
+     * A mod's off while conditioning may run: refused. Off would end a run, one a mod started (it
+     * would then time out, and block that mod's automatic starts) or the car's own (e.g.
+     * navigating to a fast charger). An indicator that can't be read (-1: a map without its
+     * point) is refused too: off can't be shown to be safe. The owner (adb, HMG-API's app) may
+     * still turn it off.
+     */
+    private String settingRunning(String mod, String a0) {
+        if (!"off".equals(a0) || "-".equals(mod) || "hmgapi".equals(mod)) return null;
+        if (conditioningBy != null) return "refused: battery conditioning is running (" + conditioningBy + ")";
+        int ind = car.conditioningIndicator();
+        if (ind == 1) return "refused: battery conditioning is running";
+        if (ind != 0) return "refused: can't tell whether battery conditioning is running (the car gives no reading)";
+        return null;
+    }
+
     synchronized String handle(String mod, String cmd, String[] args) {
         String a0 = args.length > 0 ? args[0] : "", a1 = args.length > 1 ? args[1] : "", a2 = args.length > 2 ? args[2] : "";
         String r;
         try {
-            r = owner(mod, cmd, a0);
+            r = null;
+            if ("conditioning_setting".equals(cmd))
+                r = args.length != 1 ? "refused: conditioning_setting on|off"
+                        : !car.park() ? "refused: the car isn't in P" : settingBefore(mod, a0);
+            if (r == null) r = owner(mod, cmd, a0);
+            if (r == null && "charge_target".equals(cmd)) r = chargeTarget(args, a0, a1);
             if (r == null) r = "conditioning".equals(cmd) ? conditioning(mod, args) : run(mod, cmd, a0, a1);
         } catch (RuntimeException e) {
             r = "refused: the car's service failed (" + e + ")";
         }
         car.log(mod + " " + cmd + " " + a0 + (a1.isEmpty() ? "" : " " + a1) + (a2.isEmpty() ? "" : " " + a2) + " -> " + r);
         return r;
+    }
+
+    // Creta EV3 a/a/c, request 0x13 quick and 0x14 slow. HEVManager.setTargetSOCext
+    // uses half-percent units and 255 leaves an individual field unchanged.
+    private String chargeTarget(String[] args, String mode, String percent) {
+        boolean dc = "dc".equals(mode);
+        if (args.length != 2 || (!dc && !"ac".equals(mode)) || !percent.matches("50|60|70|80|90|100"))
+            return "refused: charge_target ac|dc 50|60|70|80|90|100";
+        if (!car.park()) return "refused: the car isn't in P";
+        int current = car.targetHalf(dc);
+        if (current < 100 || current > 200 || current % 20 != 0)
+            return "refused: charge limit unavailable or unsupported";
+        int desired = Integer.parseInt(percent) * 2;
+        if (current == desired) return "ok charge limit already set";
+        int i = dc ? 1 : 0;
+        long now = car.now();
+        if (now - targetAt[i] < 3000L) return "refused: wait 3 s before changing this limit again";
+        targetAt[i] = now;
+        car.setTargets(dc ? 255 : desired, dc ? desired : 255, 255, 255);
+        // The setter is void. Do not cache or report an unconfirmed value.
+        return car.targetHalf(dc) == desired ? "ok charge limit confirmed" : "ok charge limit requested";
     }
 
     private String run(String mod, String cmd, String a0, String a1) {
@@ -332,6 +405,22 @@ final class Commands {
             }
             car.setGuideLines("on".equals(a0) ? LINES_ON : LINES_OFF);
             return "ok guide lines " + a0;
+        }
+        if ("conditioning_setting".equals(cmd)) {
+            // the owner's Battery Conditioning checkbox (EV settings), sent the way the EV settings screen sends it.
+            // handle() ran settingBefore in this same call (owner() never waits): the argument, the map,
+            // a readable setting that differs, and the running guard are all checked already
+            int want = "on".equals(a0) ? SETTING_ON : SETTING_OFF;
+            if (car.now() - settingAt < SETTING_GAP_MS) return "refused: changed less than 10 s ago";
+            settingAt = car.now();
+            car.setConditioningSetting(want);
+            int after = -1;
+            for (int i = 0; i < SETTING_TRIES && after != want; i++) {
+                car.pause(SETTING_POLL_MS);
+                after = car.conditioningSetting();
+            }
+            if (after != want) return "refused: sent, but the car still reports " + (after == SETTING_ON ? "on" : after == SETTING_OFF ? "off" : "unknown");
+            return "ok conditioning setting " + a0;
         }
         if ("rear_camera".equals(cmd)) {
             // coordination only: mods open the camera through the car's own camera service; this says whose turn it is

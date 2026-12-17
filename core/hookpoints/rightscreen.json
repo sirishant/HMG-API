@@ -285,6 +285,35 @@
         ]
       },
       "about": "shows or hides the panel"
+    },
+    {
+      "id": "rightscreen.ConnectivityView",
+      "kind": "class",
+      "find": {
+        "package": "com.mobis.splitscreen.right.connectivity",
+        "strings": [
+          "ppConnectedOsdInit mode = ",
+          "onShowConnectedOSDType  name: "
+        ]
+      },
+      "about": "Phone projection connection banner in the right-screen connectivity page"
+    },
+    {
+      "id": "rightscreen.ConnectivityView.showConnectedOsd",
+      "kind": "method",
+      "of": "rightscreen.ConnectivityView",
+      "find": {
+        "params": [
+          "int",
+          "java.lang.String"
+        ],
+        "ret": "void",
+        "static": false,
+        "strings": [
+          "onShowConnectedOSDType  name: "
+        ]
+      },
+      "about": "Requests a transient connection banner (type, device name). Type 2 is Android Auto on SU2IEV India 260902. The page and its connection state remain separate."
     }
   ]
 }

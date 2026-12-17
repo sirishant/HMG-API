@@ -421,9 +421,14 @@ if [ -d "$P/maps" ]; then
     while read m f; do
         [ "$(sum "$D/maps.new/${f#maps/}")" = "$m" ] || fail "hook map file $f is damaged (copy the payload again)"
     done < "$P/MAPS.md5"
+    # on storage before the old maps go: the md5 check above reads the copies back from memory, so
+    # it passes before they're written out, and a unit that lost power in the next half minute
+    # could keep a map file of all zeros (#470: every map-car failed on it until a reinstall)
+    sync
     rm -r "$D/maps" 2>/dev/null
     mv "$D/maps.new" "$D/maps" || fail "put the hook maps in place"
     chmod -R 700 "$D/maps" 2>/dev/null
+    sync   # the swap too
     log "hook maps: $(grep -c car.json "$P/MAPS.md5") car(s)"
 fi
 
@@ -453,7 +458,7 @@ if { [ -z "$ROOT" ] || [ "$HMGAPI_TEST_ANDROID" = 1 ]; } && [ "$(getprop sys.boo
     setprop sys.boot_completed 1
     case "$r" in
         *Success*) rm -f "$D/public/HmgApi.apk"; log "installed the HMG-API app"
-            progress_show ;;   # now there's an app to show it (an update's install closed the old one)
+            progress_app_installed ;;
         *)
             log "WARNING: the HMG-API app didn't install: $r. It's tried again at the next restart; or NEMESIS Manager > HMG-API > Launch, or over adb: hmgapid sh 'sh /data/hmgapi/open.sh'"
             t="HMG-API: the app didn't install. Restart the head unit to try again, or use Launch in NEMESIS Manager."

@@ -349,6 +349,19 @@ check "progress: begun, at step 2 of 6" "install 2 6 running Saving stock copies
 mode() { set -- $(ls -ld "$1"); echo "${1%[.+@]}"; }   # not stat -c: macOS
 check "... the app can read it (public 755, the file 644, /data/hmgapi 711)" "drwxr-xr-x -rw-r--r-- drwx--x--x" "$(mode "${PF%/*}") $(mode "$PF") $(mode "$PR/root/data/hmgapi")"
 check "... Android up, the app there, in P: the screen started" "am start -n hmgapi.app/.ProgressActivity|1" "$(cat "$PR/am.log" | tr '\n' '|')$(val shown)"
+# In-app updates already have a progress screen. Only the final, parked handoff starts a new one.
+: > "$PR/am.log"
+PG 'HMGAPI_SOURCE=app; progress_begin update 6; progress_app_installed'
+check "app update: no duplicate start before final state" "" "$(cat "$PR/am.log")"
+PG 'HMGAPI_SOURCE=app; progress_begin update 6; progress_app_installed; progress_end done updated owner'
+check "app update: one launch, restart left to owner" "am start -n hmgapi.app/.ProgressActivity|done owner" "$(cat "$PR/am.log")|$(val state) $(val restart)"
+: > "$PR/am.log"
+PG 'HMGAPI_SOURCE=app; progress_begin update 6; progress_app_installed; progress_end failed failed no'
+PG 'HMGAPI_SOURCE=app; progress_begin update 6; progress_end done deferred owner'
+check "failed or deferred APK: no success launch" "" "$(cat "$PR/am.log")"
+PG 'HMGAPI_SOURCE=app; progress_begin update 6; progress_app_installed; echo "Result: Parcel(00000000 00000000 )" > "$ROOT/../gear"; progress_end done updated owner'
+check "Park lost before completion: no launch" "" "$(cat "$PR/am.log")"
+echo "Result: Parcel(00000000 00000001 )" > "$PR/gear"
 check "... each step logged" "[2/6] Saving stock copies" "$(grep '^\[' "$PR/log")"
 PG 'progress_begin install 6; progress 6 "Installing the app"; progress_end done "HMG-API 2.0.0 installed." auto'
 check "progress_end done: the last step, the result and who restarts" "6 done HMG-API 2.0.0 installed. auto" "$(val step) $(val state) $(val result) $(val restart)"

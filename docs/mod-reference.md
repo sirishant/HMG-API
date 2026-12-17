@@ -246,7 +246,7 @@ Each entry is `"<id>"`, `"<id> <range>"` or `{"id": …, "version": <range>}`; r
 
 | Name | Unit | From the car's |
 |---|---|---|
-| `gear.park` | 0/1 | system service, gear P; reverse on is never P, and with gear P 0 and the car off (`ignition` 0 and `hv.ready` 0, both answered by the car) the parking brake on counts as P, since the car sets gear P only once it's READY (Creta Electric) |
+| `gear.park` | 0/1 | System service P, reverse vetoes. On SU2IEV a 0 can be corrected by a separate P message with brake on, reverse off, zero speed and stock driving restriction explicitly clear. |
 | `speed` | km/h | telematics CAN service (`getCarSpeed`) |
 | `moving` | 0/1 | telematics CAN service |
 | `driving.restricted` | 0/1 | driving restriction (what stock video apps follow) |

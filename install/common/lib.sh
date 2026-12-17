@@ -256,8 +256,19 @@ PROGRESS=
 progress_begin() {   # <op> <steps>
     PROGRESS=$D/public/progress P_OP=$1 P_M=$2 P_N=0 P_TEXT= P_STATE=running P_RESULT= P_RESTART=no P_SHOWN=
     mkdir -p "$D/public" 2>/dev/null && chmod 711 "$D" && chmod 755 "$D/public" || { PROGRESS=; return 0; }
+    P_APP_UPDATED=
     progress_write
-    progress_show
+    # UpdatesActivity already opened the progress screen for an in-app update.
+    if [ "$HMGAPI_SOURCE" != app ] || [ "$P_OP" != update ]; then progress_show; fi
+}
+progress_app_installed() {
+    # pm replaced the running app. On the app route, wait for apply and install-check
+    # before showing the new activity once with the final result.
+    if [ "$HMGAPI_SOURCE" = app ] && [ "$P_OP" = update ]; then
+        P_APP_UPDATED=1
+    else
+        progress_show
+    fi
 }
 progress() {   # <step> <text>
     [ -n "$PROGRESS" ] || return 0
@@ -269,7 +280,11 @@ progress_end() {   # done|failed <result> [no|owner|auto]
     [ -n "$PROGRESS" ] || return 0
     P_STATE=$1 P_RESULT=$2 P_RESTART=${3:-no}
     [ "$1" = done ] && P_N=$P_M
-    progress_write
+    progress_write || return 0
+    if [ "$P_APP_UPDATED" = 1 ] && [ "$1" = done ] && [ "$P_RESTART" = owner ]; then
+        P_APP_UPDATED=
+        progress_show
+    fi
 }
 progress_write() {
     { echo "op=$P_OP"; echo "version=$VERSION"; echo "step=$P_N"; echo "steps=$P_M"; echo "text=$P_TEXT"

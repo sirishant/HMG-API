@@ -247,10 +247,14 @@
     "framework.HevFlag.compressorPower": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
     "framework.HevFlag.rangeHidden": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
     "framework.HevService.canDbGeneration": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.HevService.batteryConditioningSetting": "EV conditioning setting not verified on this build",
+    "framework.HevService.setChargeTargets": "EV charge target units and unchanged fields not verified on this build",
     "framework.HscanService.driverSeatBelt": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
     "framework.HscanService.passengerSeatBelt": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
     "framework.SystemService.addListener": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
-    "framework.UsbHostManager.usbDeviceAddedWithoutSerial": "0 methods match in com.android.server.usb.UsbHostManager"
+    "framework.UsbHostManager.usbDeviceAddedWithoutSerial": "0 methods match in com.android.server.usb.UsbHostManager",
+    "rightscreen.ConnectivityView": "not checked on this build: mapped on SU2IEV India 260902 only",
+    "rightscreen.ConnectivityView.showConnectedOsd": "not checked on this build: mapped on SU2IEV India 260902 only"
   },
   "namesets": {
     "androidauto": "90680686b46c",

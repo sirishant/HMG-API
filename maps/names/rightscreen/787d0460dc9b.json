@@ -22,6 +22,18 @@
       "ret": "void",
       "static": false
     },
+    "rightscreen.ConnectivityView": {
+      "class": "com.mobis.splitscreen.right.connectivity.n"
+    },
+    "rightscreen.ConnectivityView.showConnectedOsd": {
+      "method": "c",
+      "params": [
+        "int",
+        "java.lang.String"
+      ],
+      "ret": "void",
+      "static": false
+    },
     "rightscreen.Home": {
       "class": "com.mobis.splitscreen.right.SplitScreenHome"
     },

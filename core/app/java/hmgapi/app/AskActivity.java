@@ -15,11 +15,13 @@ import org.json.JSONObject;
  */
 public class AskActivity extends Activity {
     static final String[][] WHAT = {
+        { "charge_target", "change the AC or DC battery charge limit in Park" },
         { "charge_door", "open and close the charge door" },
         { "seat_heat", "turn seat heating up or down" },
         { "seat_vent", "turn seat ventilation up or down" },
         { "wheel_heat", "turn the steering wheel heat on" },
         { "conditioning", "start battery conditioning" },
+        { "conditioning_setting", "turn the Battery Conditioning setting on or off" },
         { "ambient_light", "change the ambient light" },
         { "guide_lines", "turn the parking guide lines on or off" },
         { "rear_camera", "show the rear camera" },

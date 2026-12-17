@@ -182,8 +182,8 @@ final class Report {
         e.out.add("report: " + name);
         e.out.add("car: " + carName(unit) + " " + unit.get("product"));
         e.out.add(map.describe());
-        e.out.add("map-car: " + pj.get("found") + " hook point(s) found, " + ((Map<?, ?>) pj.get("not_found") == null ? 0
-                : ((Map<?, ?>) pj.get("not_found")).size()) + " not found");
+        e.out.add("map-car: " + (mapCarError(pj) != null ? mapCarError(pj) : pj.get("found") + " hook point(s) found, "
+                + ((Map<?, ?>) pj.get("not_found") == null ? 0 : ((Map<?, ?>) pj.get("not_found")).size()) + " not found"));
         String dis = disagreement(pj);
         if (dis != null) e.out.add("check the map: " + dis);
         e.out.add("saved: " + dir.getPath() + "/" + name + ".json");
@@ -385,16 +385,17 @@ final class Report {
     /** HMG-API's recent warnings and errors: hmgapid's log and the log keeper's (scrubbed, last 60) */
     static List<Object> errors(Engine e) {
         List<String> lines = new ArrayList<String>();
-        try {
-            File log = new File(e.data, "hmgapid.log");
-            if (log.isFile()) {
+        for (String name : new String[] { "hmgapid.log.1", "hmgapid.log" }) {   // LOG_MAX, then .1
+            try {
+                File log = new File(e.data, name);
+                if (!log.isFile()) continue;
                 for (String l : Engine.read(log).split("\n")) {
                     String x = l.toLowerCase();
                     if (x.contains("error") || x.contains("fail") || x.contains("refused") || x.contains("exception")) lines.add(l);
                 }
+            } catch (Exception ignored) {
+                // no log
             }
-        } catch (Exception ignored) {
-            // no log
         }
         // HMG-API's own log (the log keeper: every process's HMG-API lines), warnings and errors
         for (String name : new String[] { "log.log.1", "log.log" }) {
@@ -452,8 +453,8 @@ final class Report {
                 .append(Boolean.TRUE.equals(unit.get("wifi_chip")) ? "yes" : "no").append("\n");
         s.append("- ").append(map.get("summary")).append("\n");
         Map<String, Object> nf = (Map<String, Object>) pj.get("not_found");
-        s.append("- Mapped from this car's files: ").append(pj.get("found")).append(" points found, ")
-                .append(nf == null ? 0 : nf.size()).append(" not found\n");
+        s.append("- Mapped from this car's files: ").append(mapCarError(pj) != null ? mapCarError(pj)
+                : pj.get("found") + " points found, " + (nf == null ? 0 : nf.size()) + " not found").append("\n");
         String dis = disagreement(pj);
         if (dis != null) s.append("- **Check the map:** ").append(dis).append("\n");
         s.append("\n");
@@ -549,6 +550,18 @@ final class Report {
         return s.toString();
     }
 
+    /**
+     * Why map-car couldn't run, in a line (short: it goes in the issue link too), or null if it ran.
+     * Without this the summaries said "null points found" (#470).
+     */
+    static String mapCarError(Map<String, Object> pj) {
+        Object err = pj.get("error");
+        if (err == null) return null;
+        // without the exception's class name ("java.lang.IllegalArgumentException: "), which takes room and says nothing
+        String m = String.valueOf(err).replaceFirst("^[\\w.$]+(Exception|Error): ", "");
+        return "didn't run, " + (m.length() > 160 ? m.substring(0, 157) + "..." : m);
+    }
+
     /** A link that opens a new GitHub issue with the summary filled in (short: it goes in a QR code). */
     @SuppressWarnings("unchecked")
     static String issueUrl(Map<String, Object> r, String name) throws Exception {
@@ -559,7 +572,8 @@ final class Report {
         String body = "Product: " + unit.get("product") + "\nHMG-API: " + r.get("hmgapi")
                 + (r.get("build") != null ? "\nBuild: " + r.get("build") : "") + "\nMap: " + map.get("status")
                 + (Boolean.TRUE.equals(map.get("hooks_on")) ? " (hooks on)" : " (hooks off)")
-                + "\nFound on this car: " + pj.get("found") + " points, " + (nf == null ? 0 : nf.size()) + " not found"
+                + "\nFound on this car: " + (mapCarError(pj) != null ? mapCarError(pj)
+                        : pj.get("found") + " points, " + (nf == null ? 0 : nf.size()) + " not found")
                 + (r.get("network") instanceof Map && ((Map<String, Object>) r.get("network")).get("summary") != null
                         ? "\nNetwork: " + ((Map<String, Object>) r.get("network")).get("summary") : "")
                 + "\n\nPlease attach " + name + ".json (USB stick: HMG-API reports; adb: adb pull /data/hmgapi/public/reports/).";

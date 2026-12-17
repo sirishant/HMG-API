@@ -326,6 +326,19 @@ rm "$L/SAFE"
 waitfor '[ "$(lst spam late)" = running ]' || true
 check "safe mode off: mods' services start again" "running running" "$(lst spam late) $(lst spam quiet)"
 has "... logged" "safe mode off" "$(cat "$L/hmgapid.log")"
+echo "$(code logs version) $(code logs whoami) $(code logs setting-get hmgapi)" > "$T/reads.rc"
+check "hmgapid.log: reads answered" "0 0 0" "$(cat "$T/reads.rc")"
+check "... and left out of it (keepers poll them)" "" "$(grep -E ' (version|whoami|setting-get) ->' "$L/hmgapid.log" || true)"
+code logs vehicle speed >/dev/null   # no vehicle service: 69
+has "... a failed one logged" "vehicle -> 69" "$(cat "$L/hmgapid.log")"
+rm -f "$L/hmgapid.log.1"; head -c 16384 /dev/zero | tr '\0' x >> "$L/hmgapid.log"
+code logs services >/dev/null
+check "... full: moved to .1" yes "$(grep -q xxxx "$L/hmgapid.log.1" 2>/dev/null && echo yes || echo no)"
+check "... the new line in a fresh one" "yes no" "$(grep -q 'services ->' "$L/hmgapid.log" && echo yes || echo no) $(grep -q xxxx "$L/hmgapid.log" && echo yes || echo no)"
+rm "$L/hmgapid.log.1"; head -c 65536 /dev/zero | tr '\0' x > "$L/hmgapid.log"
+code logs services >/dev/null
+check "... grown far past the cap (older releases): emptied, not kept as .1" "no" "$([ -e "$L/hmgapid.log.1" ] && echo yes || echo no)"
+check "... saying so" "[hmgapid] this log was 64 KB: emptied" "$(head -1 "$L/hmgapid.log")"
 pkill -f "$T/logs/" 2>/dev/null || true
 
 # --- a mod's own app (its uid is an app an enabled mod declared)

@@ -471,16 +471,22 @@ public final class Hub {
     }
 
     static String read(String name) throws Exception {
-        if ("gear.park".equals(name)) {   // on every car: no map needed (gearP); the parking brake with the car off (Gear.withBrake)
+        if ("gear.park".equals(name)) {
             int g = gearP();
-            int b = callbacks.parkingBrake, r = callbacks.reverse;
-            int ign = -1, ready = -1;
-            if (g == 0 && b == 1 && r != 1) {
-                ign = flag("ignition");
-                if (ign == 0) ready = flag("hv.ready");
+            int restriction = -1;
+            boolean stopped = false;
+            if (g == 0 && callbacks.parkingBrake == 1 && callbacks.reverse == 0
+                    && callbacks.gearMessage == 0 && facts != null && "SU2IEV".equalsIgnoreCase(facts.get("model"))) {
+                try {
+                    restriction = num(regulation());
+                    stopped = ((Float) call(hscan(), "framework.HscanService.carSpeed", (byte) 0)).floatValue() == 0f;
+                } catch (Exception unavailable) {
+                    // Missing signal cannot authorise the fallback.
+                }
             }
-            int v = Gear.withBrake(g, b, r, ign, ready);
-            String why = v == g ? null : v == 1 ? "gear P reads " + g + " with the car off (ignition 0, READY " + ready + "), parking brake on: in P" : "reverse on: not in P";
+            int v = Gear.confirm(g, callbacks.parkingBrake, callbacks.reverse,
+                    callbacks.gearMessage, restriction, stopped);
+            String why = v == g ? null : v == 1 ? "gear message P, stopped, brake on, stock UI unrestricted" : "reverse on: not in P";
             if (why != null && !why.equals(gearWhy)) System.out.println("vehicle: " + why);
             gearWhy = why;
             return v < 0 ? null : bool(v == 1);
@@ -890,6 +896,20 @@ public final class Hub {
 
         public void chargeDoor(boolean close) { run(get("bcm"), "framework.BcmService.chargeDoor", close); }
 
+        public int targetHalf(boolean dc) {
+            // Other models can resolve the same method but use different units.
+            if (!verifiedEvSettings() || !Points.has("framework.HevService.setChargeTargets")) return -1;
+            try {
+                return hev(dc ? "framework.HevFlag.dcChargeTarget" : "framework.HevFlag.acChargeTarget");
+            } catch (Exception e) {
+                return -1;
+            }
+        }
+
+        public void setTargets(int slow, int quick, int gps, int winter) {
+            run(get("hev"), "framework.HevService.setChargeTargets", slow, quick, gps, winter);
+        }
+
         public int seatOption(String seat) {
             try {
                 return num(call(get("bcm"), "framework.BcmService." + seatId(seat) + "SeatHeatOption"));
@@ -909,6 +929,17 @@ public final class Hub {
         public void conditioningTime(int minutes) { run(get("hev"), "framework.HevService.batteryConditioningRemainingTime", minutes); }
 
         public void conditioningStation(int a, int b) { run(get("hev"), "framework.HevService.batteryConditioningStation", a, b); }
+
+        public void setConditioningSetting(int value) { run(get("hev"), "framework.HevService.batteryConditioningSetting", value); }
+
+        private static boolean verifiedEvSettings() {
+            return facts != null && "SU2IEV".equalsIgnoreCase(facts.get("model"))
+                    && "IND".equalsIgnoreCase(facts.get("region")) && "260902".equals(facts.get("firmware"));
+        }
+
+        public boolean conditioningSettable() {
+            return verifiedEvSettings() && Points.has("framework.HevService.batteryConditioningSetting");
+        }
 
         public int ready() {
             try {

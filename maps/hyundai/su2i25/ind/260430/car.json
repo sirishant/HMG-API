@@ -225,7 +225,11 @@
     }
   },
   "missing": {
-    "framework.UsbHostManager.usbDeviceAddedWithoutSerial": "0 methods match in com.android.server.usb.UsbHostManager"
+    "framework.HevService.batteryConditioningSetting": "EV conditioning setting not verified on this build",
+    "framework.HevService.setChargeTargets": "EV charge target units and unchanged fields not verified on this build",
+    "framework.UsbHostManager.usbDeviceAddedWithoutSerial": "0 methods match in com.android.server.usb.UsbHostManager",
+    "rightscreen.ConnectivityView": "not checked on this build: mapped on SU2IEV India 260902 only",
+    "rightscreen.ConnectivityView.showConnectedOsd": "not checked on this build: mapped on SU2IEV India 260902 only"
   },
   "namesets": {
     "androidauto": "cd5147c3befb",
