@@ -1,13 +1,11 @@
 package hmgapi.app;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.Button;
+import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -28,20 +26,38 @@ public class UpdatesActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        list = Ui.page(this);
-        Ui.text(list, "Updates from USB", 30, true, Ui.GREEN);
-        Ui.text(list, "Put HMG-API releases and mod packages (zips) in HMGAPI/updates/ on a USB stick.", 16, false, Color.GRAY);
-        message = Ui.text(list, "", 18, false, Ui.WARN);
-        Ui.button(list, "Check the USB stick again", new View.OnClickListener() {
+        // as the main screen: the glow, a header (the title and what the stick holds; Check again, Back),
+        // the zips as cards two to a row
+        LinearLayout root = Ui.column(this);
+        root.setBackground(Ui.glow());
+        root.setPadding(Ui.dp(this, 32), Ui.dp(this, 22), Ui.dp(this, 32), Ui.dp(this, 22));
+        LinearLayout top = Ui.row(this);
+        LinearLayout words = Ui.column(this);
+        Ui.title(words, "Updates from a USB stick");
+        message = Ui.text(words, "", 19, false, Ui.GREY);
+        message.setPadding(0, 0, 0, 0);
+        top.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        Ui.button(top, "Check the stick again", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                scan(true);   // asked again (another stick, new zips): a scan of its own
+                scan(true);
             }
         });
-        rows = new LinearLayout(this);
-        rows.setOrientation(LinearLayout.VERTICAL);
+        Ui.button(top, "Back", true, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                finish();
+            }
+        });
+        root.addView(top);
+        list = Ui.scrolling(root, 1, LinearLayout.LayoutParams.MATCH_PARENT);
+        ((LinearLayout.LayoutParams) ((View) list.getParent()).getLayoutParams()).height = 0;
+        ((LinearLayout.LayoutParams) ((View) list.getParent()).getLayoutParams()).topMargin = Ui.dp(this, 16);
+        Ui.text(list, "HMG-API releases and mod zips in HMGAPI/updates/ on the stick. Installs start only with the car in P.", 18, false, Ui.GREY);
+        rows = Ui.column(this);
         list.addView(rows);
-        scan();
+        setContentView(root);
+        scan(false);
     }
 
     @Override
@@ -50,19 +66,13 @@ public class UpdatesActivity extends Activity {
         super.finish();
     }
 
-    private void scan() {
-        scan(false);
-    }
-
-    /** fresh: a scan of its own, never one already running */
     private void scan(final boolean fresh) {
         message.setText("Looking at the USB stick…");
         rows.removeAllViews();
         new Ui.Job<Hmgapid.Result>() {
             @Override
             Hmgapid.Result work() throws Exception {
-                return fresh ? Hmgapid.call(300000, "engine", "usb-scan")
-                        : Hmgapid.shared(300000, "engine", "usb-scan");   // opened again while one runs: that one's answer
+                return fresh ? Hmgapid.call(300000, "engine", "usb-scan") : Hmgapid.shared(300000, "engine", "usb-scan");
             }
 
             @Override
@@ -76,9 +86,22 @@ public class UpdatesActivity extends Activity {
                     JSONArray p = d.optJSONArray("packages");
                     if (d.has("hint")) message.setText(d.optString("hint"));
                     else if (p == null || p.length() == 0) message.setText("No zips in HMGAPI/updates/ on the stick.");
-                    else message.setText(p.length() + (p.length() == 1 ? " zip" : " zips") + " on the stick (HMG-API "
-                            + d.optString("hmgapi") + " installed)");
-                    for (int i = 0; p != null && i < p.length(); i++) row(p.getJSONObject(i));
+                    else message.setText(p.length() + (p.length() == 1 ? " zip" : " zips") + " on the stick  \u00b7  HMG-API "
+                            + d.optString("hmgapi") + " installed");
+                    LinearLayout line = null;
+                    for (int i = 0; p != null && i < p.length(); i++) {
+                        if (i % 2 == 0) {
+                            line = Ui.row(UpdatesActivity.this);
+                            line.setGravity(0);
+                            line.setBaselineAligned(false);
+                            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                                    LinearLayout.LayoutParams.WRAP_CONTENT);
+                            lp.bottomMargin = Ui.dp(UpdatesActivity.this, 16);
+                            rows.addView(line, lp);
+                        }
+                        row(line, p.getJSONObject(i), i % 2);
+                    }
+                    if (p != null && p.length() % 2 == 1) line.addView(new View(UpdatesActivity.this), new LinearLayout.LayoutParams(0, 1, 1));
                 } catch (Exception x) {
                     message.setText("Couldn't read the scan: " + x.getMessage());
                 }
@@ -86,43 +109,74 @@ public class UpdatesActivity extends Activity {
         }.start(this);
     }
 
-    private void row(final JSONObject p) {
-        Ui.gap(rows, 12);
+    /** a zip on the stick as a card: what it is, what installing it would do here, its button */
+    private void row(LinearLayout line, final JSONObject p, int col) {
         String kind = p.optString("kind"), status = p.optString("status");
         String file = p.optString("file");
-        String title = "unknown".equals(kind) ? file.substring(file.lastIndexOf('/') + 1)
-                : p.optString("name") + "  " + p.optString("version");
-        Ui.text(rows, title, 22, true, "refused".equals(status) ? Color.GRAY : Color.WHITE);
+        boolean refused = "refused".equals(status), hmgapi = "hmgapi".equals(kind);
+        final LinearLayout k = Ui.column(this);
+        k.setBackground(Ui.panelBack(this));
+        k.setPadding(Ui.dp(this, 22), Ui.dp(this, 18), Ui.dp(this, 22), Ui.dp(this, 16));
+        LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1);
+        if (col > 0) kl.leftMargin = Ui.dp(this, 16);
+        line.addView(k, kl);
+        String name = "unknown".equals(kind) ? file.substring(file.lastIndexOf('/') + 1) : p.optString("name");
+        LinearLayout head = Ui.row(this);
+        if (hmgapi) {
+            Rail.Mark mark = new Rail.Mark(this);
+            head.addView(mark, new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56)));
+        } else {
+            head.addView(Ui.tile(this, p.optString("id", name), name, refused, 56));
+        }
+        LinearLayout words = Ui.column(this);
+        words.setPadding(Ui.dp(this, 16), 0, 0, 0);
+        TextView t = Ui.text(words, name, 22, true, refused ? Ui.GREY : Ui.TEXT);
+        t.setPadding(0, 0, 0, 0);
         String what;
-        if ("refused".equals(status)) what = "Can't install: " + p.optString("reason").replaceFirst("\\. To install it anyway.*$", "");
-        else if ("new".equals(status)) what = "New mod";
-        else if ("update".equals(status)) what = "Update from " + p.optString("installed");
-        else if ("same".equals(status)) what = "Already installed (this version)";
-        else what = "Older than the installed " + p.optString("installed");
-        Ui.text(rows, what, 16, false, "refused".equals(status) ? Ui.ERROR : Color.LTGRAY);
-        if (p.optString("description").length() > 0) Ui.text(rows, p.optString("description"), 15, false, Color.GRAY);
+        int c;
+        if (refused) {
+            what = "Can't install";
+            c = Ui.ERROR;
+        } else if ("new".equals(status)) {
+            what = (hmgapi ? "HMG-API " : "New mod  \u00b7  ") + p.optString("version");
+            c = Ui.GREEN;
+        } else if ("update".equals(status)) {
+            what = "Update " + p.optString("installed") + "  \u2192  " + p.optString("version");
+            c = Ui.GREEN;
+        } else if ("same".equals(status)) {
+            what = p.optString("version") + ", installed";
+            c = Ui.GREY;
+        } else {
+            what = p.optString("version") + ", older than the installed " + p.optString("installed");
+            c = Ui.GREY;
+        }
+        Ui.text(words, what, 19, true, c).setPadding(0, 0, 0, 0);
+        head.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        k.addView(head);
+        if (refused) Ui.text(k, p.optString("reason").replaceFirst("\\. To install it anyway.*$", ""), 19, false, Ui.ERROR);
+        if (p.optString("description").length() > 0) Ui.text(k, p.optString("description"), 19, false, Ui.TEXT);
         JSONArray notes = p.optJSONArray("notes");
         for (int i = 0; notes != null && i < notes.length(); i++) {
-            Ui.text(rows, notes.optString(i).replaceFirst("^note +", ""), 15, false, Ui.WARN);
+            Ui.text(k, notes.optString(i).replaceFirst("^note +", ""), 18, false, Ui.WARN);
         }
-        if ("refused".equals(status) && p.has("any_car")) {
-            Button b = new Button(this);
-            b.setText("Install anyway…");
-            b.setOnClickListener(new View.OnClickListener() {
+        View fill = new View(this);
+        k.addView(fill, new LinearLayout.LayoutParams(1, 0, 1));
+        LinearLayout foot = Ui.row(this);
+        foot.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        k.addView(foot, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        if (refused && p.has("any_car")) {
+            Ui.button(foot, "Install anyway…", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     confirmAnyCar(p);
                 }
             });
-            rows.addView(b);
             return;
         }
-        if ("refused".equals(status) || "older".equals(status)) return;
-        String label = "hmgapi".equals(kind) ? ("same".equals(status) ? "Reinstall HMG-API" : "Update HMG-API")
+        if (refused || "older".equals(status)) return;
+        String label = hmgapi ? ("same".equals(status) ? "Reinstall HMG-API" : "Update HMG-API")
                 : "same".equals(status) ? "Reinstall" : "update".equals(status) ? "Update" : "Install";
-        Button b = new Button(this);
-        b.setText(label);
-        b.setOnClickListener(new View.OnClickListener() {
+        Ui.button(foot, label, !"same".equals(status), new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if ("hmgapi".equals(p.optString("kind"))) confirmHmgApi(p);
@@ -130,12 +184,11 @@ public class UpdatesActivity extends Activity {
                 else install(p, null, false);
             }
         });
-        rows.addView(b);
     }
 
     /** Only the car is wrong (mod.json "system"): the owner may install it anyway. */
     private void confirmAnyCar(final JSONObject p) {
-        new AlertDialog.Builder(this)
+        new Ui.Ask(this)
                 .setTitle("Install " + p.optString("name") + " anyway?")
                 .setMessage("Its author didn't list this head unit:\n\n" + p.optString("reason").replaceFirst("\\. To install it anyway.*$", "")
                         + "\n\nIt may not work here, or may need something this unit doesn't have. HMG-API keeps a backup of "
@@ -152,7 +205,7 @@ public class UpdatesActivity extends Activity {
     }
 
     private void confirmAuthor(final JSONObject p, final boolean anyCar) {
-        new AlertDialog.Builder(this)
+        new Ui.Ask(this)
                 .setTitle("Install " + p.optString("name") + "?")
                 .setMessage("This mod's author isn't on HMG-API's trusted author list (author key "
                         + p.optString("uuid") + ").\n\nOnly install mods from authors you trust: a mod's code runs inside "
@@ -197,13 +250,13 @@ public class UpdatesActivity extends Activity {
                 }
                 installedMods = true;
                 message.setText("Installed " + p.optString("name") + ". Go back to apply the changes.");
-                scan();
+                scan(true);
             }
         }.start(this);
     }
 
     private void confirmHmgApi(final JSONObject p) {
-        new AlertDialog.Builder(this)
+        new Ui.Ask(this)
                 .setTitle("Update HMG-API to " + p.optString("version") + "?")
                 .setMessage("HMG-API's installer runs (it takes a minute; leave the head unit on), then the head unit "
                         + "needs a restart. Your mods and settings stay.\n\nIt changes system files, so it only starts with "
@@ -252,7 +305,7 @@ public class UpdatesActivity extends Activity {
                             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
                 }
                 if (r.code == LOCK_HELD) {
-                    new AlertDialog.Builder(UpdatesActivity.this).setTitle("Not updated")
+                    new Ui.Ask(UpdatesActivity.this).setTitle("Not updated")
                             .setMessage("Another HMG-API install or uninstall is running on this head unit. Nothing was changed: "
                                     + "try again once it has finished.").setPositiveButton("OK", null).show();
                     message.setText("Not updated: another install or uninstall is running.");
@@ -267,7 +320,7 @@ public class UpdatesActivity extends Activity {
                     message.setText("Not updated yet: the car must be in P.");
                     return;
                 }
-                AlertDialog.Builder d = new AlertDialog.Builder(UpdatesActivity.this)
+                Ui.Ask d = new Ui.Ask(UpdatesActivity.this)
                         .setTitle(r.code == 0 ? "HMG-API updated" : "Not updated").setMessage(r.output.trim());
                 if (r.code == 0) {
                     d.setNegativeButton("Later", null).setPositiveButton("Restart now", new DialogInterface.OnClickListener() {

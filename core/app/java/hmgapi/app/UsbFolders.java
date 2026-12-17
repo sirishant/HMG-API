@@ -88,4 +88,11 @@ public final class UsbFolders extends BroadcastReceiver {
             in.close();
         }
     }
+
+    static byte[] readAll(java.io.InputStream in) throws java.io.IOException {
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        byte[] b = new byte[8192];
+        for (int k; (k = in.read(b)) > 0; ) o.write(b, 0, k);
+        return o.toByteArray();
+    }
 }

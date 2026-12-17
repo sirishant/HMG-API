@@ -32,7 +32,6 @@ final class ReportTab {
         root.setGravity(0);
         LinearLayout list = Ui.scrolling(root, 1, 0);
         list.setPadding(Ui.dp(a, 36), Ui.dp(a, 16), Ui.dp(a, 24), Ui.dp(a, 24));
-        Ui.text(list, "Car Report", 28, true, Ui.TEXT);
         Ui.text(list, "Checks how HMG-API fits this car and makes a report for HMG-API's maintainers, so what's missing "
                 + "for your car can be added. It holds what the head unit is (model, region, firmware), which hook points "
                 + "this car has, which mods load, recent HMG-API errors, and the head unit's network (its firewall rules, "

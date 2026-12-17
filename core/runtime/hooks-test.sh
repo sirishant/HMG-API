@@ -125,4 +125,9 @@ javac --release 8 -Xlint:-options -nowarn -cp "$CP" -d "$CP" \
     core/runtime/java/hmgapi/hook/LauncherReloadState.java \
     core/runtime/test/hmgapi/hook/LauncherReloadTest.java
 java -cp "$CP" hmgapi.hook.LauncherReloadTest || fail=1
+
+# HMG-API's tile: safe mode and updates read again only when they may have changed (Seen)
+mkdir -p $T/seen
+javac --release 8 -Xlint:-options -nowarn -d "$T/seen" core/runtime/java/hmgapi/hook/Seen.java core/runtime/test/hmgapi/hook/SeenTest.java
+java -cp "$T/seen" hmgapi.hook.SeenTest "$T/seen" || fail=1
 exit $fail

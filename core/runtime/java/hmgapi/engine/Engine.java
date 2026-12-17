@@ -87,6 +87,7 @@ public final class Engine {
         "boot-guard [reset]",
         "usb-scan",
         "update-hmgapi <zip>",
+        "uninstall-hmgapi [--purge] [--gear-unknown-ok]",
         "publish-state",
         "apps",
         "sites",
@@ -99,7 +100,7 @@ public final class Engine {
         return b.toString();
     }
 
-    public static final String HMGAPI_VERSION = "2.0.0-alpha.14";
+    public static final String HMGAPI_VERSION = "2.0.0-alpha.15";
     /**
      * The release a pre-release leads to (1.1.0 for 1.1.0-rc.1): what a mod's "hmgapi"
      * range of final versions is checked against (Version.meetsHmgapi). Updates compare
@@ -196,6 +197,9 @@ public final class Engine {
         if ("status".equals(cmd) || "map".equals(cmd) || "problem".equals(cmd) || "boot-guard".equals(cmd) || "1".equals(env(LOCKED_ENV, null))) return true;
         // the catalogue's reads (and refreshes: written whole, each in its own temporary folder) don't wait for an apply
         if ("catalog".equals(cmd) || "updates".equals(cmd) || "catalog-plan".equals(cmd)) return true;
+        // the app's Uninstall button waits on its progress screen: with an apply or an install
+        // running, it says so at once (busy, exit 4) instead of sitting on "Starting…" for 15 minutes
+        if ("uninstall-hmgapi".equals(cmd)) return lock(cmd, Long.parseLong(env("HMGAPI_LOCK_WAIT", "5")));
         return lock(cmd, Long.parseLong(env("HMGAPI_LOCK_WAIT", "900")));
     }
 
@@ -237,6 +241,20 @@ public final class Engine {
             return new File("/proc/self").getCanonicalFile().getName();
         } catch (IOException e) {
             return "?";
+        }
+    }
+
+    /** lets go of the lock before this run ends (SelfUninstall: its script runs engine commands of its own) */
+    static void unlock() {
+        java.io.RandomAccessFile f = lockFile;
+        lockFile = null;
+        locked = false;
+        if (f != null) {
+            try {
+                f.close();   // the lock goes with the file
+            } catch (IOException e) {
+                // closed already
+            }
         }
     }
 
@@ -455,6 +473,7 @@ public final class Engine {
             }
             return UsbUpdates.updateHmgApi(this, args[1], force);
         }
+        if ("uninstall-hmgapi".equals(cmd)) return SelfUninstall.run(this, args);
         if ("map".equals(cmd)) {
             out.add(CarMap.load(root, facts, hmgapi).describe());
             return 0;

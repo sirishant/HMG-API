@@ -13,6 +13,7 @@ import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.graphics.Color;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -28,7 +29,10 @@ import java.util.Map;
  * Updates opens it too. It only reads that file: leaving the screen never stops the installer.
  *
  * File: key=value lines. op install|update|uninstall, version, step, steps, text, state
- * running|done|failed, result, restart no|owner|auto, source usb|app|adb, pid, shown.
+ * running|done|failed, result, restart no|owner|auto, source usb|usbentry|app|adb, pid, shown;
+ * from the USB-entry agent (install/usbentry/matagent, progress_set): rescue=1 (it waits for the
+ * stick, for the recovery copy), then rescue=done or rescue=none; recovery=armed (a recovery boot
+ * someone else set is waiting: no restart; from the first line when the agent found it first).
  */
 public class ProgressActivity extends Activity {
     static final String FILE = "/data/hmgapi/public/progress";
@@ -38,14 +42,39 @@ public class ProgressActivity extends Activity {
     private final Handler tick = new Handler();
     private TextView title, stepLine, stepText, note, result;
     private ProgressBar bar;
-    private LinearLayout buttons;
+    private LinearLayout buttons, list;
+    private android.widget.ScrollView scroll;
+    private Rail.Mark mark;
+    private String listKey = "";
     private long since;
     private int gone;   // polls in a row that found the installer's pid gone
     private String shownEnd = "";
 
     /** open the screen for a run that's about to start (the app's own update) */
     static void openFor(Activity a) {
-        a.startActivity(new Intent(a, ProgressActivity.class).putExtra(SINCE, System.currentTimeMillis() - 2000));
+        openFor(a, System.currentTimeMillis() - 2000);
+    }
+
+    /** since: only a progress file written at or after this time (ms) is this run's */
+    static void openFor(Activity a, long since) {
+        a.startActivity(new Intent(a, ProgressActivity.class).putExtra(SINCE, since));
+    }
+
+    /** whether an installer started its progress file at or after since (else it stopped before its first step) */
+    static boolean startedSince(long since) {
+        File f = new File(FILE);
+        return f.isFile() && f.lastModified() >= since;
+    }
+
+    /** a run in progress right now (for the app's status light): the file says running and its installer is alive */
+    static boolean running() {
+        java.util.Map<String, String> m = readFile(0);
+        if (m == null || !"running".equals(m.get("state"))) return false;
+        int pid = num(m, "pid");
+        // no pid (an installer from before it was written): running only while the file is fresh
+        // (each step rewrites it); a file cut off by a power loss is marked failed at boot (#564)
+        if (pid <= 0) return System.currentTimeMillis() - new File(FILE).lastModified() < 10 * 60 * 1000L;
+        return new File("/proc/" + pid).exists();
     }
 
     @Override
@@ -53,27 +82,90 @@ public class ProgressActivity extends Activity {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         since = getIntent().getLongExtra(SINCE, 0);
-        LinearLayout page = Ui.page(this);
-        Ui.text(page, "HMG-API", 18, false, Ui.GREY);
+        // the glow, one panel in the middle: HMG-API's mark (its light shows the state), the title,
+        // the bar, the steps (each a square: done, now, to come), what to do, the buttons
+        LinearLayout outer = Ui.row(this);
+        outer.setGravity(Gravity.CENTER);
+        outer.setBackground(Ui.glow());
+        LinearLayout panel = Ui.panel(Ui.row(this), 40);
+        panel.setGravity(Gravity.TOP);
+        mark = new Rail.Mark(this);
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(Ui.dp(this, 150), Ui.dp(this, 150));
+        ml.rightMargin = Ui.dp(this, 40);
+        panel.addView(mark, ml);
+        LinearLayout page = Ui.column(this);
+        panel.addView(page, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        outer.addView(panel, new LinearLayout.LayoutParams(Ui.wide(this, 1240, 0.9f), LinearLayout.LayoutParams.WRAP_CONTENT));
+        // scrolls: six steps, a wrapped result and the buttons are about the screen's height
+        scroll = new android.widget.ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackground(Ui.glow());
+        outer.setBackground(null);
+        outer.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 16));
+        scroll.addView(outer, new android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT));
+        setContentView(scroll);
+        Ui.text(page, "HMG-API", 18, true, Ui.GREY).setPadding(0, 0, 0, 0);
         title = Ui.text(page, "", 34, true, Ui.TEXT);
-        Ui.gap(page, 16);
+        Ui.gap(page, 12);
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        Drawable back = Ui.box(this, Ui.PANEL2, 0, 8);
-        Drawable front = new ClipDrawable(Ui.box(this, Ui.ACCENT, 0, 8), Gravity.LEFT, ClipDrawable.HORIZONTAL);
+        Drawable back = Ui.box(this, Color.rgb(36, 50, 42), 0, 7);
+        Drawable front = new ClipDrawable(Ui.box(this, Ui.ACCENT, 0, 7), Gravity.LEFT, ClipDrawable.HORIZONTAL);
         LayerDrawable layers = new LayerDrawable(new Drawable[] {back, front});
         layers.setId(0, android.R.id.background);
         layers.setId(1, android.R.id.progress);
         bar.setProgressDrawable(layers);
         page.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 14)));
-        Ui.gap(page, 12);
-        stepLine = Ui.text(page, "", 20, false, Ui.GREY);
-        stepText = Ui.text(page, "", 26, false, Ui.TEXT);
-        Ui.gap(page, 16);
-        result = Ui.text(page, "", 24, true, Ui.TEXT);
-        note = Ui.text(page, "", 22, false, Ui.WARN);
-        Ui.gap(page, 12);
+        Ui.gap(page, 8);
+        stepLine = Ui.text(page, "", 19, false, Ui.GREY);
+        list = Ui.column(this);
+        page.addView(list);
+        stepText = Ui.text(page, "", 24, false, Ui.TEXT);
+        Ui.gap(page, 8);
+        result = Ui.text(page, "", 22, true, Ui.TEXT);
+        note = Ui.text(page, "", 20, false, Ui.WARN);
+        Ui.gap(page, 8);
         buttons = Ui.row(this);
         page.addView(buttons);
+    }
+
+    /**
+     * The step list: each step a square, green with a tick when done, the logo's green outline
+     * for the one running (yellow when it stopped there, red when it failed there), dim to come.
+     * names null (an installer this app doesn't know): only the current step, in stepText.
+     */
+    private void steps(String[] names, int step, String state) {
+        String key = (names == null ? "-" : names.length) + "/" + step + "/" + state;
+        if (key.equals(listKey)) return;
+        listKey = key;
+        list.removeAllViews();
+        stepText.setVisibility(names == null ? View.VISIBLE : View.GONE);
+        if (names == null) return;
+        boolean done = "done".equals(state);
+        for (int i = 1; i <= names.length; i++) {
+            boolean past = done || i < step, now = !done && i == step;
+            int c = past ? Ui.ACCENT : now ? ("running".equals(state) ? Ui.GREEN : "failed".equals(state) ? Ui.ERROR : Ui.WARN)
+                    : Color.rgb(58, 72, 64);
+            LinearLayout r = Ui.row(this);
+            r.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 5));
+            TextView sq = new TextView(this);
+            Ui.size(sq, 18);
+            sq.setGravity(Gravity.CENTER);
+            sq.setTypeface(Ui.bold());
+            sq.setText(past || now ? "" : String.valueOf(i));
+            sq.setTextColor(past ? Ui.ON_ACCENT : Ui.GREY);
+            sq.setBackground(past ? Ui.tickBox(this, c, Ui.ON_ACCENT, 9, -1) : Ui.box(this, now ? Color.argb(40, Color.red(c), Color.green(c), Color.blue(c)) : 0, c, 9));
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36));
+            sl.rightMargin = Ui.dp(this, 18);
+            r.addView(sq, sl);
+            TextView t = new TextView(this);
+            t.setText(names[i - 1]);
+            Ui.size(t, now ? 22 : 20);
+            t.setTextColor(now ? Ui.TEXT : past ? Ui.GREY : Ui.OFF);
+            if (now) t.setTypeface(Ui.bold());
+            r.addView(t);
+            list.addView(r);
+        }
     }
 
     @Override
@@ -106,6 +198,10 @@ public class ProgressActivity extends Activity {
 
     /** the file's lines, or null when there's none (or only an older run's) */
     private Map<String, String> read() {
+        return readFile(since);
+    }
+
+    private static Map<String, String> readFile(long since) {
         File f = new File(FILE);
         if (!f.isFile() || (since > 0 && f.lastModified() < since)) return null;
         Map<String, String> m = new HashMap<String, String>();
@@ -140,8 +236,15 @@ public class ProgressActivity extends Activity {
         return v == null ? "" : v;
     }
 
+    /** both USB routes: the DSP stick ("usb") and the USB entry one ("usbentry"). */
+    private static boolean fromStick(String source) {
+        return "usb".equals(source) || "usbentry".equals(source);
+    }
+
     private void show(Map<String, String> m) {
         if (m == null) {
+            mark.status(since > 0 ? Rail.UPDATING : Rail.OK);
+            steps(null, 0, "");
             title.setText(since > 0 ? "Starting…" : "Nothing is being installed");
             bar.setVisibility(since > 0 ? View.VISIBLE : View.GONE);
             bar.setMax(1);
@@ -164,7 +267,11 @@ public class ProgressActivity extends Activity {
             int pid = num(m, "pid");
             gone = pid > 0 && !new File("/proc/" + pid).exists() ? gone + 1 : 0;
         }
-        if ("running".equals(state) && gone < 3) {
+        String[] names = Steps.of(op, steps, step, "running".equals(state) ? get(m, "text") : null);
+        boolean alive = "running".equals(state) && gone < 3;
+        steps(names, step, alive ? "running" : "running".equals(state) ? "stopped" : state);
+        mark.status(alive ? Rail.UPDATING : "done".equals(state) ? Rail.OK : "running".equals(state) ? Rail.APPLY : Rail.PROBLEM);
+        if (alive) {
             title.setText("update".equals(op) ? "Updating HMG-API" + (v.isEmpty() ? "" : " to " + v)
                     : "uninstall".equals(op) ? "Uninstalling HMG-API" : "Installing " + name);
             stepLine.setText(step > 0 ? "Step " + step + " of " + steps : "");
@@ -182,7 +289,7 @@ public class ProgressActivity extends Activity {
             result.setText("The head unit may have restarted or lost power while it ran.");
             note.setTextColor(Ui.GREY);
             note.setText("Open HMG-API to see its status, and run the " + noun
-                    + ("usb".equals(source) ? " again from the USB stick." : " again."));
+                    + (fromStick(source) ? " again from the USB stick." : " again."));
             end("stopped", "no");
         } else if ("done".equals(state)) {
             title.setText("uninstall".equals(op) ? "HMG-API uninstalled" : "update".equals(op) ? name + " updated" : name + " installed");
@@ -191,8 +298,26 @@ public class ProgressActivity extends Activity {
             result.setTextColor(Ui.GREEN);
             result.setText(get(m, "result"));
             String restart = get(m, "restart");
+            if ("armed".equals(get(m, "recovery"))) {
+                // the next restart would go into a recovery someone else set and look like HMG-API's
+                // doing: the agent's toast says the same, so no restart button here
+                note.setTextColor(Ui.WARN);
+                note.setText("This head unit has a recovery boot waiting that HMG-API didn't set. Don't restart it yet: ask for help at github.com/Open-HMG/HMG-API.");
+                end("done", "no");
+                return;
+            }
             note.setTextColor(Ui.TEXT);
+            // usbentry: the stick is out while it installs; with rescue=1 its agent waits 10 minutes for
+            // it to come back and puts the recovery copy on it (install/usbentry/matagent, rescue_to_stick),
+            // then says done (on the stick) or none (no stick came, or the copy failed)
+            String rescue = get(m, "rescue");
             note.setText("auto".equals(restart) ? "The head unit restarts by itself in a few seconds. Take the USB stick out once it has."
+                    : "owner".equals(restart) && "1".equals(rescue)
+                        ? "Before restarting, put the USB stick back in for a minute: HMG-API keeps a recovery copy on it and says when it's done. Then take it out, keep it, and restart the head unit to finish."
+                    : "owner".equals(restart) && "done".equals(rescue)
+                        ? "The recovery copy is on the USB stick. Take the stick out and keep it, then restart the head unit to finish."
+                    : "owner".equals(restart) && "none".equals(rescue)
+                        ? "No recovery copy was made: HMG-API's Settings can make a recovery stick later. Restart the head unit to finish."
                     : "owner".equals(restart) ? "Restart the head unit to finish." : "");
             end("done", restart);
         } else {
@@ -203,6 +328,7 @@ public class ProgressActivity extends Activity {
             result.setText(get(m, "result"));
             note.setTextColor(Ui.GREY);
             note.setText("usb".equals(source) ? "The full log is HMGAPI/install.log on the USB stick."
+                    : "usbentry".equals(source) ? "Within 10 minutes, put a USB stick in: HMG-API copies its log there (HMGAPI-usbentry.log). After that, the log is /data/hmgapi/usbentry.log, also in HMG-API's Logs."
                     : "The full log is in HMG-API's Logs (install.log).");
             end("failed", "no");
         }
@@ -248,6 +374,13 @@ public class ProgressActivity extends Activity {
                 }
             });
         }
+        // the result and its buttons in view (the page may be taller than the screen)
+        scroll.post(new Runnable() {
+            @Override
+            public void run() {
+                scroll.fullScroll(View.FOCUS_DOWN);
+            }
+        });
     }
 
     private void restart() {

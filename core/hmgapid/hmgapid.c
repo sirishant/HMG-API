@@ -701,6 +701,7 @@ static const char *const ENGINE_OPS[] = {
     "-report-options",
     "-usb-scan",
     "-update-hmgapi",
+    "-uninstall-hmgapi",
     "-apps",
     "-probe",
     0

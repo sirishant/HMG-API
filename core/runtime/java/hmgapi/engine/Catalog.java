@@ -520,7 +520,7 @@ final class Catalog {
         return m;
     }
 
-    /** the catalogue's own entries, as listed (the Catalogue tab) */
+    /** the catalogue's own entries, as listed (the app's catalogue, Get mods) */
     @SuppressWarnings("unchecked")
     Map<String, Map<String, Object>> listed() {
         Map<String, Map<String, Object>> m = new LinkedHashMap<String, Map<String, Object>>();

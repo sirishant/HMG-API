@@ -91,8 +91,11 @@ app() {
     W="$OUT/app-build"
     rm -rf "$W" && mkdir -p "$W/classes"
     "$BT/aapt2" compile --dir core/app/res -o "$W/res.zip"
+    # assets: the old hook point ids -> new, so the Mods screen matches a mod's points to the
+    # engine's lines (ModFacts.canonical)
+    mkdir -p "$W/assets" && cp core/hookpoints-aliases.json "$W/assets/"
     "$BT/aapt2" link -I "$ANDROID_JAR" --manifest core/app/AndroidManifest.xml --min-sdk-version 19 --target-sdk-version 19 \
-        -o "$W/base.apk" "$W/res.zip"
+        -A "$W/assets" -o "$W/base.apk" "$W/res.zip"
     javac --release 8 -Xlint:-options -nowarn -cp "$ANDROID_JAR" -d "$W/classes" $(find core/app/java -name '*.java')
     "$D8" --release --min-api 19 --lib "$ANDROID_JAR" --output "$W" $(find "$W/classes" -name '*.class')
     cp "$W/base.apk" "$W/unsigned.apk"

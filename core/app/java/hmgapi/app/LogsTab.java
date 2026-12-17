@@ -35,7 +35,7 @@ final class LogsTab {
             @Override
             public void onClick(View v) {
                 problem = true;
-                a.show(3);
+                a.show(MainActivity.LOGS);
             }
         });
         Ui.button(bar, "Refresh", new View.OnClickListener() {
@@ -61,7 +61,7 @@ final class LogsTab {
             t.setText(FILTERS[i]);
             Ui.size(t, 17);
             t.setTextColor(i == filter ? 0xff0a140c : Ui.TEXT);
-            t.setBackground(Ui.box(a, i == filter ? Ui.ACCENT : Ui.PANEL2, i == filter ? 0 : Ui.LINE, 20));
+            t.setBackground(Ui.box(a, i == filter ? Ui.ACCENT : Ui.PANEL2, i == filter ? 0 : Ui.LINE, 12));
             t.setPadding(Ui.dp(a, 18), Ui.dp(a, 8), Ui.dp(a, 18), Ui.dp(a, 8));
             t.setOnClickListener(new View.OnClickListener() {
                 @Override
