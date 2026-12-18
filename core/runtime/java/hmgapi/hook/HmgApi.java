@@ -150,7 +150,22 @@ final class HmgApi {
     static volatile String protectedWhy;
 
     static void appLoaded(LoadedApp app) {
-        if (protectedWhy != null) return;   // logged at the bind: no mods, no live state, no driving guard here
+        if (protectedWhy != null) {
+            // Keep this branch terminal even if metadata cannot be read: mods stay off here.
+            if (Bridge.modsOff && "com.hkmc.system.app.rearcamera".equals(app.packageName)
+                    && app.context != null && CameraResources.matchesProcess(Bridge.modsOff,
+                            app.packageName, app.processName, app.context.getPackageName())) {
+                boolean themed = false;
+                try {
+                    themed = CameraTheme.install(app);
+                } catch (Throwable t) {
+                    e("camera theme install", t);
+                }
+                i("camera resources: " + CameraResources.describe(app.context.getResources())
+                        + (themed ? ", passive UI theme attached" : ", factory rendering unchanged"));
+            }
+            return;
+        }
         i("app " + app.packageName + " (" + app.processName + ")");
         if (app.classLoader == null) return;
         try {

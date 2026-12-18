@@ -73,6 +73,8 @@ public final class HookPlan {
     public final Map<String, Map<String, String>> skipped = new TreeMap<String, Map<String, String>>();
     /** mod -> the optional mods it loads without here, and why ("<id> (adds …): <why>") */
     public final Map<String, List<String>> without = new LinkedHashMap<String, List<String>>();
+    /** winning mod that provides a passive "camera_theme", or null */
+    public String cameraThemeOwner;
 
     /**
      * mods: id -> mod.json (enabled mods only). known: the point ids this car's map
@@ -223,12 +225,17 @@ public final class HookPlan {
                 decl = p.withoutSkipped(id, (Map<String, Object>) decl, known, missing, observeOnly, allow);
                 why = p.pointProblem(id, (Map<String, Object>) decl, known, missing, observeOnly, allow);
             }
+            if (why == null) why = CameraThemePolicy.validate(mod);
+            if (why == null && mod.containsKey("camera_theme") && p.cameraThemeOwner != null) {
+                why = "conflict: " + id + " and " + p.cameraThemeOwner + " both provide camera_theme; turn one of them off";
+            }
             if (why == null) why = p.requiresProblem(id, mod, present);
             if (why == null) why = p.conflict(id, mods);
             if (why != null) {
                 p.refused.put(id, why);
                 continue;
             }
+            if (mod.containsKey("camera_theme")) p.cameraThemeOwner = id;
             p.optionals(id, mod, present);
             if (decl == null) continue;
             for (Map.Entry<String, Object> e : ((Map<String, Object>) decl).entrySet()) {
@@ -257,6 +264,7 @@ public final class HookPlan {
                         p.capped.remove(id);
                         p.idle.remove(id);
                         p.skipped.remove(id);
+                        if (id.equals(p.cameraThemeOwner)) p.cameraThemeOwner = null;
                         more = true;
                         break;
                     }
@@ -480,6 +488,9 @@ public final class HookPlan {
                 b.append(m.getKey()).append(" (").append(m.getValue()).append(')');
             }
             out.add("hooks    " + e.getKey() + ": " + b + " share it");
+        }
+        if (cameraThemeOwner != null) {
+            out.add("camera   " + cameraThemeOwner + " themes allowed camera UI drawables (preview, warnings and input stay stock)");
         }
         return out;
     }

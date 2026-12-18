@@ -74,6 +74,10 @@ public final class ProtectedTest {
         check("... an emergency-call app", Protected.process(null, "com.hkmc.telematics.ecall.ui") != null, null);
         check("... not a word that only contains it (recall)", Protected.process(null, "com.hkmc.recall") == null, null);
         check("... never a mod's own app (a dashcam mod named rearcamera)", Protected.process("dev.example.rearcamera", "dev.example.rearcamera") == null, null);
+        String camera = "com.hkmc.system.app.rearcamera", host = "dev.example.artwork";
+        check("independent artwork host", Protected.process(host, host) == null, null);
+        check("camera package under another name", Protected.process(camera, host) != null, null);
+        check("camera process with another package", Protected.process(host, camera) != null, null);
         check("the launcher isn't", Protected.process("com.android.launcher3", "com.android.launcher3") == null, null);
         check("system_server isn't (its camera classes are, below)", Protected.process(null, "system_server") == null, null);
         check("remote climate (com.hkmc.telematics.service.apps.climate) isn't a process of the telematics service",
@@ -104,6 +108,10 @@ public final class ProtectedTest {
         check("a mod on the telematics unit from the zygote: refused", d != null && d.refused && d.line.contains(" in zygote: "), d == null ? null : d.line);
         d = Protected.direct("ev", true, "android.app.Activity", "android.app.Activity.onCreate", "com.hkmc.system.app.rearcamera", false);
         check("any mod hook in the rear camera's process: refused", d != null && d.refused, d == null ? null : d.line);
+        d = Protected.direct("art", true, "android.content.res.Resources",
+                "android.content.res.Resources.getDrawable", "com.hkmc.system.app.rearcamera", false);
+        check("even a declared artwork hook cannot load in the rear camera", d != null && d.refused,
+                d == null ? null : d.line);
         d = Protected.direct("ev", true, "android.app.Activity", "android.app.Activity.onCreate", "camera", true);
         check("... also when only the start said so (Bridge.modsOff)", d != null && d.refused, d == null ? null : d.line);
         d = Protected.direct("ev", true, "com.google.android.projection.sink.X", "X.shutdown", "com.google.android.projection.sink", false);

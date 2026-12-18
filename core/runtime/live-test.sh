@@ -90,6 +90,26 @@ check "... and the settings folder closed" "drwx------" "$(ls -ld "$R/data/hmgap
 check "a recipe symlink to another mod's file: stays private" "-rw-------" "$(ls -l "$R/data/hmgapi/mods/base/private.bin" | cut -c1-10)"
 check "an absolute recipe path: stays private" "-rw-------" "$(ls -l "$R/data/hmgapi/mods/private.jar" | cut -c1-10)"
 
+# Passive camera_theme: only allowlisted UI drawables inside the mod folder become readable;
+# safety-denied drawables and symlink escapes stay private, and state.json publishes the owner.
+mod camtheme ', "camera_theme": {"dir": "camera-theme", "switch_setting": "ccnc_change_rearcam", "paint_file": "/data/ccnc/rearcam/paint"}'
+mkdir -p "$R/data/hmgapi/mods/camtheme/camera-theme"
+printf 'ok' > "$R/data/hmgapi/mods/camtheme/camera-theme/cam_ico_set_n.png"
+printf 'no' > "$R/data/hmgapi/mods/camtheme/camera-theme/cam_ico_racta_left_01.png"
+printf 'no' > "$R/data/hmgapi/mods/camtheme/camera-theme/cam_ico_door_01.png"
+ln -s "$R/data/hmgapi/mods/base/private.bin" "$R/data/hmgapi/mods/camtheme/camera-theme/co_bg.png"
+chmod 700 "$R/data/hmgapi/mods/camtheme/camera-theme"
+chmod 600 "$R/data/hmgapi/mods/camtheme/camera-theme/cam_ico_set_n.png" \
+          "$R/data/hmgapi/mods/camtheme/camera-theme/cam_ico_racta_left_01.png" \
+          "$R/data/hmgapi/mods/camtheme/camera-theme/cam_ico_door_01.png"
+eng publish-state; check "publish with camera_theme" 0 $rc
+check "allowlisted camera drawable readable" "-rw-r--r--" "$(ls -l "$R/data/hmgapi/mods/camtheme/camera-theme/cam_ico_set_n.png" | cut -c1-10)"
+check "denied RCTA drawable stays private" "-rw-------" "$(ls -l "$R/data/hmgapi/mods/camtheme/camera-theme/cam_ico_racta_left_01.png" | cut -c1-10)"
+check "denied door drawable stays private" "-rw-------" "$(ls -l "$R/data/hmgapi/mods/camtheme/camera-theme/cam_ico_door_01.png" | cut -c1-10)"
+check "camera theme symlink escape stays private" "-rw-------" "$(ls -l "$R/data/hmgapi/mods/base/private.bin" | cut -c1-10)"
+check "state.json publishes camera_theme owner" "camtheme" "$(q 'd["camera_theme"]["mod"]')"
+rm -rf "$R/data/hmgapi/mods/camtheme"
+
 # safety functions (engine.Protected): a live mod is never loaded in a protected process, nor one
 # that declares a protected point (what Mods.lateLoad decides, HookPlan.late)
 javac --release 8 -Xlint:-options -nowarn -cp "$CP" -d "$CP" core/runtime/test/hmgapi/engine/ProtectedTest.java

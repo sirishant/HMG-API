@@ -97,6 +97,7 @@ final class LiveState {
             mods.put(m.getKey(), s);
             readable(e, new File(modsDir, m.getKey()), m.getValue());
             nativeReadable(new File(modsDir, m.getKey()), m.getValue());
+            cameraThemeReadable(new File(modsDir, m.getKey()), m.getValue());
         }
         SiteRecipes.run(e, false);   // mods' relocatable native recipes: kept results and bounded ones now, a whole-library search detached
         ModRuntime.publish(e, json, on);   // apps, services, USB folders: hmgapid acts on them
@@ -113,6 +114,8 @@ final class LiveState {
         state.put("mods", mods);
         state.put("input", input);   // button bindings, settled: hook.Input in system_server acts on them
         state.put("projection", ModRuntime.projection(e, json, on, notes));   // hook.Projection in GPM
+        Map<String, Object> cameraTheme = settledCameraTheme(json, on);
+        if (cameraTheme != null) state.put("camera_theme", cameraTheme);
         for (String n : notes) if (!e.out.contains(n)) e.out.add(n);
         File pub = new File(e.data, "public");
         pub.mkdirs();
@@ -207,6 +210,55 @@ final class LiveState {
                 for (File d = r.getParentFile(); d != null && !d.equals(dir); d = d.getParentFile()) traversable(d);
                 r.setReadable(true, false);
             }
+        }
+    }
+
+    /** Settled active camera_theme across enabled mods (first in load order, matching HookPlan). */
+    static Map<String, Object> settledCameraTheme(Map<String, Map<String, Object>> json, Set<String> on) {
+        Map<String, Map<String, Object>> enabled = new LinkedHashMap<String, Map<String, Object>>();
+        for (Map.Entry<String, Map<String, Object>> m : json.entrySet()) {
+            if (on.contains(m.getKey())) enabled.put(m.getKey(), m.getValue());
+        }
+        HookPlan plan = HookPlan.of(enabled, null);
+        if (plan.cameraThemeOwner == null) return null;
+        CameraThemePolicy.Spec spec = CameraThemePolicy.parse(plan.cameraThemeOwner, enabled.get(plan.cameraThemeOwner));
+        return spec == null ? null : spec.json();
+    }
+
+    /** Only allowlisted passive image assets under the mod's declared camera_theme.dir become readable. */
+    static void cameraThemeReadable(File dir, Map<String, Object> mod) throws Exception {
+        CameraThemePolicy.Spec spec = CameraThemePolicy.parse(dir.getName(), mod);
+        if (spec == null || spec.dir == null) return;
+        String base = dir.getCanonicalPath() + File.separator;
+        File root = new File(dir, spec.dir);
+        if (!root.isDirectory() || !root.getCanonicalPath().startsWith(base)) return;
+        for (File d = root; d != null && !d.equals(dir); d = d.getParentFile()) traversable(d);
+        int[] count = new int[1];
+        long[] total = new long[1];
+        markThemeFolder(root, base, count, total);
+        for (String sub : new String[] { "day", "night" }) {
+            File subDir = new File(root, sub);
+            if (subDir.isDirectory() && subDir.getCanonicalPath().startsWith(base)) {
+                traversable(subDir);
+                markThemeFolder(subDir, base, count, total);
+            }
+        }
+    }
+
+    private static void markThemeFolder(File folder, String modBase, int[] count, long[] total) throws Exception {
+        File[] files = folder.listFiles();
+        if (files == null) return;
+        java.util.Arrays.sort(files);
+        for (File f : files) {
+            if (!f.isFile()) continue;
+            if (CameraThemePolicy.allowedEntryForFile(f.getName()) == null) continue;
+            if (!f.getCanonicalPath().startsWith(modBase)) continue;
+            long len = f.length();
+            if (len <= 0 || len > CameraThemePolicy.MAX_FILE_BYTES) continue;
+            if (count[0] >= CameraThemePolicy.MAX_FILES || total[0] + len > CameraThemePolicy.MAX_TOTAL_BYTES) break;
+            f.setReadable(true, false);
+            count[0]++;
+            total[0] += len;
         }
     }
 

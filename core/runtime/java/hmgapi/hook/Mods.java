@@ -182,7 +182,10 @@ final class Mods {
             for (hmgapi.engine.Version.Dep d : hmgapi.engine.Version.deps(raw.get("requires"))) ctx.requires.add(d.id);
             fromPlan(ctx, p, id);   // as at boot: a point's ceiling and idle points hold on a live load too (AwsomeFox on #531)
             ModEntry entry = loadEntry(id, raw, dir, app.context.getDir("hmgapi-dex", 0));
-            rawOf.put(id, raw);
+            if (id.equals(plan.cameraThemeOwner)) {
+            cameraTheme = hmgapi.engine.CameraThemePolicy.parse(id, raw);
+        }
+        rawOf.put(id, raw);
             entry.zygoteInit(ctx);
             entry.appLoaded(ctx, app);
             withHooks.add(new Loaded(ctx, entry));
@@ -261,6 +264,7 @@ final class Mods {
     static volatile Map<String, Boolean> liveEnabled;
     static final List<Loaded> withHooks = new ArrayList<Loaded>();
     static hmgapi.engine.HookPlan plan;
+    static volatile hmgapi.engine.CameraThemePolicy.Spec cameraTheme;
     static final java.util.Set<String> installedIds = new java.util.LinkedHashSet<String>();
 
     static void load() {
@@ -386,6 +390,9 @@ final class Mods {
             info.starKey++;
         }
 
+        if (id.equals(plan.cameraThemeOwner)) {
+            cameraTheme = hmgapi.engine.CameraThemePolicy.parse(id, raw);
+        }
         rawOf.put(id, raw);
         for (hmgapi.engine.Version.Dep d : hmgapi.engine.Version.deps(raw.get("requires"))) ctx.requires.add(d.id);
         JSONObject hooks = mod.optJSONObject("hooks");

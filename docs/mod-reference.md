@@ -1125,3 +1125,41 @@ in an HMG-API checkout then runs your tests on every stock tree you have
 S=$(car_tree) || { echo "no stock tree (skipped)"; exit 0; }
 PRODUCT=$(car_prop ro.build.product)
 ```
+
+### Camera UI theming (`camera_theme`)
+
+The rear camera app (`com.hkmc.system.app.rearcamera`) remains a protected
+process (`Protected.process`): no mod code or mod hooks load there, and EarlyCam,
+camera video, parking guide lines, warnings (RCTA, doors, PDW/PAS, RSPA, errors)
+and input handling stay stock. Any mod may instead declare a passive
+`"camera_theme"` block in `mod.json` that HMG-API's own runtime applies only to
+allowlisted UI drawables:
+
+```json
+"camera_theme": {
+  "dir": "camera-theme",
+  "switch_setting": "ccnc_change_rearcam",
+  "paint_setting": "ccnc_rearcam_paint",
+  "paint_file": "/data/ccnc/rearcam/paint",
+  "paint": "stock"
+}
+```
+
+- `dir` (optional if paint-only): relative folder inside the mod containing
+  allowlisted `.9.png`, `.png` or `.webp` drawables named after the stock
+  drawable resource entry (optional `day/` and `night/` subfolders override the
+  root folder by `Configuration.UI_MODE_NIGHT_MASK`). Safety-denied names
+  (warnings, RCTA, doors, sensors, RSPA, errors, guidelines) are always ignored.
+- `switch_setting` (optional): `Settings.Global` key (`"0"` disables theming
+  for subsequent drawable lookups; restart to clear already-inflated persistent
+  camera views).
+- `paint_setting` / `paint_file` / `paint` (optional): body colour (`stock`,
+  `black`, `grey`, `silver`, `red`, `blue`, `teal`, `green`, `gold`, or
+  `#RRGGBB`) used to repaint white stock car renders (`cam_pdw_car*`,
+  `cam_img_cameraview*`) asynchronously off the UI thread; dark or silver renders
+  stay stock.
+- Conflict & safety rules: `HookPlan` allows at most one active `camera_theme`
+  mod at a time; theming fails closed when `/data/hmgapi/public/state.json` is
+  missing, unreadable, malformed, or in Safe Mode; RSPA-shared popups and all
+  safety drawables stay stock; repeated runtime errors trip a circuit breaker
+  for subsequent lookups.
