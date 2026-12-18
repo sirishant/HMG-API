@@ -79,7 +79,8 @@ final class CarCallbacks {
     private Listener system, bcm;
     private volatile Listener cluster;
     private String lastFailure, lastBcmFailure, lastClusterFailure;   // logged once, not every tick
-    private boolean lightAsked;
+    private static final int LIGHT_REQUEST_LIMIT = 3;
+    private volatile int lightRequests;
 
     /**
      * After QuickBoot STR suspend, clear the cached heating, drive mode and battery readings
@@ -90,7 +91,7 @@ final class CarCallbacks {
         wheelHeat = Integer.MIN_VALUE;
         defogger = Integer.MIN_VALUE;
         driveMode = Integer.MIN_VALUE;   // the last drive's mode until the car pushes one
-        lightAsked = false;
+        resetLight();
         battery.clear();
     }
 
@@ -419,8 +420,21 @@ final class CarCallbacks {
         return reply;
     }
 
+    private void resetLight() {
+        sml = null;
+        lightRequests = 0;
+    }
+
     /** the light's status from LightRelay: hex of r, g, b (2 bytes each), brightness, dimmed, drive mode */
     void lightStatus(String hex) {
+        // SU2IEV also sends 8-byte packed frames. Their bytes 4-5 are not a blue channel.
+        if (hex.length() == 16 && hex.matches("[0-9a-fA-F]{16}")) {
+            if (lightRequests != LIGHT_REQUEST_LIMIT)
+                System.out.println("vehicle: packed ambient status, no restorable RGB");
+            sml = null;
+            lightRequests = LIGHT_REQUEST_LIMIT;
+            return;
+        }
         if (hex.length() < 18 || hex.length() % 2 != 0) return;
         byte[] s = new byte[hex.length() / 2];
         try {
@@ -462,14 +476,14 @@ final class CarCallbacks {
         }
     }
 
-    /** asks the car once for its light's status, so the owner's light is known before a mod changes it */
+    /** Allow two more ticks for a late relay. Never poll unsupported units indefinitely. */
     synchronized void ensureLight() {
-        if (lightAsked) return;
+        if (sml != null || lightRequests >= LIGHT_REQUEST_LIMIT) return;
         try {
             Object svc = Hub.system();
             if (svc == null) return;
+            lightRequests++;
             Points.call(svc.getClass().getClassLoader(), "framework.SystemService.ambientLightStatus", svc);
-            lightAsked = true;
         } catch (Throwable t) {
             // the system service isn't up yet: next tick
         }

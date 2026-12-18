@@ -344,6 +344,8 @@ public final class Hub {
         commands.start();   // guide lines a mod held when this service or the unit last stopped: back to stock
         final MicomWatch watch = new MicomWatch();
         checkSession();
+        // Bind before requesting status. LightRelay may reply immediately.
+        LocalServerSocket server = new LocalServerSocket(SOCKET);
         callbacks.ensure();
         eventDecls = readEvents();
         new EventRun(new Unit()).settle(eventDecls);   // event scripts a run before this one left "exited"
@@ -380,7 +382,6 @@ public final class Hub {
         };
         tick.setDaemon(true);
         tick.start();
-        LocalServerSocket server = new LocalServerSocket(SOCKET);
         System.out.println("vehicle: listening on @" + SOCKET);
         while (true) {
             LocalSocket s = null;

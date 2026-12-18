@@ -280,8 +280,10 @@ public final class CommandsTest {
         FakeCar creta = new FakeCar();
         creta.model = "su2iev";
         Commands lights = new Commands(creta);
+        long requestTime = creta.now;
         check("Creta without SML readback", "refused: no ambient light status to restore",
                 lights.handle("amb", "ambient_light", new String[] { "color", "f7ffb6" }));
+        check("no sleep on the relay socket thread", true, requestTime == creta.now);
         check("no unverified light write", "light status", calls(creta));
         creta.light = new int[] { 17, 21, 22, 8 };
         check("no leaked hold after refusal", "ok color f7ffb6",

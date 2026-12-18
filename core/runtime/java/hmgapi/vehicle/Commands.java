@@ -608,13 +608,8 @@ final class Commands {
     boolean takeLight(String mod) {
         if (lightBy == null) {
             lightSaved = car.lightState();
-            if (lightSaved == null) {   // not heard yet: ask, and wait for the answer a little
-                car.lightStatus();
-                for (int i = 0; i < 10 && lightSaved == null; i++) {
-                    car.pause(50);
-                    lightSaved = car.lightState();
-                }
-            }
+            // The same socket thread receives LightRelay. Sleeping here only delays the reply.
+            if (lightSaved == null) car.lightStatus();
         }
         if (lightSaved == null && "SU2IEV".equalsIgnoreCase(car.model())) return false;
         lightBy = mod;
