@@ -107,11 +107,13 @@ final class Ui {
      * A column no taller than the screen allows (fitHeight, less "less": the padding of what it's
      * in): when its content is taller, its weighted child (a ScrollView added with weight 1) gives
      * up the difference and scrolls, so the rows above and below it (a title, the buttons) always
-     * show. For a dialog, whose window is as tall as its content. Worked out at each measure, when
-     * the window's size is known.
+     * show. For a dialog, whose window is as tall as its content. The limit is worked out at the
+     * first measure after the column is attached (the window's size is known then), and again after
+     * a configuration change.
      */
     static final class FitColumn extends LinearLayout {
         private final int less;
+        private int max = -1;   // worked out once per attach (a call to the window manager), not each layout
 
         FitColumn(Context c, int less) {
             super(c);
@@ -120,8 +122,21 @@ final class Ui {
         }
 
         @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            max = -1;
+        }
+
+        @Override
+        protected void onConfigurationChanged(android.content.res.Configuration c) {
+            super.onConfigurationChanged(c);
+            max = -1;
+            requestLayout();
+        }
+
+        @Override
         protected void onMeasure(int w, int h) {
-            int max = fitHeight(getContext()) - less;
+            if (max < 0) max = fitHeight(getContext()) - less;
             int mode = MeasureSpec.getMode(h), size = MeasureSpec.getSize(h);
             if (max > 0 && (mode == MeasureSpec.UNSPECIFIED || size > max)) {
                 h = MeasureSpec.makeMeasureSpec(max, mode == MeasureSpec.EXACTLY ? MeasureSpec.EXACTLY : MeasureSpec.AT_MOST);
