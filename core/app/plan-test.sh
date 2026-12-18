@@ -185,13 +185,13 @@ fi
 # the room; the buttons are added to the FitColumn after it, not into the ScrollView's page.
 fit=$(grep -c 'class FitColumn' core/app/java/hmgapi/app/Ui.java || true)
 if [ "$fit" = 1 ] \
-    && grep -q 'new Ui.FitColumn' core/app/java/hmgapi/app/ProgressActivity.java \
-    && grep -q 'side.addView(buttons' core/app/java/hmgapi/app/ProgressActivity.java \
+    && grep -q 'root.addView(scroll,' core/app/java/hmgapi/app/ProgressActivity.java \
+    && grep -q 'root.addView(buttons,' core/app/java/hmgapi/app/ProgressActivity.java \
     && grep -q 'new Ui.FitColumn' core/app/java/hmgapi/app/AskActivity.java \
     && grep -q 'side.addView(buttons' core/app/java/hmgapi/app/AskActivity.java \
     && grep -q 'new FitColumn' core/app/java/hmgapi/app/Ui.java; then
-    echo "ok    the panel/dialog buttons are pinned below a FitColumn scroll, not inside it"
+    echo "ok    the panel/dialog buttons are pinned below the scroll, not inside it"
 else
-    echo "FAIL  a full-screen panel's buttons must sit below a Ui.FitColumn scroll (see ProgressActivity), so a tall panel can't clip them"
+    echo "FAIL  a full-screen panel's buttons must sit below the scroll (see ProgressActivity), so a tall panel can't clip them"
     exit 1
 fi
